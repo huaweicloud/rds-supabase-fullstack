@@ -157,12 +157,14 @@ class SdkCoreClient:
                 if v
             }
             raise http_failure(exc.status_code, detail) from None
-        except Exception:
+        except Exception as exc:
             raise RecoveryError(
                 "MCP_SDK_ERROR",
-                "SDK request result unavailable",
-                "transport_or_response",
-                "Verify SDK configuration and response contract; reconcile submitted writes before retrying.",
+                f"SDK request failed: {type(exc).__name__}: {str(exc)[:200]}",
+                "network_or_response",
+                "Check network reachability and TLS trust (a proxy intercepting"
+                " Huawei Cloud domains needs NO_PROXY or REQUESTS_CA_BUNDLE),"
+                " then verify SDK configuration and response contract.",
             ) from None
         finally:
             if sdk is not None:

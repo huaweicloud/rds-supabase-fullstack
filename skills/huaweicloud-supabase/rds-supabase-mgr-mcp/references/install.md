@@ -42,7 +42,7 @@ uv run mcp-huaweicloud-rds-supabase-mgr          # stdio（默认）
 ```json
 {
   "mcpServers": {
-    "rds-supabase-mgr-mcp": {
+    "mcp_huaweicloud_rds_supabase_mgr": {
       "command": "uv",
       "args": [
         "--directory", "<仓库检出路径>/server/mcp_huaweicloud_rds_supabase_mgr",

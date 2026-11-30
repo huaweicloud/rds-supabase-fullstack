@@ -64,8 +64,6 @@ class PlanningService:
 
     def capabilities(self) -> dict[str, object]:
         return {
-            "mode": "configured_sdk_core",
-            "generated_supabase_sdk": False,
             "input_policy": "reject_unknown_fields",
             "local_plan_cancellation": "prepared_only",
             "cloud_execution": "configured_subset",

@@ -9,7 +9,7 @@ from mcp_huaweicloud_rds_supabase_mgr.server import mcp
 
 
 def main() -> None:
-    run_standard(mcp, service_name="rds-supabase-mgr")
+    run_standard(mcp, service_name="mcp_huaweicloud_rds_supabase_mgr")
 
 
 if __name__ == "__main__":

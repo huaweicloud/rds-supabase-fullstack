@@ -8,7 +8,7 @@
 
 ## 概述
 
-该服务把华为云 RDS Supabase 应用的全生命周期管理能力封装为 MCP 工具，覆盖创建编排与场景化创建（托管实例两种来源）、网络与安全组规格、EIP 采购与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置、API Key 交付、包周期订单、应用启停与重启（应用与托管实例两层）、安全组绑定修改、SSL/密码/安全组规则等日常变更以及变更与删除，供 AgentArts 及其他 MCP 客户端调用；REST Token 与 SDK 两种凭据模式、stdio 与 Streamable HTTP 两种传输共用同一套工具、安全护栏与输出协议。默认只读：写操作一律以预览/确认双段执行，敏感字段经本地请求文件承载，不进入对话。发现与编排结果附图表化输出（visual），供直接查阅。本服务仅覆盖管理面（control plane），不执行 SQL 与数据操作；数据面由独立服务 `server/mcp_huaweicloud_rds_supabase` 承担，两者分开交付、互不替换。
+该服务把华为云 RDS Supabase 应用的全生命周期管理能力封装为 MCP 工具，覆盖创建编排与场景化创建（托管实例两种来源）、网络与安全组规格、EIP 采购与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置、API Key 交付、包周期订单、应用启停与重启（应用与托管实例两层）、安全组绑定修改、SSL/密码/安全组规则等日常变更以及变更与删除，供 AgentArts 及其他 MCP 客户端调用；凭据一律经华为云 SDK Core 签名注入；stdio 与 Streamable HTTP 两种传输共用同一套工具、安全护栏与输出协议。写操作一律以预览/确认双段执行，敏感字段经本地请求文件承载，不进入对话；需要全局只读拦截时由客户经 `HUAWEICLOUD_MCP_READ_ONLY` 按安全场景自行开启（默认关闭）。发现与编排结果附图表化输出（visual），供直接查阅。本服务仅覆盖管理面（control plane），不执行 SQL 与数据操作；数据面由独立服务 `server/mcp_huaweicloud_rds_supabase` 承担，两者分开交付、互不替换。
 
 
 ## 分类
@@ -179,8 +179,7 @@ KooCLI）：多组全量替换——清单即最终清单，未列入的既有�
 - **二进制定位**：`HCLOUD_BIN` 环境变量 → 固定安装目录 → PATH，每次调用重新定位，
   安装后无需重启会话。
 - **凭据注入**：`HUAWEICLOUD_ACCESS_KEY` 与 `HUAWEICLOUD_SECRET_KEY` 同时存在时
-  按命令注入，否则回落 hcloud profile；REST Token 模式须本机配置 hcloud profile
-  （`hcloud configure init`），否则安全组工具报凭据缺失。
+  按命令注入，否则回落 hcloud profile；两者都缺时安全组工具报凭据缺失。
 - **区域与项目**：区域取 `HUAWEICLOUD_REGION`；项目由 KooCLI 按区域默认项目解析，
   子项目账号须在 profile 配置 `--cli-project-id`。
 - **错误透传**：VPC 后端 error_code/error_msg/request_id 原样透传；隐私协议未接受、
@@ -261,7 +260,7 @@ rules:
 ```json
 {
   "mcpServers": {
-    "rds-supabase-mgr-mcp": {
+    "mcp_huaweicloud_rds_supabase_mgr": {
       "command": [
         "uvx",
         "mcp-huaweicloud-rds-supabase-mgr@latest"
@@ -282,7 +281,7 @@ rules:
 ```json
 {
   "mcpServers": {
-    "rds-supabase-mgr-mcp": {
+    "mcp_huaweicloud_rds_supabase_mgr": {
       "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
                   "run", "mcp-huaweicloud-rds-supabase-mgr"],
       "env": {
@@ -295,8 +294,14 @@ rules:
 }
 ```
 
+其中 `<仓库路径>` 为源码仓库检出目录的绝对路径（该目录下应能看到
+`server/mcp_huaweicloud_rds_supabase_mgr/`）。
+
 固化安装（可选）：已发布包用 `uv tool install mcp-huaweicloud-rds-supabase-mgr`；本地源码用
 `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`。更新重复执行并追加 `--reinstall`。
+
+配置完成后重启 Agent 验证连接：先调 `get_supabase_capabilities` 确认能力边界，再以
+`list_supabase_applications`（limit=1）验证凭据、端点与项目全通。
 
 #### 方式二：以 Streamable HTTP 服务方式运行
 
@@ -319,7 +324,7 @@ uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000
 ```json
 {
   "mcpServers": {
-    "rds-supabase-mgr-mcp": {
+    "mcp_huaweicloud_rds_supabase_mgr": {
       "type": "remote",
       "url": "http://127.0.0.1:8000/mcp",
       "env": [
@@ -342,6 +347,7 @@ uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000
 - 建议通过环境变量注入 AK/SK，避免将密钥明文写入配置文件并提交至代码仓库。
 - 选择建议：本地开发调试优先使用 stdio；需要远程访问或多客户端共享时使用 Streamable HTTP。
 - 变更类任务受理后均为异步：以 `show_operation_job_status` / `wait_operation_job_complete` 跟踪 job_id 至终态，业务结果回读资源核实。
+- 本机开启 HTTP(S) 系统代理（企业网关或本地加速工具）且拦截华为云域名时，Python 信任库会校验失败：将华为云域名加入代理例外（如 `NO_PROXY=.myhuaweicloud.com`），或设置 `REQUESTS_CA_BUNDLE` 指向完整 CA 捆绑文件。
 
 
 ## 示例
@@ -621,8 +627,7 @@ RDS Supabase 应用公测期间免费，费用仅产生于托管实例；购买�
 ### 场景八：资源清理与保留
 
 用户不再需要 Supabase 完整能力时的下线清理：应用删除（PG 实例去留必选——新建实例
-场景建议同步删除，避免残留）之后，对关联资源做确认式清理。**全流程保护机制（资源
-资源记录）**：本 MCP 在创建、复用、绑定、修改的每一步都把资源写入本地资源记录（EIP 的自动
+场景建议同步删除，避免残留）之后，对关联资源做确认式清理。**全流程保护机制（资源记录）**：本 MCP 在创建、复用、绑定、修改的每一步都把资源写入本地资源记录（EIP 的自动
 创建/复用来源、OBS 桶的自动创建/接入、应用组与数据库组两个专用安全组、应用与托管
 实例的对应关系、删除时的实例去留选择），清理与联动操作据此精准圈定范围，绝不猜测。
 

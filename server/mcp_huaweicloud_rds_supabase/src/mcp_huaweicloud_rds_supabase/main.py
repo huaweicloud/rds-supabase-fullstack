@@ -32,7 +32,7 @@ def main() -> None:
         asyncio.run(_startup(settings))
     except Exception as exc:
         print(f"Error during client initialization: {exc}", file=sys.stderr)
-    run_standard(mcp, service_name="rds-supabase")
+    run_standard(mcp, service_name="mcp_huaweicloud_rds_supabase")
 
 
 if __name__ == "__main__":

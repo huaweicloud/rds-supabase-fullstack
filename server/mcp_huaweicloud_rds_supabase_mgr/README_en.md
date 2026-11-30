@@ -17,11 +17,14 @@ specification, EIP provisioning and binding, SSL certificate query and
 purchase, OBS storage integration,
 authentication and login configuration, API key delivery, prepaid orders,
 application and managed-instance start/stop/restart, security-group
-binding changes, routine changes, and deletion. It serves AgentArts and other MCP clients; the REST-token
-and SDK credential modes, over stdio and Streamable HTTP, share one tool set,
-one set of safety guardrails, and one output protocol. It is read-only by
-default: every write runs a preview/confirm two-phase flow, and sensitive
-fields travel through a local request file, never through conversation.
+binding changes, routine changes, and deletion. It serves AgentArts and other MCP clients; credentials are always injected
+through the Huawei Cloud SDK Core signature (AK/SK or STS), and stdio and
+Streamable HTTP share one tool set, one set of safety guardrails, and one
+output protocol. Every write runs a preview/confirm two-phase flow, and
+sensitive fields travel through a local request file, never through
+conversation; customers can additionally enable the global read-only
+interception (`HUAWEICLOUD_MCP_READ_ONLY`, off by default) for their own
+security scenarios.
 Discovery and arrangement results carry chart-rendered output (visual) for
 direct inspection. This server covers the control plane only and performs
 no SQL or data operations; the data plane is a separate service,
@@ -231,9 +234,8 @@ Operations-troubleshooting notes:
   after installation.
 - **Credential injection**: injected per command only when both
   `HUAWEICLOUD_ACCESS_KEY` and `HUAWEICLOUD_SECRET_KEY` are set; otherwise
-  the hcloud profile is used. REST token mode requires a local hcloud
-  profile (`hcloud configure init`), or these tools report missing
-  credentials.
+  the hcloud profile is used; when neither is available these tools report
+  missing credentials.
 - **Region and project**: region comes from `HUAWEICLOUD_REGION`; the
   project is resolved by KooCLI as the region default project — sub-project
   accounts must configure `--cli-project-id` in the hcloud profile.
@@ -328,7 +330,7 @@ uvx resolves it; with OpenCode as the example:
 ```json
 {
   "mcpServers": {
-    "rds-supabase-mgr-mcp": {
+    "mcp_huaweicloud_rds_supabase_mgr": {
       "command": [
         "uvx",
         "mcp-huaweicloud-rds-supabase-mgr@latest"
@@ -350,7 +352,7 @@ published, or for local debugging, run from a checkout instead:
 ```json
 {
   "mcpServers": {
-    "rds-supabase-mgr-mcp": {
+    "mcp_huaweicloud_rds_supabase_mgr": {
       "command": ["uv", "--directory", "<repo path>/server/mcp_huaweicloud_rds_supabase_mgr",
                   "run", "mcp-huaweicloud-rds-supabase-mgr"],
       "env": {
@@ -363,9 +365,17 @@ published, or for local debugging, run from a checkout instead:
 }
 ```
 
+`<repository path>` is the absolute path of the source checkout (it must
+contain `server/mcp_huaweicloud_rds_supabase_mgr/`).
+
 Optional pinned install: `uv tool install mcp-huaweicloud-rds-supabase-mgr` for the
 published package, or `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`
 for a local checkout. Re-run with `--reinstall` to update.
+
+Restart the Agent after saving the configuration to verify the connection:
+call `get_supabase_capabilities` first to confirm the capability envelope, then
+`list_supabase_applications` (limit=1) to verify credentials, endpoint, and
+project resolution end to end.
 
 #### Method 2: run as a Streamable HTTP service
 
@@ -388,7 +398,7 @@ default; front it with HTTPS and client authentication in production).
 ```json
 {
   "mcpServers": {
-    "rds-supabase-mgr-mcp": {
+    "mcp_huaweicloud_rds_supabase_mgr": {
       "type": "remote",
       "url": "http://127.0.0.1:8000/mcp",
       "env": [
@@ -412,6 +422,7 @@ Notes
 - Inject AK/SK through environment variables; never commit secrets into configuration files.
 - Prefer stdio for local development and Streamable HTTP for remote access or shared servers.
 - Mutations are asynchronous after acceptance: track the job_id with `show_operation_job_status` / `wait_operation_job_complete` and verify business results by reading the resource back.
+- A system HTTP(S) proxy (corporate gateway or a local accelerator) that intercepts Huawei Cloud domains breaks the Python trust store: bypass the proxy for these domains (for example `NO_PROXY=.myhuaweicloud.com`) or point `REQUESTS_CA_BUNDLE` at a complete CA bundle file.
 
 
 ## Examples

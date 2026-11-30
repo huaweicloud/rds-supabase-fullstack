@@ -25,7 +25,7 @@ stdio 为默认传输；`-t streamable-http` 可切换远程模式（`MCP_SERVER
 ```json
 {
   "mcpServers": {
-    "rds-supabase-mgr-mcp": {
+    "mcp_huaweicloud_rds_supabase_mgr": {
       "command": "uv",
       "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr", "run", "mcp-huaweicloud-rds-supabase-mgr"],
       "env": {

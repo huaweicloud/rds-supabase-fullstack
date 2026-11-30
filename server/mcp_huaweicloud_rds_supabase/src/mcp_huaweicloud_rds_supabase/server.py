@@ -5,7 +5,14 @@
 
 from huaweicloud_mcp_core import build_server
 
-mcp = build_server("rds-supabase")
+try:
+    from importlib.metadata import version as _dist_version
+
+    _version = _dist_version("mcp-huaweicloud-rds-supabase")
+except Exception:
+    _version = "0.0.0"
+
+mcp = build_server("mcp_huaweicloud_rds_supabase", version=_version)
 
 # Bottom-up registration. The import order below is the upstream TypeScript
 # tool registration order (database, project, auth_users, storage, platform,

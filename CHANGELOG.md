@@ -7,6 +7,35 @@ semantic versioning.
 
 ### Changed
 
+- Naming is unified on the package directory name: the MCP handshake
+  `serverInfo.name` now reports `mcp_huaweicloud_rds_supabase_mgr`
+  (`mcp_huaweicloud_rds_supabase` for the data plane), and every documented
+  client-configuration example (README zh/en, user guide, skill install
+  reference, bundled example) uses the same string as the `mcpServers` key.
+  The core `build_server` no longer prepends a `huaweicloud-` prefix —
+  callers pass the full server name.
+
+- The handshake now also reports `serverInfo.version` (previously an empty
+  string): the core `build_server` accepts a version and both servers pass
+  the installed distribution version.
+
+- SDK transport failures now surface their root cause: the generic wrapper
+  that collapsed every exception into "SDK request result unavailable" (with
+  a write-recovery hint on read tools) now reports the exception type and
+  message, and its recovery category is renamed from `transport_or_response`
+  to `network_or_response` with a proxy/TLS-aware hint.
+
+- The capabilities payload drops the retired transport-era fields
+  (`mode: configured_sdk_core`, `generated_supabase_sdk`).
+
+- README accuracy pass from live end-to-end testing: the overview no longer
+  claims "read-only by default" (the guardrail is off by default,
+  customer-enabled) or a REST-token credential mode; a duplicated-word typo
+  and the KooCLI REST-token remnant are fixed; the local-source JSON explains
+  `<仓库路径>`; Running Method 1 gains the same verification step as
+  Method 2; the notes cover system-proxy TLS interception (NO_PROXY /
+  REQUESTS_CA_BUNDLE).
+
 - The Getting-started flow in all four package READMEs is unified onto the
   upstream single-path model: the standalone "Installation" / "Quick start"
   sections (which overlapped with the "Running" methods and carried stale

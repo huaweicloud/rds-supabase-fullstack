@@ -16,6 +16,10 @@
 
 ### 数据库
 
+- **[RDS PostgreSQL MCP](server/mcp_huaweicloud_rds_pg/README.md)**（`mcp-huaweicloud-rds-pg`）：RDS for PostgreSQL
+  实例运维（74 工具）——实例生命周期与创建编排、连接与安全组、备份与库账号、
+  变更（规格/磁盘/HA）、日志与监控、参数模板、扩展管理、网络与 EIP，全部写操作
+  预览/确认两段式。
 - **[RDS Supabase 管理面 MCP](server/mcp_server_rds_supabase_mgr/README.md)**（`mcp-huaweicloud-rds-supabase-mgr`）：华为云 RDS Supabase
   应用全生命周期管控——创建编排与参数基线（托管实例两种来源、规格分组发现、网络与安全组
   规划）、场景化创建（资源自动准备回填、一次提交）、EIP 采购绑定、SCM SSL 证书购买、

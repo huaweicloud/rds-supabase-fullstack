@@ -44,6 +44,9 @@ async def list_pg_datastores() -> dict[str, Any]:
     """List supported PostgreSQL engine versions (newest first).
 
     Scenario: picking the engine version when creating an instance.
+
+    Returns:
+        Engine version list with the newest first (recommended first entry).
     """
     return await CatalogService().list_datastores()
 
@@ -54,6 +57,9 @@ async def list_pg_storage_types(version: str, ha_mode: str) -> dict[str, Any]:
     """List storage (disk) types available for a PG version and HA mode.
 
     Scenario: choosing volume type when creating an instance.
+
+    Returns:
+        Supported storage types with compute-group and version details.
     """
     return await CatalogService().list_storage_types(version=version, ha_mode=ha_mode)
 
@@ -65,6 +71,9 @@ async def show_pg_quotas() -> dict[str, Any]:
 
     Scenario: pre-check before creating instances (quota exhaustion fails at
     create time with a confusing error).
+
+    Returns:
+        Instance/resource quota summary for the account.
     """
     return await CatalogService().show_quotas()
 
@@ -82,9 +91,14 @@ async def plan_pg_instance_creation(
     apply steps. Present the checklist to the user before calling
     create_pg_instance.
 
+    Scenario: sizing and planning a new instance before spending money.
+
     Args:
         needs_public_access: include the EIP binding step in the plan.
         flavor_hint: optional substring to preselect a recommended flavor.
+
+    Returns:
+        Baseline + decision checklist + numbered apply steps.
     """
     return await CreationService().plan_creation(
         needs_public_access=needs_public_access, flavor_hint=flavor_hint
@@ -100,8 +114,13 @@ async def write_pg_secret_request(password: str) -> dict[str, Any]:
     instead of the plaintext password. The value never enters tool results,
     previews, or audit logs.
 
+    Scenario: preparing the admin password before create/reset operations.
+
     Args:
         password: the secret value (kept local, never echoed back).
+
+    Returns:
+        request_ref path plus the stored field names (value never echoed).
     """
     return write_request({"password": password})
 
@@ -116,25 +135,20 @@ async def create_pg_instance(
     admin_password_ref: str,
     version: str,
     availability_zone: str,
-    region: str,
-    vpc_id: str | None = None,
-    subnet_id: str | None = None,
-    security_group_id: str | None = None,
-    ha_mode: str = "Ha",
-    port: int = 5432,
-    replica_of_id: str | None = None,
-    charge_mode: str = "postPaid",
-    period: int | None = None,
+    options: dict[str, Any] | None = None,
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
     """Create an RDS for PostgreSQL instance (two-stage, billed from creation).
+
+    Scenario: provisioning a new instance after plan_pg_instance_creation.
 
     Stage 1: confirm=false preview (plan_id). Stage 2: same args + confirm=true.
     The admin password is provided via a request file from
     write_pg_secret_request, never in plaintext.
 
     prePaid requires an explicit period (months) - a user-only billing choice.
+    The region comes from HUAWEICLOUD_REGION (service-level config).
 
     Args:
         name: instance name.
@@ -145,15 +159,19 @@ async def create_pg_instance(
         version: PG engine version.
         availability_zone: AZ code(s); Ha mode requires 'primaryAz,standbyAz'
             (normal-status AZs from list_pg_flavors az_status).
-        region: region code, e.g. cn-north-4.
-        vpc_id/subnet_id: network placement (defaults when omitted).
-        security_group_id: existing SG to attach.
-        ha_mode: Ha (primary/standby) or Single.
-        port: database port (default 5432).
-        charge_mode: postPaid | prePaid.
-        period: required for prePaid (months).
+        options: optional low-frequency extras (defaulted when omitted):
+            vpc_id, subnet_id, security_group_id (network placement),
+            ha_mode ('Ha' | 'Single', default 'Ha'),
+            port (default 5432),
+            replica_of_id (read-replica creation),
+            charge_mode ('postPaid' | 'prePaid', default 'postPaid'),
+            period (required when charge_mode='prePaid', months).
+            Unknown keys are rejected.
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope (changes, warnings, plan_id) or submission result.
     """
     return await CreationService().create_instance(
         name=name,
@@ -163,15 +181,7 @@ async def create_pg_instance(
         admin_password_ref=admin_password_ref,
         version=version,
         availability_zone=availability_zone,
-        region=region,
-        vpc_id=vpc_id,
-        subnet_id=subnet_id,
-        security_group_id=security_group_id,
-        ha_mode=ha_mode,
-        port=port,
-        replica_of_id=replica_of_id,
-        charge_mode=charge_mode,
-        period=period,
+        options=options,
         confirm=confirm,
         plan_id=plan_id,
     )
@@ -187,11 +197,16 @@ async def reset_pg_admin_password(
 ) -> dict[str, Any]:
     """Reset the administrator (root) password of a PG instance (two-stage).
 
+    Scenario: rotating a compromised or forgotten root password.
+
     Args:
         instance_id: exact instance id.
         password_ref: request file path from write_pg_secret_request.
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await CreationService().reset_admin_password(
         instance_id=instance_id,

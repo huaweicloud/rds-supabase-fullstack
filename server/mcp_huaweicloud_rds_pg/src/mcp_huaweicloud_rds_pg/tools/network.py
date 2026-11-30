@@ -16,7 +16,8 @@ from mcp_huaweicloud_rds_pg.service.network_service import NetworkService
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def discover_pg_network() -> dict[str, Any]:
-    """Discover the full network environment: EPS + VPCs + subnets + SGs.
+    """
+    Discover the full network environment: EPS + VPCs + subnets + SGs.
 
     Scenario: before creating an RDS instance - one call returns the network
     facts, a placement recommendation (default VPC/subnet first) and a
@@ -25,6 +26,9 @@ async def discover_pg_network() -> dict[str, Any]:
 
     EPS list degrades to a note when the account is personal / EPS not
     enabled (placement then decided by the backend).
+
+    Returns:
+        Network facts, placement recommendation and SG plan.
     """
     return await NetworkService().discover()
 
@@ -32,10 +36,14 @@ async def discover_pg_network() -> dict[str, Any]:
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def list_pg_enterprise_projects() -> dict[str, Any]:
-    """List enterprise projects (EPS v1, global service, cn-north-4).
+    """
+    List enterprise projects (EPS v1, global service, cn-north-4).
 
     Scenario: picking the enterprise project for a new instance on an
     EPS-enabled account.
+
+    Returns:
+        Enterprise-project list envelope.
     """
     return await NetworkService().list_enterprise_projects()
 
@@ -43,9 +51,13 @@ async def list_pg_enterprise_projects() -> dict[str, Any]:
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def list_pg_vpcs() -> dict[str, Any]:
-    """List VPCs of the region (id, name, cidr, status).
+    """
+    List VPCs of the region (id, name, cidr, status).
 
     Scenario: choosing the network placement for a new instance.
+
+    Returns:
+        VPC list envelope.
     """
     return await NetworkService().list_vpcs()
 
@@ -53,12 +65,16 @@ async def list_pg_vpcs() -> dict[str, Any]:
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def list_pg_subnets(vpc_id: str) -> dict[str, Any]:
-    """List subnets of a VPC (id, cidr, AZ, gateway, free IP count).
+    """
+    List subnets of a VPC (id, cidr, AZ, gateway, free IP count).
 
     Scenario: picking the subnet and matching availability zone.
 
     Args:
         vpc_id: exact VPC id (from list_pg_vpcs).
+
+    Returns:
+        Subnet list envelope.
     """
     return await NetworkService().list_subnets(vpc_id=vpc_id)
 
@@ -66,11 +82,15 @@ async def list_pg_subnets(vpc_id: str) -> dict[str, Any]:
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def list_pg_security_groups() -> dict[str, Any]:
-    """List security groups with an `open_5432` flag per group.
+    """
+    List security groups with an `open_5432` flag per group.
 
     The flag is derived from the actual ingress rules (TCP 5432 allowed).
 
     Scenario: deciding whether to reuse an existing group or create one.
+
+    Returns:
+        Security-group list with open_5432 flags.
     """
     return await NetworkService().list_security_groups()
 
@@ -83,13 +103,19 @@ async def create_pg_vpc(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Create a VPC (two-stage; empty VPCs are free but quota-counted).
+    """
+    Create a VPC (two-stage; empty VPCs are free but quota-counted).
+
+    Scenario: isolating database traffic in a dedicated network.
 
     Args:
         name: VPC name.
         cidr: IPv4 CIDR, private range (default 192.168.0.0/16).
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await NetworkService().create_vpc(
         name=name, cidr=cidr, confirm=confirm, plan_id=plan_id
@@ -106,7 +132,10 @@ async def create_pg_subnet(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Create a subnet inside a VPC (two-stage; CIDR must be inside the VPC).
+    """
+    Create a subnet inside a VPC (two-stage; CIDR must be inside the VPC).
+
+    Scenario: placing the instance in a specific AZ.
 
     The subnet must live in the same availability zone as the instance that
     will use it.
@@ -118,6 +147,9 @@ async def create_pg_subnet(
         availability_zone: AZ code, e.g. cn-north-4a.
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await NetworkService().create_subnet(
         vpc_id=vpc_id,
@@ -139,7 +171,10 @@ async def create_pg_security_group(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Create a security group, optionally with an ingress rule for 5432.
+    """
+    Create a security group, optionally with an ingress rule for 5432.
+
+    Scenario: preparing the firewall rules for a new instance.
 
     Source for the 5432 rule (three choices, pick one):
     - open_5432_from='open' -> 0.0.0.0/0 (internet-wide; must be explicit)
@@ -155,6 +190,9 @@ async def create_pg_security_group(
         subnet_id: subnet whose CIDR becomes the rule source (default source).
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await NetworkService().create_security_group(
         name=name,
@@ -174,7 +212,10 @@ async def create_pg_enterprise_project(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Create an enterprise project (two-stage; admin permission required).
+    """
+    Create an enterprise project (two-stage; admin permission required).
+
+    Scenario: organizing database resources under an EPS.
 
     Organization-level resource - only usable on EPS-enabled accounts.
 
@@ -183,6 +224,9 @@ async def create_pg_enterprise_project(
         description: optional description.
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await NetworkService().create_enterprise_project(
         name=name, description=description, confirm=confirm, plan_id=plan_id
@@ -198,7 +242,10 @@ async def create_pg_eip(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Create an EIP with dedicated bandwidth (two-stage; post-paid only).
+    """
+    Create an EIP with dedicated bandwidth (two-stage; post-paid only).
+
+    Scenario: preparing public connectivity before binding.
 
     billing_type is a user-only decision:
     - 'traffic'  - pay per GB transferred (cheapest for light use)
@@ -213,6 +260,9 @@ async def create_pg_eip(
         bandwidth_size: Mbps, used with bandwidth billing (default 5).
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result with EIP id.
     """
     return await NetworkService().create_eip(
         name=name,
@@ -231,7 +281,10 @@ async def bind_pg_instance_eip(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Bind an EIP to an instance (two-stage; exposes it to the internet).
+    """
+    Bind an EIP to an instance (two-stage; exposes it to the internet).
+
+    Scenario: making an instance reachable from the internet.
 
     The instance must be ACTIVE with no current actions. The public IP
     address is looked up from the EIP id automatically.
@@ -241,6 +294,9 @@ async def bind_pg_instance_eip(
         public_ip_id: EIP id to bind (from create_pg_eip or an existing one).
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await NetworkService().bind_eip(
         instance_id=instance_id,
@@ -257,7 +313,10 @@ async def unbind_pg_instance_eip(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Unbind the instance's EIP (two-stage; does NOT stop EIP billing).
+    """
+    Unbind the instance's EIP (two-stage; does NOT stop EIP billing).
+
+    Scenario: closing public access while keeping the EIP allocated.
 
     The EIP stays allocated and keeps charging until released separately.
 
@@ -265,6 +324,9 @@ async def unbind_pg_instance_eip(
         instance_id: exact instance id (must currently have a public IP).
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await NetworkService().unbind_eip(
         instance_id=instance_id, confirm=confirm, plan_id=plan_id

@@ -81,6 +81,9 @@ async def reboot_pg_instance(
 ) -> dict[str, Any]:
     """Reboot an RDS for PostgreSQL instance (two-stage).
 
+    Scenario: recovering a wedged instance or applying low-level changes that
+    need a restart.
+
     Stage 1: call with confirm=false to preview (returns plan_id).
     Stage 2: re-call with the same arguments plus confirm=true and plan_id.
 
@@ -105,6 +108,9 @@ async def stop_pg_instance(
 ) -> dict[str, Any]:
     """Stop a pay-per-use RDS for PostgreSQL instance (two-stage).
 
+    Scenario: pausing a dev/test instance to save compute cost (storage
+    charges continue).
+
     Only postPaid instances can be stopped; prePaid instances are rejected.
     Storage charges continue while stopped.
 
@@ -127,6 +133,8 @@ async def start_pg_instance(
     instance_id: str, confirm: bool = False, plan_id: str | None = None
 ) -> dict[str, Any]:
     """Start a stopped RDS for PostgreSQL instance (two-stage).
+
+    Scenario: bringing a paused instance back for active use.
 
     Args:
         instance_id: exact instance id.

@@ -84,16 +84,26 @@ MCP-type skill: tools are invoked via the MCP protocol, not `hcloud`. Naming is 
 
 | Group | Tools (READ unless noted) |
 |---|---|
-| Instance lifecycle | list/show_pg_instance, show_pg_instance_job, reboot/stop/start_pg_instance (WRITE), create_pg_instance (DANGEROUS), reset_pg_admin_password (DANGEROUS) |
+| Instance lifecycle | list/show_pg_instance, show_pg_instance_job, reboot/stop/start_pg_instance (DANGEROUS), create_pg_instance (DANGEROUS), reset_pg_admin_password (WRITE) |
 | Sizing / catalog | list_pg_flavors, list_pg_datastores, list_pg_storage_types, show_pg_quotas, plan_pg_instance_creation |
-| Connection | show_pg_connection_info, download_pg_ssl_cert, list_pg_hba_conf, show_pg_dns_name; change_pg_instance_port / change_pg_security_group / change_pg_hba_conf / create_pg_dns_name / update_pg_dns_name (WRITE) |
+| Connection | show_pg_connection_info, download_pg_ssl_cert, list_pg_hba_conf, show_pg_dns_name; change_pg_instance_port / change_pg_security_group (DANGEROUS); change_pg_hba_conf / create_pg_dns_name / update_pg_dns_name (WRITE) |
 | Backup | show/list_pg_backup*, list_pg_restore_times; set_pg_backup_policy / create_pg_manual_backup (WRITE) |
-| Database / account | list_pg_databases/schemas/db_users; create_pg_database / create_pg_schema / create_pg_db_user / grant_pg_db_privilege (WRITE), set_pg_db_user_password (DANGEROUS) |
-| Resize | list_pg_read_replicas; resize_pg_flavor / extend_pg_volume / reduce_pg_volume / set_pg_auto_enlarge_policy / switch_pg_single_to_ha / change_pg_ops_window (DANGEROUS/WRITE) |
+| Database / account | list_pg_databases/schemas/db_users; create_pg_database / create_pg_schema / create_pg_db_user / grant_pg_db_privilege (WRITE), set_pg_db_user_password (WRITE) |
+| Resize | list_pg_read_replicas; resize_pg_flavor / extend_pg_volume / reduce_pg_volume / switch_pg_single_to_ha (DANGEROUS); set_pg_auto_enlarge_policy / change_pg_ops_window (WRITE) |
 | Monitoring (CES) | list_pg_resource_metrics, show_pg_metric_data; create_pg_alarm_rule (WRITE) |
 | Logs | list/download_pg_slow_log, list/download_pg_error_log, list_pg_audit_logs; set_pg_audit_log_policy (WRITE) |
 | Parameters | show_pg_parameters, list/compare_pg_configurations; update_pg_parameter / apply_pg_configuration (WRITE) |
 | Extensions | list_pg_extensions; install/uninstall_pg_extension (WRITE) |
+| Network / EIP | discover_pg_network, list_pg_enterprise_projects/vpcs/subnets/security_groups; create_pg_vpc/subnet/security_group/enterprise_project/eip (WRITE); bind/unbind_pg_instance_eip (DANGEROUS) |
+
+> Non-default risk grading rationale: reboot/stop/start are DANGEROUS because a
+> restart-class operation drops every connection and the verb table is graded
+> strictly; create_pg_instance is DANGEROUS because billing starts at creation
+> and is non-refundable; change_pg_instance_port / change_pg_security_group /
+> bind/unbind_pg_instance_eip are DANGEROUS because they alter the access path
+> (network exposure) of the instance. Recoverable operations stop/start retain
+> DANGEROUS as a historical grading decision - the instance is unavailable to
+> business while stopped. Table matches `tests/test_tools.py` EXPECTED_TOOLS.
 
 ## 6. Parameter Confirmation
 

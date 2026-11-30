@@ -146,3 +146,17 @@ def test_intent_digest_is_deterministic_and_order_insensitive() -> None:
     right = intent_digest({"b": {"y": 3, "x": 2}, "a": 1})
     assert left == right
     assert intent_digest({"a": 2}) != left
+
+
+async def test_prefixed_state_path_env_wins_over_legacy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P0-3: HUAWEICLOUD_MCP_RDS_PG_STATE_FILE (new) beats RDS_PG_STATE_FILE (legacy)."""
+    legacy = tmp_path / "legacy.sqlite3"
+    fresh = tmp_path / "fresh.sqlite3"
+    monkeypatch.setenv("RDS_PG_STATE_FILE", str(legacy))
+    monkeypatch.setenv("HUAWEICLOUD_MCP_RDS_PG_STATE_FILE", str(fresh))
+    store = PlanStore()
+    store.issue(digest(SCOPE_A))
+    assert fresh.exists()
+    assert not legacy.exists()

@@ -20,12 +20,13 @@
 | 参数 | 规则 |
 |---|---|
 | `availability_zone` | **Ha 模式必须双 AZ**："cn-north-4a,cn-north-4g"；Single 单 AZ。从 flavor 的 az_status 取 normal 状态的 AZ |
-| `ha_mode` | "Ha"（主备，~2 倍计费）或 "Single" |
-| `charge_mode` | postPaid（按需）或 prePaid（需 period 月数，user-only 决策） |
-| `region` | 必填，如 "cn-north-4" |
+| `options.ha_mode` | "Ha"（主备，~2 倍计费）或 "Single"；默认 "Ha" |
+| `options.charge_mode` | postPaid（按需）或 prePaid（需 options.period 月数，user-only 决策）；默认 postPaid |
+| region | 不再是工具参数：取服务级 `HUAWEICLOUD_REGION` |
 | `flavor_ref` | 从 `list_pg_flavors(version)` 取 spec_code |
 | `volume_type` | 从 `list_pg_storage_types` 取（CLOUDSSD 通用默认） |
 | `admin_password_ref` | request_ref 路径（不是明文） |
+| `options` | 低频参数折叠 dict：vpc_id / subnet_id / security_group_id / ha_mode / port / replica_of_id / charge_mode / period；未知键报 MCP_INVALID_ARGS |
 
 ## 护栏与重试
 

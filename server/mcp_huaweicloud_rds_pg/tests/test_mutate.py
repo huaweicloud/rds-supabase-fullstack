@@ -337,3 +337,26 @@ async def test_ai_application_guard_blocks_managed_instance(
         )
     assert excinfo.value.code == "MCP_GUARDRAIL_BLOCKED"
     assert "my-graphrag" in excinfo.value.message
+
+
+async def test_prefixed_enable_writes_env_wins_over_legacy(
+    plans: PlanStore, fake_client: FakeSdkRdsClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P0-3: HUAWEICLOUD_MCP_RDS_PG_ENABLE_WRITES (new) beats the legacy name."""
+    monkeypatch.setenv("RDS_PG_ENABLE_WRITES", "true")
+    monkeypatch.setenv("HUAWEICLOUD_MCP_RDS_PG_ENABLE_WRITES", "false")
+    with pytest.raises(McpToolError) as excinfo:
+        await run_mutation(
+            tool_name="reboot_pg_instance",
+            instance_id="inst-1",
+            operation=OPERATION,
+            body={"instance_id": "inst-1"},
+            notices=_notices(),
+            recheck=False,
+            execute=lambda: fake_client.reboot_instance(instance_id="inst-1"),
+            plans=plans,
+            client=fake_client,
+            confirm=True,
+            plan_id="whatever",
+        )
+    assert excinfo.value.code == "MCP_READ_ONLY"

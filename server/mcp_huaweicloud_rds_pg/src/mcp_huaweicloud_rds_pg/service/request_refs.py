@@ -19,17 +19,26 @@ from typing import Any
 
 from huaweicloud_mcp_core.errors import McpToolError
 
-_REQUESTS_DIR = Path(
-    os.getenv(
-        "RDS_PG_REQUESTS_DIR",
-        str(Path.home() / ".local/state/huaweicloud-rds-pg/requests"),
-    )
-)
+_DEFAULT_REQUESTS_DIR = str(Path.home() / ".local/state/huaweicloud-rds-pg/requests")
 
 _MAX_FILE_BYTES = 64 * 1024
 _VALID_KEYS = {
     "password",  # instance admin / db user passwords
 }
+
+
+def _requests_dir() -> Path:
+    """Requests dir: new prefixed env name wins, unprefixed legacy fallback.
+
+    Read per call (not at import) so tests and hosts can change the env var
+    within a process.
+    """
+    raw = (
+        os.getenv("HUAWEICLOUD_MCP_RDS_PG_REQUESTS_DIR")
+        or os.getenv("RDS_PG_REQUESTS_DIR")
+        or _DEFAULT_REQUESTS_DIR
+    )
+    return Path(raw)
 
 
 def write_request(fields: dict[str, Any]) -> dict[str, Any]:
@@ -41,9 +50,10 @@ def write_request(fields: dict[str, Any]) -> dict[str, Any]:
             f"Unsupported request fields: {sorted(unknown)}",
             hint=f"Supported fields: {sorted(_VALID_KEYS)}",
         )
-    _REQUESTS_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    requests_dir = _requests_dir()
+    requests_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     name = f"req-{os.urandom(8).hex()}.json"
-    path = _REQUESTS_DIR / name
+    path = requests_dir / name
     fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w") as fh:
         json.dump(fields, fh)

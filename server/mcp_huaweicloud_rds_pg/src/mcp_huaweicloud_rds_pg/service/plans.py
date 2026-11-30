@@ -48,7 +48,11 @@ class PlanStore:
 
     def __init__(self, path: str | None = None) -> None:
         default_path = str(Path.home() / ".local/state/huaweicloud-rds-pg/plans.sqlite3")
-        env_path: str | None = os.getenv("RDS_PG_STATE_FILE")
+        # New prefixed name wins; unprefixed legacy name kept as fallback.
+        env_path: str | None = (
+            os.getenv("HUAWEICLOUD_MCP_RDS_PG_STATE_FILE")
+            or os.getenv("RDS_PG_STATE_FILE")
+        )
         resolved: str = path or env_path or default_path
         self.path = Path(resolved)
 

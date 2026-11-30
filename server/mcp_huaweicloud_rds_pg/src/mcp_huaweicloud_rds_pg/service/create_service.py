@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from huaweicloud_mcp_core.errors import McpToolError
+from huaweicloud_mcp_core.guardrails import assert_not_protected
 from huaweicloud_mcp_core.output import page_result, single_result
 
 from mcp_huaweicloud_rds_pg.client.shared_client import get_shared_client
@@ -34,6 +35,42 @@ _CREATE_FIELDS = (
     "security_group_id",
     "charge_info",
 )
+
+#: Low-frequency create parameters folded into the `options` dict (P0-2
+#: spec fix: tool signatures must stay <=10 params). Keys map 1:1 to the
+# former positional parameters; unknown keys are rejected.
+_CREATE_OPTION_KEYS = (
+    "vpc_id",
+    "subnet_id",
+    "security_group_id",
+    "ha_mode",
+    "port",
+    "replica_of_id",
+    "charge_mode",
+    "period",
+)
+
+
+def _unpack_create_options(options: dict[str, Any] | None) -> dict[str, Any]:
+    """Unpack the folded `options` dict with defaults; reject unknown keys."""
+    unknown = set(options or {}) - set(_CREATE_OPTION_KEYS)
+    if unknown:
+        raise McpToolError(
+            "MCP_INVALID_ARGS",
+            f"Unknown create options: {sorted(unknown)}",
+            hint=f"Supported options: {list(_CREATE_OPTION_KEYS)}",
+        )
+    opts = options or {}
+    return {
+        "vpc_id": opts.get("vpc_id"),
+        "subnet_id": opts.get("subnet_id"),
+        "security_group_id": opts.get("security_group_id"),
+        "ha_mode": opts.get("ha_mode", "Ha"),
+        "port": opts.get("port", 5432),
+        "replica_of_id": opts.get("replica_of_id"),
+        "charge_mode": opts.get("charge_mode", "postPaid"),
+        "period": opts.get("period"),
+    }
 
 
 class CatalogService:
@@ -105,6 +142,19 @@ class CreationService:
         self._plans = plans or PlanStore()
         self._catalog = catalog or CatalogService(client=self._client)
         self._network = network
+
+    @staticmethod
+    def _region() -> str:
+        """Region for create bodies: the service-level HUAWEICLOUD_REGION.
+
+        The former `region` tool parameter was removed (P0-2): it duplicated
+        the service-level setting and pushed the signature over the 10-param
+        spec limit. Credential enforcement stays with the client channel
+        (a preview must not require credentials).
+        """
+        from huaweicloud_mcp_core.config import McpSettings
+
+        return McpSettings.from_env(require_credentials=False).region
 
     async def plan_creation(
         self,
@@ -305,18 +355,12 @@ class CreationService:
         admin_password_ref: str,
         version: str,
         availability_zone: str,
-        region: str,
-        vpc_id: str | None = None,
-        subnet_id: str | None = None,
-        security_group_id: str | None = None,
-        ha_mode: str = "Ha",
-        port: int = 5432,
-        replica_of_id: str | None = None,
-        charge_mode: str = "postPaid",
-        period: int | None = None,
+        options: dict[str, Any] | None = None,
         confirm: bool = False,
         plan_id: str | None = None,
     ) -> dict[str, Any]:
+        opts = _unpack_create_options(options)
+        region = self._region()
         secrets = read_request(admin_password_ref)
         password = secrets.get("password")
         if not password:
@@ -324,12 +368,12 @@ class CreationService:
                 "MCP_INVALID_ARGS",
                 "Request file lacks the password field",
             )
-        if charge_mode == "prePaid" and period is None:
+        if opts["charge_mode"] == "prePaid" and opts["period"] is None:
             raise McpToolError(
                 "MCP_INVALID_ARGS",
                 "prePaid requires a period (months); this is a user-only billing decision",
             )
-        if ha_mode == "Ha":
+        if opts["ha_mode"] == "Ha":
             azs = [az.strip() for az in availability_zone.split(",") if az.strip()]
             if len(azs) < 2:
                 raise McpToolError(
@@ -344,6 +388,12 @@ class CreationService:
             }
         else:
             ha_body = None
+        vpc_id = opts["vpc_id"]
+        subnet_id = opts["subnet_id"]
+        security_group_id = opts["security_group_id"]
+        replica_of_id = opts["replica_of_id"]
+        charge_mode = opts["charge_mode"]
+        period = opts["period"]
         body: dict[str, Any] = {
             "name": name,
             "datastore": {"type": "PostgreSQL", "version": version},
@@ -352,7 +402,7 @@ class CreationService:
             "availability_zone": availability_zone,
             "password": password,
             "ha": ha_body,
-            "port": str(port),
+            "port": str(opts["port"]),
             "region": region,
             "charge_info": {
                 "charge_mode": charge_mode,
@@ -372,6 +422,14 @@ class CreationService:
                 "Creation takes 5-25 minutes; accepted != complete - poll the job.",
             ]
         }
+        if confirm:
+            # Second defense line (P0-4): a creation has no pre-existing cloud
+            # resource to fetch attributes from, but the intended name is
+            # checked against protection rules so a name-level match blocks
+            # the submit even when the middleware's parameter-level matching
+            # missed (its known blind spot). Tags are empty by definition -
+            # a fresh instance carries none yet.
+            assert_not_protected({"name": name, "tags": {}}, tool_name="create_pg_instance")
         return await run_mutation(
             tool_name="create_pg_instance",
             instance_id=None,

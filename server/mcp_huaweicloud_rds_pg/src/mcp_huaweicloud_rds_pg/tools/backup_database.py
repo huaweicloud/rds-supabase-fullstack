@@ -27,10 +27,16 @@ from mcp_huaweicloud_rds_pg.service.backup_db_service import (
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def show_pg_backup_policy(instance_id: str) -> dict[str, Any]:
-    """Show the backup policy of an instance (retention, window, period).
+    """
+    Show the backup policy of an instance (retention, window, period).
+
+    Scenario: verifying retention and backup window before changes.
 
     Args:
         instance_id: exact instance id.
+
+    Returns:
+        Backup policy detail (retention, window, period).
     """
     return await BackupService().show_policy(instance_id=instance_id)
 
@@ -45,7 +51,10 @@ async def set_pg_backup_policy(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Set the instance backup policy (two-stage).
+    """
+    Set the instance backup policy (two-stage).
+
+    Scenario: adjusting retention days or the backup window.
 
     Args:
         instance_id: exact instance id.
@@ -54,6 +63,9 @@ async def set_pg_backup_policy(
         period: backup days, "1,2,3,4,5,6,7" or comma subset.
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await BackupService().set_policy(
         instance_id=instance_id,
@@ -74,7 +86,10 @@ async def create_pg_manual_backup(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Create a manual backup of an instance (two-stage).
+    """
+    Create a manual backup of an instance (two-stage).
+
+    Scenario: taking a snapshot before a risky change.
 
     Args:
         instance_id: exact instance id.
@@ -82,6 +97,9 @@ async def create_pg_manual_backup(
         description: optional description.
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result with backup job id.
     """
     return await BackupService().create_manual_backup(
         instance_id=instance_id,
@@ -100,13 +118,19 @@ async def list_pg_backups(
     limit: int = 20,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List backups of an instance (auto/manual/incremental by type).
+    """
+    List backups of an instance (auto/manual/incremental by type).
+
+    Scenario: finding the most recent usable backup.
 
     Args:
         instance_id: exact instance id.
         backup_type: optional filter - "auto" | "manual".
         limit: page size 1-100.
         offset: page offset.
+
+    Returns:
+        Paginated backup list.
     """
     return await BackupService().list_backups(
         instance_id=instance_id,
@@ -119,10 +143,16 @@ async def list_pg_backups(
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def show_pg_backup_download_link(backup_id: str) -> dict[str, Any]:
-    """Get the temporary download link of a backup file.
+    """
+    Get the temporary download link of a backup file.
+
+    Scenario: exporting a backup file offsite.
 
     Args:
         backup_id: backup id from list_pg_backups.
+
+    Returns:
+        Temporary download link of the backup file.
     """
     return await BackupService().download_backup(backup_id=backup_id)
 
@@ -130,9 +160,15 @@ async def show_pg_backup_download_link(backup_id: str) -> dict[str, Any]:
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def list_pg_restore_times(instance_id: str) -> dict[str, Any]:
-    """List the point-in-time restore windows of an instance.
+    """
+    List the point-in-time restore windows of an instance.
+
+    Scenario: checking which PITR windows exist for an instance.
 
     Informational (restore operations themselves are out of scope).
+
+    Returns:
+        Restore-window list envelope.
     """
     return await BackupService().list_restore_times(instance_id=instance_id)
 
@@ -143,7 +179,14 @@ async def list_pg_restore_times(instance_id: str) -> dict[str, Any]:
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def list_pg_databases(instance_id: str) -> dict[str, Any]:
-    """List databases in a PG instance."""
+    """
+    List databases in a PG instance.
+
+    Scenario: inventory of databases before creating or granting.
+
+    Returns:
+        Paginated database list.
+    """
     return await PgDatabaseService().list_databases(instance_id=instance_id)
 
 
@@ -157,7 +200,10 @@ async def create_pg_database(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Create a database in a PG instance (two-stage).
+    """
+    Create a database in a PG instance (two-stage).
+
+    Scenario: onboarding a new application's database.
 
     Args:
         instance_id: exact instance id.
@@ -166,6 +212,9 @@ async def create_pg_database(
         character_set: e.g. UTF8 (instance default when omitted).
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await PgDatabaseService().create_database(
         instance_id=instance_id,
@@ -180,7 +229,14 @@ async def create_pg_database(
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def list_pg_schemas(instance_id: str, db_name: str) -> dict[str, Any]:
-    """List schemas in a database."""
+    """
+    List schemas in a database.
+
+    Scenario: inspecting schema layout inside a database.
+
+    Returns:
+        Paginated schema list.
+    """
     return await PgDatabaseService().list_schemas(
         instance_id=instance_id, db_name=db_name
     )
@@ -196,7 +252,14 @@ async def create_pg_schema(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Create a schema in a database (two-stage)."""
+    """
+    Create a schema in a database (two-stage).
+
+    Scenario: isolating a new application's objects in its own schema.
+
+    Returns:
+        Preview envelope or submission result.
+    """
     return await PgDatabaseService().create_schema(
         instance_id=instance_id,
         db_name=db_name,
@@ -210,7 +273,14 @@ async def create_pg_schema(
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def list_pg_db_users(instance_id: str) -> dict[str, Any]:
-    """List database users of an instance."""
+    """
+    List database users of an instance.
+
+    Scenario: auditing accounts before privilege changes.
+
+    Returns:
+        Paginated user list with privilege summary.
+    """
     return await PgDatabaseService().list_users(instance_id=instance_id)
 
 
@@ -224,7 +294,10 @@ async def create_pg_db_user(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Create a database user (two-stage; password via request file).
+    """
+    Create a database user (two-stage; password via request file).
+
+    Scenario: onboarding an application account.
 
     Args:
         instance_id: exact instance id.
@@ -233,6 +306,9 @@ async def create_pg_db_user(
         comment: optional remark.
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await PgDatabaseService().create_user(
         instance_id=instance_id,
@@ -253,7 +329,14 @@ async def set_pg_db_user_password(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Change a database user's password (two-stage; password via request file)."""
+    """
+    Change a database user's password (two-stage; password via request file).
+
+    Scenario: rotating a compromised or expired password.
+
+    Returns:
+        Preview envelope or submission result.
+    """
     return await PgDatabaseService().set_user_password(
         instance_id=instance_id,
         name=name,
@@ -268,7 +351,14 @@ async def set_pg_db_user_password(
 async def update_pg_db_user_comment(
     instance_id: str, name: str, comment: str, confirm: bool = False
 ) -> dict[str, Any]:
-    """Update a database user's remark (light write; middleware confirm)."""
+    """
+    Update a database user's remark (light write; middleware confirm).
+
+    Scenario: correcting the remark on a user account.
+
+    Returns:
+        Update result envelope.
+    """
     return await PgDatabaseService().update_user_comment(
         instance_id=instance_id, name=name, comment=comment
     )
@@ -283,7 +373,10 @@ async def grant_pg_db_privilege(
     confirm: bool = False,
     plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Grant database privileges to users (two-stage).
+    """
+    Grant database privileges to users (two-stage).
+
+    Scenario: granting an application account its database access.
 
     Args:
         instance_id: exact instance id.
@@ -292,6 +385,9 @@ async def grant_pg_db_privilege(
             read-only, false grants read-write.
         confirm: stage-2 flag.
         plan_id: plan from the preview call.
+
+    Returns:
+        Preview envelope or submission result.
     """
     return await PgDatabaseService().grant_privilege(
         instance_id=instance_id,

@@ -9,11 +9,12 @@ installed (service/tools tests inject fakes).
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any, cast
 
 from huaweicloud_mcp_core.errors import wrap_sdk_error
 from huaweicloudsdkcore.exceptions.exceptions import SdkException
+
+from mcp_huaweicloud_rds_pg.client.throttle import guarded_call
 
 
 class CatalogMixin:
@@ -32,7 +33,7 @@ class CatalogMixin:
             )
             return cast(dict[str, Any], _to_dict(self._client.list_flavors(request)))
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("list_flavors", _call)
 
     async def list_datastores(self, *, version: str | None = None) -> dict[str, Any]:
         def _call() -> dict[str, Any]:
@@ -43,7 +44,7 @@ class CatalogMixin:
             request = ListDatastoresRequest(database_name="PostgreSQL")
             return cast(dict[str, Any], _to_dict(self._client.list_datastores(request)))
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("list_datastores", _call)
 
     async def list_storage_types(self, *, version: str, ha_mode: str) -> dict[str, Any]:
         def _call() -> dict[str, Any]:
@@ -56,7 +57,7 @@ class CatalogMixin:
             )
             return cast(dict[str, Any], _to_dict(self._client.list_storage_types(request)))
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("list_storage_types", _call)
 
     async def show_quotas(self) -> dict[str, Any]:
         def _call() -> dict[str, Any]:
@@ -64,7 +65,7 @@ class CatalogMixin:
 
             return cast(dict[str, Any], _to_dict(self._client.show_quotas(ShowQuotasRequest())))
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("show_quotas", _call)
 
 
 class InstanceCreateMixin:
@@ -84,11 +85,14 @@ class InstanceCreateMixin:
                 if value is not None:
                     setattr(model, key, _deserialize_nested(key, value))
             request = CreateInstanceRequest(body=model)
-            return cast(
-                dict[str, Any], _to_dict(self._client.create_instance(request))
-            )
+            try:
+                return cast(
+                    dict[str, Any], _to_dict(self._client.create_instance(request))
+                )
+            except SdkException as exc:
+                raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("create_instance", _call)
 
     async def reset_admin_password(
         self, *, instance_id: str, password: str
@@ -101,9 +105,12 @@ class InstanceCreateMixin:
             # TypeError that the pipeline misclassifies as unknown.
             body = PwdResetRequest(db_user_pwd=password)
             request = ResetPwdRequest(instance_id=instance_id, body=body)
-            return cast(dict[str, Any], _to_dict(self._client.reset_pwd(request)))
+            try:
+                return cast(dict[str, Any], _to_dict(self._client.reset_pwd(request)))
+            except SdkException as exc:
+                raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("reset_admin_password", _call)
 
 
 def _to_dict(obj: Any) -> Any:

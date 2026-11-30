@@ -348,7 +348,20 @@ class ParamService:
         self, *, config_id: str, instance_ids: list[str], confirm: bool,
         plan_id: str | None,
     ) -> dict[str, Any]:
-        primary = instance_ids[0] if instance_ids else None
+        # Batch hard limits (guardrails spec: explicit id list, <=100 items).
+        if not instance_ids:
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                "instance_ids must contain at least one instance id",
+                hint="Pass the explicit instance id list (from list_pg_instances).",
+            )
+        if len(instance_ids) > 100:
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                f"instance_ids has {len(instance_ids)} entries; the batch limit is 100",
+                hint="Split the apply into batches of at most 100 instances.",
+            )
+        primary = instance_ids[0]
         return await run_mutation(
             tool_name="apply_pg_configuration",
             instance_id=primary,

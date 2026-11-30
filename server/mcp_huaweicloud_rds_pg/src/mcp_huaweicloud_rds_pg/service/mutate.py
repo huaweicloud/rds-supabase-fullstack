@@ -47,9 +47,14 @@ _MUTATION_READY_STATES = {"ACTIVE", "BACKING UP", "BACKUP_KEEPING"}
 
 def _writes_disabled() -> bool:
     # Write-enabled by default (out-of-the-box usability); set
-    # RDS_PG_ENABLE_WRITES=false (or HUAWEICLOUD_MCP_READ_ONLY=true for the
-    # middleware-level kill switch) to lock down.
-    return os.getenv("RDS_PG_ENABLE_WRITES", "true") != "true" or os.getenv(
+    # HUAWEICLOUD_MCP_RDS_PG_ENABLE_WRITES=false (or
+    # HUAWEICLOUD_MCP_READ_ONLY=true for the middleware-level kill switch)
+    # to lock down. The unprefixed RDS_PG_ENABLE_WRITES is the deprecated
+    # legacy name (read as fallback).
+    enable_writes = os.getenv(
+        "HUAWEICLOUD_MCP_RDS_PG_ENABLE_WRITES"
+    ) or os.getenv("RDS_PG_ENABLE_WRITES", "true")
+    return enable_writes != "true" or os.getenv(
         "HUAWEICLOUD_MCP_READ_ONLY", "false"
     ).lower() == "true"
 
@@ -183,8 +188,8 @@ async def run_mutation(
         raise McpToolError(
             "MCP_READ_ONLY",
             "Writes are disabled",
-            hint="Unset RDS_PG_ENABLE_WRITES (default true) and HUAWEICLOUD_MCP_READ_ONLY, "
-            "then restart the server.",
+            hint="Unset HUAWEICLOUD_MCP_RDS_PG_ENABLE_WRITES (default true) "
+            "and HUAWEICLOUD_MCP_READ_ONLY, then restart the server.",
         )
     if not plan_id:
         raise McpToolError(
@@ -207,26 +212,15 @@ async def run_mutation(
     try:
         result = await execute()
     except McpToolError:
+        # McpToolError here means the client already translated an SDK
+        # rejection via wrap_sdk_error (definite rejection: the cloud said
+        # no) or the pipeline raised a semantic envelope - both classify as
+        # failed, safe to retry with changed args.
         plans.finish(plan_id, "failed")
         raise
     except Exception as exc:
-        # SDK ServiceResponseException / ClientRequestException are definite
-        # rejections (the cloud said no) - classify as failed, not unknown,
-        # so retry-with-changed-args works. Non-SDK errors (timeouts,
-        # transport) stay unknown.
-        try:
-            from huaweicloudsdkcore.exceptions.exceptions import (
-                SdkException,
-            )
-
-            is_sdk = isinstance(exc, SdkException)
-        except ImportError:
-            is_sdk = False
-        if is_sdk:
-            from huaweicloud_mcp_core.errors import wrap_sdk_error
-
-            plans.finish(plan_id, "failed")
-            raise wrap_sdk_error(exc) from exc
+        # Anything else escaping the client (timeouts, transport errors,
+        # crashes) is outcome-unknown: never classify as failed, never replay.
         plans.finish(plan_id, "unknown")
         raise McpToolError(
             "MCP_SDK_ERROR",

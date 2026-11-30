@@ -5,11 +5,12 @@
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any, cast
 
 from huaweicloud_mcp_core.errors import wrap_sdk_error
 from huaweicloudsdkcore.exceptions.exceptions import SdkException
+
+from mcp_huaweicloud_rds_pg.client.throttle import guarded_call
 
 
 def _to_dict(obj: Any) -> Any:
@@ -65,7 +66,7 @@ class ResizeMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("resize_flavor", _call)
 
     async def enlarge_volume(
         self, *, instance_id: str, size: int
@@ -93,7 +94,7 @@ class ResizeMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("enlarge_volume", _call)
 
     async def reduce_volume(
         self, *, instance_id: str, size: int
@@ -121,7 +122,7 @@ class ResizeMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("reduce_volume", _call)
 
     async def set_auto_enlarge_policy(
         self,
@@ -153,7 +154,7 @@ class ResizeMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("set_auto_enlarge_policy", _call)
 
     async def switch_single_to_ha(
         self, *, instance_id: str, az_codes: list[str]
@@ -177,7 +178,7 @@ class ResizeMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("switch_single_to_ha", _call)
 
     async def change_ops_window(
         self, *, instance_id: str, start_time: str, end_time: str
@@ -197,7 +198,7 @@ class ResizeMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("change_ops_window", _call)
     async def list_instances_resource_metrics(self, *, engine: str) -> dict[str, Any]:
         def _call() -> dict[str, Any]:
             from huaweicloudsdkrds.v3.model.list_instances_resource_metrics_request import (
@@ -213,7 +214,7 @@ class ResizeMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("list_instances_resource_metrics", _call)
 
 
 class LogMixin:
@@ -251,7 +252,7 @@ class LogMixin:
                 # instead of crashing the tool process.
                 raise _log_response_error("list_error_logs", exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("list_error_logs", _call)
 
     async def list_slow_logs(
         self, *, instance_id: str, start_date: str, end_date: str,
@@ -279,7 +280,7 @@ class LogMixin:
                 # Same non-standard payload as list_error_logs.
                 raise _log_response_error("list_slow_logs", exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("list_slow_logs", _call)
 
     async def download_errorlog(self, *, instance_id: str) -> dict[str, Any]:
         def _call() -> dict[str, Any]:
@@ -295,7 +296,7 @@ class LogMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("download_errorlog", _call)
 
     async def download_slowlog(
         self, *, instance_id: str, file_name: str
@@ -318,7 +319,7 @@ class LogMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("download_slowlog", _call)
 
     async def set_auditlog_policy(
         self, *, instance_id: str, keep_days: int
@@ -340,7 +341,7 @@ class LogMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("set_auditlog_policy", _call)
 
     async def list_auditlogs(
         self, *, instance_id: str, limit: int
@@ -358,7 +359,7 @@ class LogMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("list_auditlogs", _call)
 
 
 class ParamMixin:
@@ -387,7 +388,7 @@ class ParamMixin:
                 params = [p for p in params if p.get("name") == name]
             return {"configurations": params, "total_count": len(params)}
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("show_pg_parameters", _call)
 
     async def update_pg_parameter(
         self, *, instance_id: str, name: str, value: str
@@ -418,7 +419,7 @@ class ParamMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("update_pg_parameter", _call)
 
     async def list_configurations(self, *, engine: str | None) -> dict[str, Any]:
         def _call() -> dict[str, Any]:
@@ -431,7 +432,7 @@ class ParamMixin:
             # engine filter is client-side for v3 API
             return data
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("list_configurations", _call)
 
     async def apply_configuration(
         self, *, config_id: str, instance_ids: list[str]
@@ -454,7 +455,7 @@ class ParamMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("apply_configuration", _call)
 
     async def compare_configurations(
         self, *, source_id: str, target_id: str
@@ -477,7 +478,7 @@ class ParamMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("compare_configurations", _call)
 
 
 class ExtensionMixin:
@@ -506,7 +507,7 @@ class ExtensionMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("list_pg_extensions", _call)
 
     async def create_pg_extension(
         self, *, instance_id: str, database_name: str, extension_name: str
@@ -531,7 +532,7 @@ class ExtensionMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("create_pg_extension", _call)
 
     async def delete_pg_extension(
         self, *, instance_id: str, database_name: str, extension_name: str
@@ -556,7 +557,7 @@ class ExtensionMixin:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("delete_pg_extension", _call)
 
 
 class CesClient:
@@ -617,7 +618,7 @@ class CesClient:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("show_metric_data", _call)
 
     async def create_alarm(
         self, *, name: str, description: str | None, namespace: str,
@@ -658,4 +659,4 @@ class CesClient:
             except SdkException as exc:
                 raise wrap_sdk_error(exc) from exc
 
-        return await asyncio.to_thread(_call)
+        return await guarded_call("create_alarm", _call)

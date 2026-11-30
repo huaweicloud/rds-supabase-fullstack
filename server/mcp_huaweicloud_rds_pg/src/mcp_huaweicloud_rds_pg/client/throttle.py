@@ -35,16 +35,18 @@ from huaweicloud_mcp_core.errors import McpToolError
 DEFAULT_CALL_TIMEOUT = 30.0
 
 #: Minimum interval between cloud calls (seconds), IAM-protection default.
-# Read once at import; RDS_PG_MIN_INTERVAL / RDS_PG_MIN_INTERVAL_SECONDS
-# override it. 0 disables (tests and offline fakes).
-_DEFAULT_INTERVAL_ENV = "RDS_PG_MIN_INTERVAL_SECONDS"
+# Read per call; HUAWEICLOUD_MCP_RDS_PG_MIN_INTERVAL_SECONDS is the
+# spec-prefixed name (recommended), RDS_PG_MIN_INTERVAL_SECONDS the
+# deprecated legacy fallback. 0 disables (tests and offline fakes).
+_INTERVAL_ENV_NEW = "HUAWEICLOUD_MCP_RDS_PG_MIN_INTERVAL_SECONDS"
+_INTERVAL_ENV_OLD = "RDS_PG_MIN_INTERVAL_SECONDS"
 
 _last_call_monotonic = 0.0
 _gate: asyncio.Lock | None = None
 
 
 def _env_interval() -> float:
-    raw = os.getenv(_DEFAULT_INTERVAL_ENV)
+    raw = os.getenv(_INTERVAL_ENV_NEW) or os.getenv(_INTERVAL_ENV_OLD)
     if raw is None:
         return 0.2  # 5 rps ceiling: comfortably under IAM limits, invisible
         # for interactive agent pacing (a serial agent hop is >1s anyway).

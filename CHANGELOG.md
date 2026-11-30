@@ -14,10 +14,13 @@ semantic versioning.
   service-layer checks are removed everywhere (code, tests, docs, examples,
   skills); the write-gate test suite is retired with the mechanism.
 
-- IAM endpoint configuration is aligned with the GaussDB sibling convention:
-  `service/discovery.py` now honors `HUAWEICLOUD_IAM_ENDPOINT` (previously
-  hardcoded while `client/project.py` already read it), and the variable is
-  documented in the README and skill environment tables.
+- An IAM endpoint override variable was considered and rejected: the upstream
+  spec places endpoint overrides in the core package (whose own IAM resolution
+  is hardcoded today), the GaussDB sibling's same-named variable comes from its
+  compat legacy surface, and the product is public-cloud-only where the IAM
+  origin never changes. `service/discovery.py` keeps the fixed IAM origin; the
+  pre-existing read in `client/project.py` stays untouched and is tracked as a
+  pending deviation (spec S2.1: project-id resolution belongs to the core).
 
 - All four package READMEs are restructured onto the upstream
   `huaweicloud-mcp` fixed section skeleton (Version / Overview / Category /

@@ -217,7 +217,6 @@ KooCLI）：多组全量替换——清单即最终清单，未列入的既有�
 
 | 变量 | 必填 | 说明 | 默认值 |
 |---|---|---|---|
-| `HUAWEICLOUD_IAM_ENDPOINT` | 否 | IAM 服务端点（私有化部署自定义 IAM 时覆盖） | `https://iam.myhuaweicloud.com` |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` | 否 | 原生 RDS HTTPS 服务入口（不含路径/查询/用户信息；非 Console 或 /rest 代理）。缺省时由 `HUAWEICLOUD_REGION` 推导标准区域入口 `https://rds.<region>.myhuaweicloud.com`；也可由 `diagnostics discover` 从凭据推导生成 | 按区域推导 |
 | `HUAWEICLOUD_PROJECT_ID` | 否 | 目标项目 ID；缺省时通过 IAM 按 `HUAWEICLOUD_REGION` 自动发现（需 AK/SK 具备项目列表权限；子项目账号请显式配置） | IAM 发现 |
 | `HUAWEICLOUD_ACCESS_KEY` | 是 | 账号 AK | - |

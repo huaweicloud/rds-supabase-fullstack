@@ -100,7 +100,6 @@ opencode 项目 `opencode.json` 等价写法（V2 结构：服务器条目位于
 | 变量 | 何时必填 | 说明 |
 |---|---|---|
 | `HUAWEICLOUD_REGION` | 推荐恒配置 | 区域：RDS 服务入口推导、IAM 项目自动发现与安全组工具共用；缺省时入口无法推导、项目须显式配置 |
-| `HUAWEICLOUD_IAM_ENDPOINT` | 否 | IAM 服务端点（私有化部署自定义 IAM 时覆盖），默认 `https://iam.myhuaweicloud.com` |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` | 否 | 原生 RDS HTTPS 端点（非 Console、非 /rest 代理）；缺省按 `HUAWEICLOUD_REGION` 推导，也可由 `diagnostics discover` 推导 |
 | `HUAWEICLOUD_PROJECT_ID` | 否 | 目标项目 ID；缺省经 IAM 按区域自动发现（AK/SK 需项目列表权限；子项目账号显式配置） |
 | `HUAWEICLOUD_ACCESS_KEY` / `HUAWEICLOUD_SECRET_KEY` | 必填 | 访问密钥（SDK Core 签名） |

@@ -274,7 +274,6 @@ environment, never as tool parameters.
 
 | Variable | Required | Description | Default |
 |---|---|---|---|
-| `HUAWEICLOUD_IAM_ENDPOINT` | no | IAM service origin (override for private deployments with a custom IAM) | `https://iam.myhuaweicloud.com` |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` | no | Native RDS HTTPS origin (no path/query/userinfo; not the Console or a /rest proxy). When absent, derived from `HUAWEICLOUD_REGION` as `https://rds.<region>.myhuaweicloud.com`; also derivable via `diagnostics discover` | derived per region |
 | `HUAWEICLOUD_PROJECT_ID` | no | Target project ID; discovered via IAM from `HUAWEICLOUD_REGION` when absent (AK/SK with project-list permission required; sub-project accounts should set it explicitly) | IAM discovery |
 | `HUAWEICLOUD_ACCESS_KEY` | yes | Account AK | - |

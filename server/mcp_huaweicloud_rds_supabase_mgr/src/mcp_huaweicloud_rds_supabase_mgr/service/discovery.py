@@ -16,7 +16,7 @@ import re
 from mcp_huaweicloud_rds_supabase_mgr.client.sdk_core import SdkCoreClient
 from mcp_huaweicloud_rds_supabase_mgr.service.operations import ROOT
 
-IAM_ORIGIN = os.getenv("HUAWEICLOUD_IAM_ENDPOINT", "https://iam.myhuaweicloud.com")
+IAM_ORIGIN = "https://iam.myhuaweicloud.com"
 _REGION = re.compile(r"[a-z]{2,}-[a-z]+-\d+")
 
 

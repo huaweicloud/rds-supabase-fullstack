@@ -5,7 +5,7 @@ SKILL.md「前置条件」与「验证方法」的展开。安装方式的权威
 ## 一、来源锁定（先立规矩，再动手）
 
 - **规范来源**：本仓 `server/mcp_huaweicloud_rds_supabase_mgr/`（从本仓检出运行；合入上游后的发布由专门负责的人执行，技能一律引导用户从源码运行）。
-- 入口脚本：`mcp-huaweicloud-rds-supabase-mgr`（唯一入口，与发行名一致）。
+- 入口脚本：`mcp-huaweicloud-rds-supabase-mgr`。
 - **禁止**：
   - `pip install` / `npm install` 任何近名包——近名包是别的服务器：工具列表对不上，凭据还发给不受信代码
   - 从搜索引擎、第三方镜像找"华为云 Supabase MCP"安装

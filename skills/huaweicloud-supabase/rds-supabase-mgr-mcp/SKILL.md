@@ -9,7 +9,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 
 # 华为云 RDS Supabase 应用管理（管理面）
 
-版本 2.18.0；配套服务端 `mcp-huaweicloud-rds-supabase-mgr ≥ 0.1.0`（本仓 `server/mcp_huaweicloud_rds_supabase_mgr/` 检出运行，唯一入口 `mcp-huaweicloud-rds-supabase-mgr`，58 个工具）。工具存在不代表服务端已在真实环境联调；工具数量与能力以运行时 `tools/list` 与 `get_supabase_capabilities` 返回为准。
+版本 2.18.0；配套服务端 `mcp-huaweicloud-rds-supabase-mgr ≥ 0.1.0`（本仓 `server/mcp_huaweicloud_rds_supabase_mgr/` 检出运行，58 个工具）。工具存在不代表服务端已在真实环境联调；工具数量与能力以运行时 `tools/list` 与 `get_supabase_capabilities` 返回为准。
 
 ## 概述
 

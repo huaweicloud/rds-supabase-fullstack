@@ -174,38 +174,25 @@ pull the managed instance up automatically.
 3. For security-group tools: KooCLI installed locally with the privacy
    agreement accepted (see [KooCLI integration](#koocli-integration)).
 
-### Installation
 
-**Run from a checkout (recommended):**
-
-```bash
-cd server/mcp_huaweicloud_rds_supabase_mgr
-uv sync
-uv run mcp-huaweicloud-rds-supabase-mgr
-```
-
-Pin it locally with `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`
-(re-run with `--reinstall` to update).
-
-**Clone for development:**
+**Linux/macOS:**
 
 ```bash
-git clone https://github.com/huaweicloud/rds-supabase-fullstack.git
-cd rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase_mgr
-uv sync
-uv run mcp-huaweicloud-rds-supabase-mgr          # stdio (default)
-uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-`mcp-huaweicloud-rds-supabase-mgr` is the canonical entry (it
-`mcp-huaweicloud-rds-supabase-mgr` is the single entry point (matching the distribution name).
+**Windows:**
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
 
 ### Diagnostics CLI
 
 ```bash
 uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics check       # config and dependency check only
 uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics offline     # offline stdio self-check
-# Auto-discover project and candidate RDS endpoints from credentials (REST token or AK/SK):
+# Auto-discover project and candidate RDS endpoints from credentials (AK/SK):
 uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover
 uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover --probe   # add read-only reachability probing
 # Real read-only checks, only in an authorized test environment:
@@ -381,6 +368,9 @@ published, or for local debugging, run from a checkout instead:
 }
 ```
 
+Optional pinned install: `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`
+(re-run with `--reinstall` to update).
+
 #### Method 2: run as a Streamable HTTP service
 
 For remote deployments or multiple clients sharing one server.
@@ -388,8 +378,8 @@ For remote deployments or multiple clients sharing one server.
 1. Get the code and start the service
 
 ```bash
-git clone https://github.com/huaweicloud/rds-supabase-fullstack.git
-cd rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase_mgr
+git clone <repository URL>
+cd <repository>/server/mcp_huaweicloud_rds_supabase_mgr
 uv sync
 uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # listens on port 8000 by default
 ```
@@ -930,17 +920,17 @@ must never be filed in public issues.
 
 ## Further documentation
 
-- [User guide](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/USER_GUIDE.md) — installation, verification, and the
+- [User guide](docs/USER_GUIDE.md) — installation, verification, and the
   natural-language operation workflow
-- [Tool contracts](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/TOOL_CONTRACTS.md) — the authoritative input/output
+- [Tool contracts](docs/TOOL_CONTRACTS.md) — the authoritative input/output
   and confirmation semantics
-- [Recovery rules](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/RECOVERY.md) and
-  [reconciliation contract](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/RECONCILIATION.md) — failure routing and
+- [Recovery rules](docs/RECOVERY.md) and
+  [reconciliation contract](docs/RECONCILIATION.md) — failure routing and
   Auth plan reconciliation
-- [Local secret I/O](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/LOCAL_REQUESTS.md) — the sensitive-request
+- [Local secret I/O](docs/LOCAL_REQUESTS.md) — the sensitive-request
   reference mechanism
-- [SDK mode](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/SDK.md), [migration notes](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/MIGRATION.md)
-- [docs/legacy/](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/legacy/) — archived offline Windows delivery process
+- [SDK mode](docs/SDK.md), [migration notes](docs/MIGRATION.md)
+- [docs/legacy/](docs/legacy/) — archived offline Windows delivery process
 
 
 ## License

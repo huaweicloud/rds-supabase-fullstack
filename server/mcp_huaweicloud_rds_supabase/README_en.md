@@ -111,102 +111,19 @@ for it at startup and logs a warning until it is deployed.
 - A running RDS Supabase (or self-hosted Supabase) instance
 - An anon key plus a service-role key (SQL channel + auth admin API);
   direct database connections are not supported
+- Optional: Supabase CLI on PATH (`generate_typescript_types`)
 
 
-### Installation
-Published on PyPI — one command runs it (no checkout, no pip):
-
-```bash
-uv run mcp-huaweicloud-rds-supabase
-```
-
-Or install then run:
+**Linux/macOS:**
 
 ```bash
-pip install ./server/mcp_huaweicloud_rds_supabase
-mcp-huaweicloud-rds-supabase
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-From the source workspace:
+**Windows:**
 
-```bash
-cd /absolute/path/to/rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase
-uv sync --frozen
-uv run mcp-huaweicloud-rds-supabase
-```
-
-
-### Quick start
-
-```bash
-# Read-only mode against a running instance.
-# HUAWEICLOUD_MCP_RDS_SUPABASE_URL is the Kong gateway address: http(s)://<rds_supabase_eip>:<rds_supabase_port>
-#   <rds_supabase_eip>   the elastic public IP bound to the RDS Supabase
-#                          application (the "public_ip" in the application detail)
-#   <rds_supabase_port>  the Kong gateway entry port, fixed at 8443
-#   http(s)                https with the SSL switch on, http otherwise
-# Filled example below: SSL disabled, EIP 123.60.101.251
-HUAWEICLOUD_MCP_READ_ONLY=true \
-HUAWEICLOUD_MCP_RDS_SUPABASE_URL=http://123.60.101.251:8443 \
-HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY=<anon-key> \
-HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
-uv run mcp-huaweicloud-rds-supabase
-```
-
-Standard stdio client configuration (template):
-
-```json
-{
-  "mcpServers": {
-    "rds-supabase": {
-      "command": "uv",
-      "args": [
-        "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
-        "run", "mcp-huaweicloud-rds-supabase"
-      ],
-      "env": {
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
-      }
-    }
-  }
-}
-```
-
-Template parameters:
-
-- `<rds_supabase_eip>` — the elastic public IP bound to the RDS Supabase
-  application (the `public_ip` shown in the application detail; without a
-  bound EIP the instance is reachable only from inside the VPC)
-- `<rds_supabase_port>` — the Kong gateway entry port, fixed at **8443**
-- `http(s)` — protocol follows the application SSL switch: `https` when
-  enabled, `http` when not
-- `<anon-key>` (`HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY`) — the anonymous API key: an anon-role
-  JWT starting with `eyJ`
-- `<service-role-key>` (`HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY`) — the service_role API
-  key (JWT starting with `eyJ`); required for `execute_sql` and auth-user
-  management; it bypasses RLS — trusted environments only
-
-Filled example (SSL disabled, EIP `123.60.101.251`, port `8443`):
-
-```json
-{
-  "mcpServers": {
-    "rds-supabase": {
-      "command": "uv",
-      "args": [
-        "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
-        "run", "mcp-huaweicloud-rds-supabase"
-      ],
-      "env": {
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
-      }
-    }
-  }
-}
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
 
@@ -214,7 +131,7 @@ Filled example (SSL disabled, EIP `123.60.101.251`, port `8443`):
 
 | Variable | Required | Description |
 |---|---|---|
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_URL` | Yes | Kong gateway address: `http(s)://<rds_supabase_eip>:<rds_supabase_port>` — parameters explained under Quick start |
+| `HUAWEICLOUD_MCP_RDS_SUPABASE_URL` | Yes | Kong gateway address: `http(s)://<rds_supabase_eip>:<rds_supabase_port>` — parameters explained in the filled example under Examples |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY` | Yes | Anonymous key |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY` | No | Service-role key; enables the RPC SQL channel |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_AUTH_JWT_SECRET` | No | JWT secret (checked by `verify_jwt_secret`) |
@@ -276,11 +193,35 @@ resolves it; with OpenCode as the example:
 
 Replace the variables with real values; pin an exact version instead of
 `@latest` in production. Before the package is published, or for local
-debugging, run from a checkout (see the Quick start section above).
+debugging, run from a checkout instead:
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase": {
+      "command": ["uv", "--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase",
+                  "run", "mcp-huaweicloud-rds-supabase"],
+      "env": {
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
+      }
+    }
+  }
+}
+```
+
 
 #### Method 2: run as a Streamable HTTP service
 
+For remote deployments or multiple clients sharing one server.
+
+1. Get the code and start the service
+
 ```bash
+git clone <repository URL>
+cd <repository>/server/mcp_huaweicloud_rds_supabase
+uv sync
 MCP_SERVER_HOST=0.0.0.0 MCP_SERVER_PORT=8000 \
 uv run mcp-huaweicloud-rds-supabase -t streamable-http
 ```
@@ -290,6 +231,19 @@ TypeScript HTTP authentication middleware (JWT bearer, role permissions,
 CORS, rate limiting) is out of scope for this port — stdio is the primary
 transport; protect the HTTP mode at the network layer and front it with HTTPS
 and client authentication in production.
+
+2. Configure the Agent (remote form)
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8000/mcp"
+    }
+  }
+}
+```
 
 Notes
 - Agent configuration fields differ across hosts; follow each Agent's official documentation.
@@ -307,6 +261,40 @@ Fill the JSON configuration into the MCP client, add credentials, then use natur
 - "Check whether row-level security is enabled" → `get_rls_status` + `get_advisors` (security lint)
 - "Create a test user" → `create_auth_user`
 - "Why is this SQL slow? Show the execution plan" → `explain_query`
+
+
+### Filled configuration example (SSL disabled, EIP 123.60.101.251)
+
+`HUAWEICLOUD_MCP_RDS_SUPABASE_URL` is the Kong gateway address:
+`http(s)://<rds_supabase_eip>:<rds_supabase_port>`.
+
+- `<rds_supabase_eip>` — the elastic public IP bound to the RDS Supabase
+  application (the `public_ip` shown in the application detail; without a
+  bound EIP the instance is reachable only from inside the VPC)
+- `<rds_supabase_port>` — the Kong gateway entry port, fixed at **8443**
+- `http(s)` — protocol follows the application SSL switch: `https` when
+  enabled, `http` when not
+- `<anon-key>` (`HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY`) — the anonymous API
+  key: an anon-role JWT starting with `eyJ`
+- `<service-role-key>` (`HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY`) — the
+  service_role API key (JWT starting with `eyJ`); required for `execute_sql`
+  and auth-user management; it bypasses RLS — trusted environments only
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase": {
+      "command": ["uv", "--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase",
+                  "run", "mcp-huaweicloud-rds-supabase"],
+      "env": {
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
+      }
+    }
+  }
+}
+```
 
 ### Workflow: survey the schema, then verify RLS
 

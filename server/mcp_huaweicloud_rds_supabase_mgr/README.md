@@ -132,31 +132,17 @@
 3. 使用安全组工具时：本机安装 KooCLI 并完成隐私协议（见
    [KooCLI 协同](#koocli-协同)）。
 
-### 安装
-
-**本仓库检出目录内运行（推荐）：**
+**Linux/macOS 安装 uv：**
 
 ```bash
-cd server/mcp_huaweicloud_rds_supabase_mgr
-uv sync
-uv run mcp-huaweicloud-rds-supabase-mgr
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-固化安装用 `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`（更新重复执行并追加
-`--reinstall`）。
-不是本服务，认准全名。
+**Windows 安装 uv：**
 
-**克隆开发：**
-
-```bash
-git clone https://github.com/huaweicloud/rds-supabase-fullstack.git
-cd rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase_mgr
-uv sync
-uv run mcp-huaweicloud-rds-supabase-mgr          # stdio（默认）
-uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
-
-`mcp-huaweicloud-rds-supabase-mgr` 为唯一入口（与发行名一致）。
 
 ### 诊断 CLI
 
@@ -306,13 +292,15 @@ rules:
       "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<区域>",
-        "HUAWEICLOUD_MCP_READ_ONLY": "false"
+        "HUAWEICLOUD_REGION": "<区域>"
       }
     }
   }
 }
 ```
+
+固化安装（可选）：`uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`（更新
+重复执行并追加 `--reinstall`）。
 
 #### 方式二：以 Streamable HTTP 服务方式运行
 
@@ -321,8 +309,8 @@ rules:
 1. 获取代码并启动服务
 
 ```bash
-git clone https://github.com/huaweicloud/rds-supabase-fullstack.git
-cd rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase_mgr
+git clone <源码仓库地址>
+cd <源码仓库>/server/mcp_huaweicloud_rds_supabase_mgr
 uv sync
 uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000 端口
 ```

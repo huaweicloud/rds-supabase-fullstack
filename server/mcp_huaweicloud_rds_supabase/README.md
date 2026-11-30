@@ -102,96 +102,16 @@ client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式�
 - 不支持直连数据库
 - 可选：PATH 中的 Supabase CLI（`generate_typescript_types`）
 
-
-### 安装
-
-已发布至 PyPI，一条命令直接运行（无需克隆仓库、无需 pip）：
+**Linux/macOS 安装 uv：**
 
 ```bash
-uv run mcp-huaweicloud-rds-supabase
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-也可安装后运行：
+**Windows 安装 uv：**
 
-```bash
-pip install ./server/mcp_huaweicloud_rds_supabase
-mcp-huaweicloud-rds-supabase
-```
-
-从源码工作区运行：
-
-```bash
-cd /absolute/path/to/rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase
-uv sync --frozen
-uv run mcp-huaweicloud-rds-supabase
-```
-
-
-### 快速开始
-
-
-```bash
-# 只读模式连接运行中的实例
-# HUAWEICLOUD_MCP_RDS_SUPABASE_URL 即 Kong 网关地址：http(s)://<rds_supabase_eip>:<rds_supabase_port>
-#   <rds_supabase_eip>   应用绑定的弹性公网 IP（应用详情 public_ip）
-#   <rds_supabase_port>  Kong 网关统一入口端口，固定 8443
-#   http(s)                协议跟随应用 SSL 开关：开启用 https，未开用 http
-# 下方为已填充案例：未开 SSL、EIP 123.60.101.251
-HUAWEICLOUD_MCP_READ_ONLY=true \
-HUAWEICLOUD_MCP_RDS_SUPABASE_URL=http://123.60.101.251:8443 \
-HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY=<anon-key> \
-HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
-uv run mcp-huaweicloud-rds-supabase
-```
-
-标准 stdio 客户端配置（模板）：
-
-```json
-{
-  "mcpServers": {
-    "rds-supabase": {
-      "command": "uv",
-      "args": [
-        "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
-        "run", "mcp-huaweicloud-rds-supabase"
-      ],
-      "env": {
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
-      }
-    }
-  }
-}
-```
-
-模板参数说明：
-
-- `<rds_supabase_eip>`：RDS Supabase 应用绑定的弹性公网 IP——应用详情 `public_ip` 的值；未绑 EIP 时仅内网可达
-- `<rds_supabase_port>`：Kong 网关统一入口端口，固定 **8443**
-- `http(s)`：协议跟随应用 SSL 开关——开启用 `https`，未开用 `http`
-- `<anon-key>`（`HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY`）：匿名 API Key——anon 角色 JWT，`eyJ` 开头
-- `<service-role-key>`（`HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY`）：service_role API Key（`eyJ` 开头的 JWT）——`execute_sql` 与用户管理必需；绕过 RLS，仅入可信环境
-
-配置样例（已填充：未开 SSL、EIP `123.60.101.251`、端口 `8443`）：
-
-```json
-{
-  "mcpServers": {
-    "rds-supabase": {
-      "command": "uv",
-      "args": [
-        "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
-        "run", "mcp-huaweicloud-rds-supabase"
-      ],
-      "env": {
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
-      }
-    }
-  }
-}
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
 
@@ -201,7 +121,7 @@ uv run mcp-huaweicloud-rds-supabase
 
 | 变量 | 必需 | 说明 |
 |---|---|---|
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_URL` | 是 | Kong 网关地址：`http(s)://<rds_supabase_eip>:<rds_supabase_port>`——参数说明见「快速开始」下方 |
+| `HUAWEICLOUD_MCP_RDS_SUPABASE_URL` | 是 | Kong 网关地址：`http(s)://<rds_supabase_eip>:<rds_supabase_port>`——参数说明见「示例」节已填充案例 |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY` | 是 | 匿名密钥 |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY` | 否 | service-role 密钥；启用 RPC SQL 通道 |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_AUTH_JWT_SECRET` | 否 | JWT secret（`verify_jwt_secret` 检查） |
@@ -261,12 +181,35 @@ rules:
 }
 ```
 
-将各变量替换为实际值；生产环境建议锁定具体版本号，而非使用 `@latest`。尚未发布或需
-本地调试时改用本地源码方式（见上方快速开始的检出配置）。
+将各变量替换为实际值；生产环境建议锁定具体版本号，而非使用 `@latest`。尚未发布或需本地调试时改用本地源码方式：
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase": {
+      "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
+                  "run", "mcp-huaweicloud-rds-supabase"],
+      "env": {
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
+      }
+    }
+  }
+}
+```
+
 
 #### 方式二：以 Streamable HTTP 服务方式运行
 
+适用于远程部署或多客户端共享同一服务的场景。
+
+1. 获取代码并启动服务
+
 ```bash
+git clone <源码仓库地址>
+cd <源码仓库>/server/mcp_huaweicloud_rds_supabase
+uv sync
 MCP_SERVER_HOST=0.0.0.0 MCP_SERVER_PORT=8000 \
 uv run mcp-huaweicloud-rds-supabase -t streamable-http
 ```
@@ -274,6 +217,19 @@ uv run mcp-huaweicloud-rds-supabase -t streamable-http
 端点为 `/mcp`（默认监听 `0.0.0.0:8000`）。上游 TypeScript 的 HTTP 鉴权中间件
 （JWT bearer、角色权限、CORS、限流）不在本移植范围内——stdio 是主传输；HTTP 模式
 请自行在网络层防护，生产部署应在前置网关配置 HTTPS 与客户端鉴权。
+
+2. 在 Agent 中配置 MCP（remote 形态）
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8000/mcp"
+    }
+  }
+}
+```
 
 3. 验证
 
@@ -296,6 +252,33 @@ uv run mcp-huaweicloud-rds-supabase -t streamable-http
 - "检查一下行级安全开了没有" → `get_rls_status` + `get_advisors`（security 体检）
 - "创建一个测试用户" → `create_auth_user`
 - "这条 SQL 为什么慢？给我看看执行计划" → `explain_query`
+
+
+### 已填充配置案例（未开 SSL、EIP 123.60.101.251）
+
+`HUAWEICLOUD_MCP_RDS_SUPABASE_URL` 即 Kong 网关地址：`http(s)://<rds_supabase_eip>:<rds_supabase_port>`。
+
+- `<rds_supabase_eip>`：RDS Supabase 应用绑定的弹性公网 IP——应用详情 `public_ip` 的值；未绑 EIP 时仅内网可达
+- `<rds_supabase_port>`：Kong 网关统一入口端口，固定 **8443**
+- `http(s)`：协议跟随应用 SSL 开关——开启用 `https`，未开用 `http`
+- `<anon-key>`（`HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY`）：匿名 API Key——anon 角色 JWT，`eyJ` 开头
+- `<service-role-key>`（`HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY`）：service_role API Key（`eyJ` 开头的 JWT）——`execute_sql` 与用户管理必需；绕过 RLS，仅入可信环境
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase": {
+      "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
+                  "run", "mcp-huaweicloud-rds-supabase"],
+      "env": {
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
+      }
+    }
+  }
+}
+```
 
 ### 工作流：摸底 schema，再核查 RLS 状态
 

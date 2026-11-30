@@ -7,6 +7,22 @@ semantic versioning.
 
 ### Changed
 
+- The Getting-started flow in all four package READMEs is unified onto the
+  upstream single-path model: the standalone "Installation" / "Quick start"
+  sections (which overlapped with the "Running" methods and carried stale
+  PyPI-era claims) are dissolved — prerequisites now embed the per-OS uv
+  install commands (Linux/macOS and Windows, matching the RFS/ECS reference
+  READMEs), "Running Method 1" keeps the uvx channel plus an inline
+  local-checkout fallback with an optional `uv tool install` pinned-install
+  note, "Running Method 2" (Streamable HTTP) gains the missing step structure
+  (get the code, configure the remote form, verify) in the data-plane READMEs,
+  and the filled EIP/port example moves under "Examples" with its parameter
+  legend. Repository-name-specific clone URLs and GitHub blob links are
+  replaced with `<源码仓库>`-style placeholders or package-relative links so
+  the READMEs survive the merge into the official repository unchanged, and
+  the pre-rename "认准全名 / 与发行名一致 / single entry point" defensive
+  notes are removed everywhere now that the old names are retired.
+
 - The management-plane cloud-write switch is retired: write gating is unified
   on the shared guardrail `HUAWEICLOUD_MCP_READ_ONLY` (default `false`,
   customer-controlled) plus the two-phase confirm protocol, matching the

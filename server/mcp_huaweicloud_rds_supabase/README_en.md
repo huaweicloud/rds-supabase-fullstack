@@ -211,6 +211,9 @@ debugging, run from a checkout instead:
 }
 ```
 
+Optional pinned install: `uv tool install mcp-huaweicloud-rds-supabase` for the
+published package, or `uv tool install ./server/mcp_huaweicloud_rds_supabase`
+for a local checkout. Re-run with `--reinstall` to update.
 
 #### Method 2: run as a Streamable HTTP service
 

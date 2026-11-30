@@ -299,8 +299,8 @@ rules:
 }
 ```
 
-固化安装（可选）：`uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`（更新
-重复执行并追加 `--reinstall`）。
+固化安装（可选）：已发布包用 `uv tool install mcp-huaweicloud-rds-supabase-mgr`；本地源码用
+`uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`。更新重复执行并追加 `--reinstall`。
 
 #### 方式二：以 Streamable HTTP 服务方式运行
 

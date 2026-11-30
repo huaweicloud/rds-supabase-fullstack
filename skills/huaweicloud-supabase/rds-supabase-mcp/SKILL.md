@@ -150,7 +150,7 @@ NOTIFY pgrst, 'reload schema';            -- PostgREST 立即感知结构变更�
 | SQL 执行 | execute_sql | 执行任意 SQL；执行迁移脚本（init.sql）部署后端定义时，整批为单一事务，失败自动回滚；清理脚本（cleanup.sql）经同一通道按需执行；支持 read_only 参数 |
 | 结构查询 | list_tables, list_table_columns, list_indexes, list_constraints, list_foreign_keys, list_triggers, list_database_functions, get_function_definition, get_trigger_definition | 表、列、索引、约束、外键、触发器、函数定义 |
 | 安全检查 | get_rls_status, list_rls_policies, get_advisors | RLS 状态、策略明细、安全与性能建议 |
-| 运行排查 | get_database_connections, get_database_stats, get_logs, explain_query | 活跃连接、数据库与 bgwriter 统计快照、服务日志（analytics → CSV 级联，未配置时返回空列表与说明）、执行计划 |
+| 运行排查 | get_database_connections, get_database_stats, explain_query | 活跃连接、数据库与 bgwriter 统计快照、执行计划 |
 | 扩展 | list_extensions, list_available_extensions | 已安装 / 可安装的扩展 |
 | 用户管理 | list/get/create/update/delete_auth_user | 登录用户的增删改查 |
 | 存储与平台 | get_storage_config, update_storage_config, rebuild_hooks, verify_jwt_secret, get_project_url, list_cron_jobs, get_cron_job_history, list_vector_indexes, get_index_stats, get_vector_index_stats | 存储配置、平台信息、定时任务、索引统计 |

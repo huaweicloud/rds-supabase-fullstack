@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Stdio smoke test for the RDS Supabase MCP server.
 
-Spawns the server over stdio, performs the MCP handshake, verifies the 43
-upstream tools are listed in upstream order, optionally calls READ tools
+Spawns the server over stdio, performs the MCP handshake, verifies the 37
+registered tools are listed in the expected order, optionally calls READ tools
 against a live instance, and proves that read-only mode blocks WRITE tools.
 Prints only counts and statuses - never resource data or credentials.
 
@@ -38,7 +38,6 @@ EXPECTED_TOOLS = [
     "list_realtime_publications",
     "list_cron_jobs",
     "list_vector_indexes",
-    "get_logs",
     "get_advisors",
     "get_storage_config",
     "update_storage_config",

@@ -21,6 +21,16 @@ semantic versioning.
   instance - the defect had slipped past mock-only unit tests because they
   never touch the real catalog.
 
+### Removed
+
+- get_logs (F-54): on the RDS Supabase deployment the analytics stack writes
+  log events into the platform's internal database, which the
+  PostgREST/execute_sql channel cannot reach, and the CSV fallback needs a
+  preconfigured pglog foreign table - the tool could never return logs on
+  this form and only produced an "access not available" notice. The tool,
+  its service channel (analytics/CSV cascade), tests and documentation are
+  removed; the registered tool count goes from 38 to 37.
+
 ### Changed
 
 - Multi-dimension live testing fixes (F-34~F-43): backend error hints no

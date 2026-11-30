@@ -56,7 +56,6 @@ client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式�
 | `list_realtime_publications` | 列出 publication（直连通道，本部署形态不可用） | READ | — |
 | `list_cron_jobs` | 列出 pg_cron 任务（未装返回空） | READ | pg_cron 未安装时返回空 |
 | `list_vector_indexes` | 列出 ivfflat / hnsw 索引 | READ | pgvector 未安装时返回空数组 |
-| `get_logs` | 服务日志（analytics → CSV → none 级联） | READ | 默认最近 24 小时，优先查分析栈 |
 | `get_advisors` | 安全 / 性能体检检查 | READ | 可识别缺失 RLS 等问题 |
 | `get_storage_config` | 存储桶配置 | READ | — |
 | `update_storage_config` | 更新桶限额 / MIME / 可见性 | WRITE | — |

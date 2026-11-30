@@ -27,7 +27,7 @@
 | SQL 执行 | execute_sql（整批单事务、失败自动回滚、read_only 白名单） |
 | 结构查询 | list_tables、list_table_columns、list_indexes、list_constraints、get_function_definition 等 |
 | 安全检查 | get_rls_status、list_rls_policies、get_advisors |
-| 运行排查 | get_database_connections、get_database_stats、get_logs、explain_query |
+| 运行排查 | get_database_connections、get_database_stats、explain_query |
 | 扩展 | list_extensions、list_available_extensions |
 | 用户管理 | list/get/create/update/delete_auth_user |
 | 存储与平台 | get/update_storage_config、verify_jwt_secret、get_project_url、list_cron_jobs、get_cron_job_history、向量索引与统计 |

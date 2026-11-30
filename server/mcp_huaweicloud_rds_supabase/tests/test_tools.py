@@ -38,7 +38,6 @@ EXPECTED: dict[str, ToolRisk] = {
     "list_realtime_publications": ToolRisk.READ,
     "list_cron_jobs": ToolRisk.READ,
     "list_vector_indexes": ToolRisk.READ,
-    "get_logs": ToolRisk.READ,
     "get_advisors": ToolRisk.READ,
     "get_storage_config": ToolRisk.READ,
     "update_storage_config": ToolRisk.WRITE,
@@ -68,7 +67,7 @@ def test_every_tool_declares_its_risk() -> None:
 
 
 def test_risk_distribution_matches_the_upstream_privilege_model() -> None:
-    assert len(EXPECTED) == 38
+    assert len(EXPECTED) == 37
     assert len(_EXPECTED_WRITE) == 7
     assert {
         "execute_sql",
@@ -112,7 +111,6 @@ async def test_tool_input_schemas_match_upstream_shapes() -> None:
     tools = {tool.name: tool for tool in await mcp.list_tools()}
     assert tools["execute_sql"].input_schema["required"] == ["sql"]  # type: ignore[index]
     assert tools["execute_sql"].input_schema["properties"]["read_only"]["default"] is False  # type: ignore[index]
-    assert tools["get_logs"].input_schema["required"] == ["service"]  # type: ignore[index]
     assert tools["get_advisors"].input_schema["required"] == ["type"]  # type: ignore[index]
 
 

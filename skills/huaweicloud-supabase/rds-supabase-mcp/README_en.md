@@ -29,7 +29,7 @@ See [SKILL.md](SKILL.md) for the execution logic.
 | SQL execution | execute_sql (whole batch in a single transaction, automatic rollback on failure, read_only whitelist) |
 | Structure queries | list_tables, list_table_columns, list_indexes, list_constraints, get_function_definition, etc. |
 | Security checks | get_rls_status, list_rls_policies, get_advisors |
-| Runtime troubleshooting | get_database_connections, get_database_stats, get_logs, explain_query |
+| Runtime troubleshooting | get_database_connections, get_database_stats, explain_query |
 | Extensions | list_extensions, list_available_extensions |
 | User management | list/get/create/update/delete_auth_user |
 | Storage & platform | get/update_storage_config, verify_jwt_secret, get_project_url, list_cron_jobs, get_cron_job_history, vector indexes and statistics |

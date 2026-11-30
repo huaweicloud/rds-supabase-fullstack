@@ -63,7 +63,6 @@ Database / self-hosted Supabase on managed PostgreSQL / operations automation.
 | `list_realtime_publications` | List publications (direct-DB channel; unavailable in this deployment form) | READ | — |
 | `list_cron_jobs` | List pg_cron jobs (empty when not installed) | READ | Returns empty when pg_cron is not installed |
 | `list_vector_indexes` | List ivfflat / hnsw indexes | READ | Returns an empty array when pgvector is not installed |
-| `get_logs` | Service logs (analytics → CSV → none cascade) | READ | Last 24 hours by default; analytics stack first |
 | `get_advisors` | Security / performance advisor checks | READ | Detects missing RLS among other findings |
 | `get_storage_config` | Storage bucket configuration | READ | — |
 | `update_storage_config` | Update bucket limits / MIME / visibility | WRITE | — |

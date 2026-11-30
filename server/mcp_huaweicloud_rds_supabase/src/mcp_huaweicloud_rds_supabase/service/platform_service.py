@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
 # SPDX-License-Identifier: MIT
 
-"""Realtime, cron, vector, edge function, log, advisor and storage config services."""
+"""Realtime, cron, vector, edge function, advisor and storage config services."""
 
 from typing import Any, Literal
 
@@ -11,17 +11,7 @@ from ..client.rds_supabase_client import RdsSupabaseClient
 from ..settings import RdsSupabaseSettings
 from .support import is_sql_error_response, rows_or_raise
 
-LogService = Literal["postgres", "auth", "storage", "realtime", "postgrest"]
 AdvisorType = Literal["security", "performance"]
-
-# Maps a log service to its _analytics table (dict lookup prevents injection).
-_ANALYTICS_TABLES: dict[str, str] = {
-    "postgres": "postgres_logs",
-    "auth": "auth_logs",
-    "storage": "storage_logs",
-    "realtime": "realtime_logs",
-    "postgrest": "postgrest_logs",
-}
 
 # Sort order for advisor issues: error first, then warning, then info.
 _LEVEL_ORDER: dict[str, int] = {"error": 0, "warning": 1, "info": 2}
@@ -74,69 +64,6 @@ _CHECK_FUNCTIONS_TABLE_SQL = """
                 SELECT 1 FROM pg_catalog.pg_tables
                 WHERE schemaname = 'supabase_functions' AND tablename = 'functions'
             ) AS exists
-        """
-
-_CHECK_ANALYTICS_SCHEMA_SQL = """
-        SELECT EXISTS (
-            SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = '_analytics'
-        ) AS exists
-    """
-
-_CHECK_ANALYTICS_TABLE_SQL = """
-        SELECT EXISTS (
-            SELECT 1 FROM pg_catalog.pg_tables
-            WHERE schemaname = '_analytics' AND tablename = '{table_name}'
-        ) AS exists
-    """
-
-_ANALYTICS_LOGS_SQL = """
-        SELECT
-            timestamp::text,
-            COALESCE(level, 'info') as level,
-            message,
-            metadata::jsonb as metadata
-        FROM _analytics.{table_name}
-        WHERE timestamp > NOW() - INTERVAL '24 hours'
-        ORDER BY timestamp DESC
-        LIMIT {limit}
-    """
-
-_CHECK_FILE_FDW_EXTENSION_SQL = """
-        SELECT EXISTS (
-            SELECT 1 FROM pg_extension WHERE extname = 'file_fdw'
-        ) AS exists
-    """
-
-_CURRENT_LOGFILE_SQL = "SELECT pg_current_logfile() as logfile"
-
-_CHECK_PGLOG_FOREIGN_TABLE_SQL = """
-        SELECT EXISTS (
-            SELECT 1 FROM pg_catalog.pg_foreign_table ft
-            JOIN pg_catalog.pg_class c ON c.oid = ft.ftrelid
-            WHERE c.relname = 'pglog'
-        ) AS exists
-    """
-
-_CSV_LOGS_SQL = """
-            SELECT
-                log_time::text as timestamp,
-                CASE
-                    WHEN error_severity = 'ERROR' THEN 'error'
-                    WHEN error_severity = 'WARNING' THEN 'warn'
-                    WHEN error_severity = 'LOG' THEN 'info'
-                    ELSE 'debug'
-                END as level,
-                message,
-                jsonb_build_object(
-                    'user_name', user_name,
-                    'database_name', database_name,
-                    'process_id', process_id,
-                    'sql_state_code', sql_state_code
-                ) as metadata
-            FROM pglog
-            WHERE log_time > NOW() - INTERVAL '24 hours'
-            ORDER BY log_time DESC
-            LIMIT {limit}
         """
 
 # SQL queries for security checks (ported from Supabase Splinter)
@@ -394,78 +321,6 @@ class PlatformService:
         """List ivfflat/hnsw indexes (naturally empty when pgvector is absent)."""
         result = await self._client.execute_sql(query=_LIST_VECTOR_INDEXES_SQL, read_only=True)
         return rows_or_raise(result)
-
-    async def get_logs(self, *, service: LogService, limit: int = 100) -> dict[str, Any]:
-        """Fetch recent logs from the analytics stack or PostgreSQL CSV logs."""
-        analytics_result = await self._try_analytics_logs(service=service, limit=limit)
-        if analytics_result is not None:
-            return analytics_result
-        if service == "postgres":
-            csv_result = await self._try_postgres_csv_logs(limit=limit)
-            if csv_result is not None:
-                return csv_result
-        return {
-            "logs": [],
-            "source": "none",
-            "service": service,
-            "message": (
-                f"Log access not available for {service}. Self-hosted installations may need "
-                "to configure the analytics stack or enable PostgreSQL CSV logging."
-            ),
-        }
-
-    async def _try_analytics_logs(
-        self, *, service: LogService, limit: int
-    ) -> dict[str, Any] | None:
-        """Try the _analytics schema tables for the requested service."""
-        schema_check = await self._client.execute_sql(
-            query=_CHECK_ANALYTICS_SCHEMA_SQL, read_only=True
-        )
-        if not _first_row_truthy(schema_check):
-            return None
-        table_name = _ANALYTICS_TABLES.get(service)
-        if table_name is None:
-            return None
-        table_check = await self._client.execute_sql(
-            query=_CHECK_ANALYTICS_TABLE_SQL.format(table_name=table_name), read_only=True
-        )
-        if not _first_row_truthy(table_check):
-            return None
-        query_logs_sql = _ANALYTICS_LOGS_SQL.format(table_name=table_name, limit=limit)
-        try:
-            result = await self._client.execute_sql(query=query_logs_sql, read_only=True)
-            if is_sql_error_response(result):
-                return None
-            logs = rows_or_raise(result)
-            return {"logs": logs, "source": "analytics", "service": service}
-        except Exception:
-            return None
-
-    async def _try_postgres_csv_logs(self, *, limit: int) -> dict[str, Any] | None:
-        """Try the pglog foreign table over PostgreSQL CSV logs."""
-        extension_check = await self._client.execute_sql(
-            query=_CHECK_FILE_FDW_EXTENSION_SQL, read_only=True
-        )
-        if not _first_row_truthy(extension_check):
-            return None
-        log_file_result = await self._client.execute_sql(query=_CURRENT_LOGFILE_SQL, read_only=True)
-        if not _first_row_truthy(log_file_result, "logfile"):
-            return None
-        foreign_table_check = await self._client.execute_sql(
-            query=_CHECK_PGLOG_FOREIGN_TABLE_SQL, read_only=True
-        )
-        if _first_row_truthy(foreign_table_check):
-            try:
-                result = await self._client.execute_sql(
-                    query=_CSV_LOGS_SQL.format(limit=limit), read_only=True
-                )
-                if is_sql_error_response(result):
-                    return None
-                logs = rows_or_raise(result)
-                return {"logs": logs, "source": "csv", "service": "postgres"}
-            except Exception:
-                return None
-        return None
 
     async def get_advisors(self, *, type: AdvisorType) -> dict[str, Any]:
         """Run the Splinter-style security or performance checks."""

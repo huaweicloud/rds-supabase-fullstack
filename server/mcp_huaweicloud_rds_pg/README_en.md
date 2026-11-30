@@ -4,16 +4,13 @@
 
 ## Version
 
-1.0.0
+Package: `mcp-huaweicloud-rds-pg`; current version: `1.0.0`; Python `3.10+`; MCP Python SDK `>=2.0`.
+
+Compatible with `huaweicloud-mcp-core` `>=1.0,<2`; installing this package automatically installs the core dependency and the RDS, VPC, EIP, EPS and CES Huawei Cloud SDKs.
 
 ## Overview
 
-MCP Server for Huawei Cloud RDS for PostgreSQL. Lets MCP clients run
-scenario-based instance operations end to end: creation orchestration (live
-sizing baseline + two-stage submit), connection and security-group management,
-backups and database accounts, changes (flavor/volume/HA conversion), logs and
-monitoring, parameter templates and extensions, network and EIP. This service
-manages PostgreSQL-engine instances only.
+This service wraps the Huawei Cloud RDS for PostgreSQL management API as scenario-based MCP tools for Claude Code, Cursor and other MCP clients. It supports stdio and Streamable HTTP; both modes share the same tools, guardrails and output protocol. The current project manages PostgreSQL-engine instances only; requests targeting MySQL, SQL Server or other engines are rejected.
 
 > Milestones: M1 instance lifecycle skeleton + two-stage pipeline; M2 creation
 > orchestration / connection / backup / database accounts; M3 changes /
@@ -21,15 +18,7 @@ manages PostgreSQL-engine instances only.
 
 ## Quick Start
 
-Get your first tool call working in three steps (read-only mode).
-
-**1. Prerequisites**: Python 3.10+, [uv](https://docs.astral.sh/uv/), and
-Huawei Cloud AK/SK credentials with RDS read permission (least-privilege
-guidance in "IAM Permission Recommendations" below - read-only is enough to
-start).
-
-**2. Set credentials and launch from source** (read-only mode recommended
-for the first run):
+Prepare Python 3.10+, [uv](https://docs.astral.sh/uv/) and Huawei Cloud AK/SK credentials with RDS read permission (least-privilege guidance in "IAM Permission Recommendations" below - read-only is enough to start). The package is not yet on PyPI; start from source in read-only mode:
 
 ```bash
 export HUAWEICLOUD_ACCESS_KEY=<YOUR_AK>
@@ -42,11 +31,7 @@ uv sync --frozen
 HUAWEICLOUD_MCP_READ_ONLY=true uv run mcp-huaweicloud-rds-pg   # stdio, read-only
 ```
 
-> Once published to PyPI, a one-liner will work: `uvx mcp-huaweicloud-rds-pg`
-> (pending - use the source path above until then).
-
-**3. Register with an MCP client** (Claude Code / Cursor / Claude Desktop
-stdio config, copy-paste ready):
+Generic stdio client configuration (Claude Code / Cursor / Claude Desktop, copy-paste ready):
 
 ```json
 {
@@ -70,12 +55,7 @@ stdio config, copy-paste ready):
 }
 ```
 
-**4. Verify**: call `list_pg_instances` or `plan_pg_instance_creation` first -
-a single call verifies the region, the credential permissions and the
-automatic Project discovery at once.
-
-Full installation details, credential configuration and remote
-(streamable-http) deployment are in "Usage Guide" and "Configuration" below.
+Call `list_pg_instances` or `plan_pg_instance_creation` first to verify the region, the credential permissions and the automatic Project discovery - a single call checks all three. Full installation, credential configuration and remote (streamable-http) deployment are in "Usage Guide" and "Configuration" below.
 
 ## Category
 
@@ -83,27 +63,15 @@ Database / RDS
 
 ## Features
 
-- Instance inventory/detail/async job polling (paginated, engine-filtered,
-  optional server-side wait-to-terminal)
-- Creation orchestration: plan tool returns a live baseline + decision
-  checklist (billing items are user-only); create is two-stage
-- Lifecycle: reboot/stop/start (DANGEROUS + confirm two-stage)
-- Connection management: connection info, SSL cert, port/security-group
-  changes, pg_hba, intranet DNS name
-- Backups: policy show/set, manual backups, backup listing and download links
-- Databases and accounts: database/schema/user creation, passwords (via a
-  local request-file indirection), privileges
-- Changes: flavor/volume resize, auto-enlarge policy, Single-to-HA, ops window
-- Monitoring: CES metric queries, alarm rule creation
-- Logs: error/slow/audit logs (listing, download links, slow-SQL aggregation)
-- Parameters: instance parameter show/update (pre-write safety chain:
-  readonly rejection / range validation / no-change no-op / high-risk
-  classification), parameter templates (list/apply/compare)
-- Extensions: PG extension install/uninstall
-- Network: VPC/subnet/security-group/enterprise-project discovery and
-  creation, EIP creation and bind/unbind
-- Every write tool runs the preview/confirm two-stage pipeline (plan_id with a
-  10-minute TTL, single use, invalidated on argument change)
+Main capabilities:
+
+- Discover live creation baselines; plan, create, query, stop/start/reboot, resize, extend/reduce storage and switch HA.
+- Manage connections and security: port, security group, pg_hba, intranet DNS name, SSL certificate.
+- Create and query backups, manage backup policies; manage databases, schemas, users and privileges.
+- Query CES metrics and create alarm rules; analyze slow SQL; view error and audit logs.
+- Query and update instance parameters (pre-write safety chain), manage parameter templates; install and uninstall PG extensions.
+- Discover and create VPC/subnet/security-group/enterprise projects; create EIPs and bind/unbind them to instances.
+- Every write tool runs the preview/confirm two-stage pipeline; passwords only pass through a local request-file indirection.
 
 ## Available Tools (75, grouped)
 
@@ -114,83 +82,139 @@ Database / RDS
 > by each tool's underlying OpenAPI name; see the VPC/EPS/CES service API docs
 > for those groups.
 
-| Group | Tool (risk) | One-liner |
+### Instance lifecycle (RDS API)
+
+| Tool | Scenario | Risk |
 |---|---|---|
-| **Instance lifecycle** | list_pg_instances (READ) | Instance inventory (paginated, engine-filtered) |
-| | show_pg_instance (READ) | Single-instance detail |
-| | show_pg_instance_job (READ) | Async job polling (optional server-side wait) |
-| | reboot_pg_instance (DANGEROUS) | Reboot (two-stage) |
-| | stop_pg_instance (DANGEROUS) | Stop, postPaid only (two-stage) |
-| | start_pg_instance (DANGEROUS) | Start (two-stage) |
-| **Creation orchestration** | list_pg_flavors (READ) | Flavors for a version |
-| | list_pg_datastores (READ) | Available PG versions |
-| | list_pg_storage_types (READ) | Available disk types |
-| | show_pg_quotas (READ) | Instance/resource quotas |
-| | plan_pg_instance_creation (READ) | Creation plan: baseline + checklist + steps |
-| | write_pg_secret_request (WRITE) | Store password in a local 0600 file, return ref |
-| | create_pg_instance (DANGEROUS) | Create instance (two-stage, billed from creation) |
-| | reset_pg_admin_password (WRITE) | Reset root password (two-stage) |
-| **Connection** | show_pg_connection_info (READ) | Connection parameters (IP/port/HA) |
-| | download_pg_ssl_cert (READ) | SSL certificate download link |
-| | change_pg_instance_port (DANGEROUS) | Change port (restarts DB, two-stage) |
-| | change_pg_security_group (DANGEROUS) | Swap security group (two-stage) |
-| | show_pg_dns_name (READ) | Intranet DNS name status |
-| | create_pg_dns_name (WRITE) | Enable intranet DNS (two-stage) |
-| | update_pg_dns_name (WRITE) | Custom domain name (two-stage) |
-| | list_pg_hba_conf (READ) | pg_hba rule listing |
-| | change_pg_hba_conf (WRITE) | Modify pg_hba (two-stage) |
-| **Backups** | show_pg_backup_policy (READ) | Backup policy |
-| | set_pg_backup_policy (WRITE) | Set backup policy (two-stage) |
-| | create_pg_manual_backup (WRITE) | Manual backup (two-stage) |
-| | list_pg_backups (READ) | Backup listing |
-| | show_pg_backup_download_link (READ) | Backup download link |
-| | list_pg_restore_times (READ) | Restore windows (informational) |
-| **Databases/accounts** | list_pg_databases (READ) | Database listing |
-| | create_pg_database (WRITE) | Create database (two-stage) |
-| | list_pg_schemas (READ) | Schema listing |
-| | create_pg_schema (WRITE) | Create schema (two-stage) |
-| | list_pg_db_users (READ) | User listing |
-| | create_pg_db_user (WRITE) | Create user (two-stage, password via ref) |
-| | set_pg_db_user_password (WRITE) | Change user password (two-stage, ref) |
-| | update_pg_db_user_comment (WRITE) | Update user comment |
-| | grant_pg_db_privilege (WRITE) | Grant privileges (ro/rw, two-stage) |
-| **Changes** | resize_pg_flavor (DANGEROUS) | Change flavor (two-stage) |
-| | extend_pg_volume (DANGEROUS) | Extend disk (two-stage) |
-| | reduce_pg_volume (DANGEROUS) | Reduce disk (PG17+, two-stage) |
-| | set_pg_auto_enlarge_policy (WRITE) | Auto-enlarge policy (two-stage) |
-| | switch_pg_single_to_ha (DANGEROUS) | Single-to-HA (two-stage) |
-| | change_pg_ops_window (WRITE) | Ops window (two-stage) |
-| | list_pg_read_replicas (READ) | Read-replica listing |
-| **Monitoring (CES)** | show_pg_metric_data (READ) | Metric query |
-| | create_pg_alarm_rule (WRITE) | Create alarm rule |
-| | list_pg_resource_metrics (READ) | Metric catalogue |
-| **Logs** | list_pg_error_logs (READ) | Error logs |
-| | list_pg_slow_logs (READ) | Slow SQL |
-| | analyze_pg_slow_sql (READ) | Slow-SQL aggregation (Top N statements) |
-| | download_pg_error_log (READ) | Error-log download links |
-| | download_pg_slow_log (READ) | Slow-log download links |
-| | set_pg_audit_log_policy (WRITE) | Audit policy (two-stage) |
-| | list_pg_audit_logs (READ) | Audit events |
-| **Parameters** | show_pg_parameters (READ) | Instance parameters (incl. readonly/range) |
-| | update_pg_parameter (WRITE) | Update parameter (two-stage, pre-write safety chain) |
-| | list_pg_configurations (READ) | Parameter-template listing |
-| | apply_pg_configuration (WRITE) | Apply template (two-stage, batch <=100) |
-| | compare_pg_configurations (READ) | Template diff |
-| **Extensions** | list_pg_extensions (READ) | Extension listing |
-| | install_pg_extension (WRITE) | Install extension (two-stage) |
-| | uninstall_pg_extension (WRITE) | Uninstall extension (two-stage) |
-| **Network/EIP** | discover_pg_network (READ) | Network discovery + placement + SG plan |
-| | list_pg_enterprise_projects (READ) | Enterprise-project listing |
-| | list_pg_vpcs (READ) | VPC listing |
-| | list_pg_subnets (READ) | Subnet listing |
-| | list_pg_security_groups (READ) | Security-group listing (with open_5432 flag) |
-| | create_pg_vpc (WRITE) | Create VPC (two-stage) |
-| | create_pg_subnet (WRITE) | Create subnet (two-stage) |
-| | create_pg_security_group (WRITE) | Create security group (two-stage) |
-| | create_pg_enterprise_project (WRITE) | Create enterprise project (two-stage) |
-| | create_pg_eip (WRITE) | Create EIP (two-stage, billing is user-only) |
-| | bind_pg_instance_eip (DANGEROUS) | Bind EIP (two-stage, public exposure) |
-| | unbind_pg_instance_eip (DANGEROUS) | Unbind EIP (two-stage) |
+| `list_pg_instances` | List instances, paginated (engine-filtered) | READ |
+| `show_pg_instance` | Show single-instance detail | READ |
+| `show_pg_instance_job` | Poll async job (optional server-side wait) | READ |
+| `reboot_pg_instance` | Reboot instance | DANGEROUS |
+| `stop_pg_instance` | Stop instance (postPaid only) | DANGEROUS |
+| `start_pg_instance` | Start instance | DANGEROUS |
+
+### Creation orchestration (RDS API)
+
+| Tool | Scenario | Risk |
+|---|---|---|
+| `list_pg_flavors` | List flavors for a version | READ |
+| `list_pg_datastores` | List available PG versions | READ |
+| `list_pg_storage_types` | List available disk types | READ |
+| `show_pg_quotas` | Show instance/resource quotas | READ |
+| `plan_pg_instance_creation` | Build creation plan: baseline + checklist + steps | READ |
+| `write_pg_secret_request` | Store password in a local 0600 file, return ref | WRITE |
+| `create_pg_instance` | Create instance (billed from creation) | DANGEROUS |
+| `reset_pg_admin_password` | Reset root password | WRITE |
+
+### Connection (RDS API)
+
+| Tool | Scenario | Risk |
+|---|---|---|
+| `show_pg_connection_info` | Show connection parameters (IP/port/HA) | READ |
+| `download_pg_ssl_cert` | Get SSL certificate download link | READ |
+| `change_pg_instance_port` | Change port (restarts DB) | DANGEROUS |
+| `change_pg_security_group` | Swap security group | DANGEROUS |
+| `show_pg_dns_name` | Show intranet DNS name status | READ |
+| `create_pg_dns_name` | Enable intranet DNS | WRITE |
+| `update_pg_dns_name` | Set custom domain name | WRITE |
+| `list_pg_hba_conf` | List pg_hba rules | READ |
+| `change_pg_hba_conf` | Modify pg_hba | WRITE |
+
+### Backups (RDS API)
+
+| Tool | Scenario | Risk |
+|---|---|---|
+| `show_pg_backup_policy` | Show backup policy | READ |
+| `set_pg_backup_policy` | Set backup policy | WRITE |
+| `create_pg_manual_backup` | Create manual backup | WRITE |
+| `list_pg_backups` | List backups | READ |
+| `show_pg_backup_download_link` | Get backup download link | READ |
+| `list_pg_restore_times` | List restore windows (informational) | READ |
+
+### Databases/accounts (RDS API)
+
+| Tool | Scenario | Risk |
+|---|---|---|
+| `list_pg_databases` | List databases | READ |
+| `create_pg_database` | Create database | WRITE |
+| `list_pg_schemas` | List schemas | READ |
+| `create_pg_schema` | Create schema | WRITE |
+| `list_pg_db_users` | List users | READ |
+| `create_pg_db_user` | Create user (password via ref) | WRITE |
+| `set_pg_db_user_password` | Change user password (password via ref) | WRITE |
+| `update_pg_db_user_comment` | Update user comment | WRITE |
+| `grant_pg_db_privilege` | Grant privileges (ro/rw) | WRITE |
+
+### Changes (RDS API)
+
+| Tool | Scenario | Risk |
+|---|---|---|
+| `resize_pg_flavor` | Change flavor | DANGEROUS |
+| `extend_pg_volume` | Extend disk | DANGEROUS |
+| `reduce_pg_volume` | Reduce disk (PG17+) | DANGEROUS |
+| `set_pg_auto_enlarge_policy` | Set auto-enlarge policy | WRITE |
+| `switch_pg_single_to_ha` | Switch Single to HA | DANGEROUS |
+| `change_pg_ops_window` | Change ops window | WRITE |
+| `list_pg_read_replicas` | List read replicas | READ |
+
+### Monitoring ([CES API](https://support.huaweicloud.com/api-ces/ces_03_0001.html))
+
+| Tool | Scenario | Risk |
+|---|---|---|
+| `show_pg_metric_data` | Query metrics | READ |
+| `create_pg_alarm_rule` | Create alarm rule | WRITE |
+| `list_pg_resource_metrics` | List available metric catalogue | READ |
+
+### Logs (RDS API)
+
+| Tool | Scenario | Risk |
+|---|---|---|
+| `list_pg_error_logs` | List error logs | READ |
+| `list_pg_slow_logs` | List slow SQL | READ |
+| `analyze_pg_slow_sql` | Slow-SQL aggregation (Top N statements) | READ |
+| `download_pg_error_log` | Get error-log download links | READ |
+| `download_pg_slow_log` | Get slow-log download links | READ |
+| `set_pg_audit_log_policy` | Set audit policy | WRITE |
+| `list_pg_audit_logs` | List audit events | READ |
+
+### Parameters (RDS API)
+
+| Tool | Scenario | Risk |
+|---|---|---|
+| `show_pg_parameters` | Show instance parameters (incl. readonly/range) | READ |
+| `update_pg_parameter` | Update parameter (pre-write safety chain) | WRITE |
+| `list_pg_configurations` | List parameter templates | READ |
+| `apply_pg_configuration` | Apply template (batch <=100) | WRITE |
+| `compare_pg_configurations` | Compare templates | READ |
+
+### Extensions (RDS API)
+
+| Tool | Scenario | Risk |
+|---|---|---|
+| `list_pg_extensions` | List extensions | READ |
+| `install_pg_extension` | Install extension | WRITE |
+| `uninstall_pg_extension` | Uninstall extension | WRITE |
+
+### Network/EIP ([VPC API](https://support.huaweicloud.com/api-vpc/vpc_api_0001.html) / [EIP API](https://support.huaweicloud.com/api-eip/eip_api_0000.html) / [EPS API](https://support.huaweicloud.com/api-bpintro/bp_04_00_02.html))
+
+| Tool | Scenario | Risk |
+|---|---|---|
+| `discover_pg_network` | Network discovery + placement + SG plan | READ |
+| `list_pg_enterprise_projects` | List enterprise projects | READ |
+| `list_pg_vpcs` | List VPCs | READ |
+| `list_pg_subnets` | List subnets | READ |
+| `list_pg_security_groups` | List security groups (with open_5432 flag) | READ |
+| `create_pg_vpc` | Create VPC | WRITE |
+| `create_pg_subnet` | Create subnet | WRITE |
+| `create_pg_security_group` | Create security group | WRITE |
+| `create_pg_enterprise_project` | Create enterprise project | WRITE |
+| `create_pg_eip` | Create EIP (billing is user-only) | WRITE |
+| `bind_pg_instance_eip` | Bind EIP (public exposure) | DANGEROUS |
+| `unbind_pg_instance_eip` | Unbind EIP | DANGEROUS |
+
+### Two-stage pipeline
+
+Every write tool (WRITE/DANGEROUS) first returns a `plan_id` preview with `confirm=false`; resubmit with `confirm=true` after review. The `plan_id` has a 10-minute TTL, is single-use, and is invalidated on argument change.
 
 **"Which tool first" routing:**
 
@@ -222,8 +246,7 @@ intentional (user-specified); its deviation from the repo-level
 
 ### Prerequisites
 
-- Python 3.10+
-- UV
+Python 3.10+ and [uv](https://docs.astral.sh/uv/). Install uv:
 
 **Linux/macOS:**
 
@@ -239,6 +262,8 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 
 ### Installation
 
+Install and run from source:
+
 ```bash
 git clone https://github.com/huaweicloud/huaweicloud-mcp.git
 cd huaweicloud-mcp/server/mcp_huaweicloud_rds_pg
@@ -246,6 +271,8 @@ uv sync --frozen
 uv run mcp-huaweicloud-rds-pg          # stdio (default)
 uv run mcp-huaweicloud-rds-pg -t streamable-http   # binds 127.0.0.1:8000 by default
 ```
+
+Once published to PyPI, a one-liner will work: `uvx mcp-huaweicloud-rds-pg` (pending publication).
 
 ## Configuration
 
@@ -279,7 +306,7 @@ uv run mcp-huaweicloud-rds-pg -t streamable-http   # binds 127.0.0.1:8000 by def
 ### Local install (recommended)
 
 After cloning the repo (see Quick Start), point the client at the local
-path (no network dependency, warmest connection path):
+path (no network dependency, warmest connection path). Local stdio configuration:
 
 ```json
 {
@@ -300,7 +327,7 @@ path (no network dependency, warmest connection path):
 ### Run with uvx (clone-free alternative)
 
 Without cloning the source, pull directly from git via uvx (slower cold
-starts):
+starts). Clone-free configuration:
 
 ```json
 {
@@ -386,6 +413,8 @@ rules:
         name_patterns: ["^prod-"]
 ```
 
+HTTP mode listens on `http://127.0.0.1:8000/mcp` by default (`/health` for liveness) and is local-only. Remote deployments should put HTTPS and client authentication on a fronting gateway.
+
 ## Client Compatibility
 
 | Client | How to connect | Notes |
@@ -433,8 +462,10 @@ language:
 
 ## Testing
 
+Quality trio (coverage gate cov>=80):
+
 ```bash
-uv run ruff check && uv run mypy && uv run pytest --cov   # cov>=80 gate
+uv run ruff check && uv run mypy && uv run pytest --cov
 ```
 
 ## License

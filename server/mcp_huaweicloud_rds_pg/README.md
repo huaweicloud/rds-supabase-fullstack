@@ -4,26 +4,19 @@
 
 ## 版本
 
-1.0.0
+包名：`mcp-huaweicloud-rds-pg`；当前版本：`1.0.0`；Python `3.10+`；MCP Python SDK `>=2.0`。
+
+兼容 `huaweicloud-mcp-core` `>=1.0,<2`，安装时会自动安装 core 依赖及 RDS、VPC、EIP、EPS、CES 各服务的华为云 SDK。
 
 ## 概述
 
-华为云 RDS for PostgreSQL 的 MCP Server。让 MCP 客户端通过场景化工具完成实例
-全生命周期运维：创建编排（规格基线 + 两段式提交）、连接与安全组、备份与库账号、
-变更（规格/磁盘/HA 转换）、日志与监控、参数模板与扩展管理、网络与 EIP。
-本服务只管理 PostgreSQL 引擎实例。
+该服务把华为云 RDS for PostgreSQL 管理 API 封装为场景化 MCP 工具，供 Claude Code、Cursor 等其他 MCP 客户端调用。支持 stdio 和 Streamable HTTP，两种模式使用同一套工具、安全护栏和输出协议。当前工程仅支持 PostgreSQL 引擎实例；对 MySQL、SQL Server 等其他引擎实例的请求会被直接拒绝。
 
-> 里程碑：M1 实例生命周期骨架 + 两段式管线；M2 创建编排/连接/备份/库账号；
-> M3 变更/监控/日志/参数/扩展；M4/M4b 网络与 EIP 通道。
+> 里程碑：M1 实例生命周期骨架 + 两段式管线；M2 创建编排/连接/备份/库账号；M3 变更/监控/日志/参数/扩展；M4/M4b 网络与 EIP 通道。
 
 ## 快速开始
 
-三步跑通第一个工具调用（只读模式）。
-
-**1. 前置条件**：Python 3.10+、[uv](https://docs.astral.sh/uv/)、具备 RDS 查询
-权限的华为云 AK/SK 凭证（最小权限见文末「IAM 权限建议」，起步只读即可）。
-
-**2. 设置凭证并克隆启动**（推荐首跑加 `HUAWEICLOUD_MCP_READ_ONLY=true`）：
+准备 Python 3.10+、[uv](https://docs.astral.sh/uv/) 和具有 RDS 查询权限的华为云 AK/SK 凭证（最小权限见文末「IAM 权限建议」，起步只读即可）。当前未发布 PyPI，先从源码以只读模式启动：
 
 ```bash
 export HUAWEICLOUD_ACCESS_KEY=<你的AK>
@@ -36,11 +29,7 @@ uv sync --frozen
 HUAWEICLOUD_MCP_READ_ONLY=true uv run mcp-huaweicloud-rds-pg   # stdio 只读模式
 ```
 
-> PyPI 发布后可一行启动：`uvx mcp-huaweicloud-rds-pg`（待发布，发布前请用
-> 上面的源码方式）。
-
-**3. 接入 MCP 客户端**（Claude Code / Cursor / Claude Desktop 的 stdio 配置，
-可整段复制）：
+通用 stdio 客户端配置（Claude Code / Cursor / Claude Desktop，可整段复制）：
 
 ```json
 {
@@ -64,11 +53,7 @@ HUAWEICLOUD_MCP_READ_ONLY=true uv run mcp-huaweicloud-rds-pg   # stdio 只读模
 }
 ```
 
-**4. 验证**：先调用 `list_pg_instances` 或 `plan_pg_instance_creation`——
-一次调用即可验证区域、凭证权限与 Project 自动发现是否全部就绪。
-
-完整安装细节、凭证配置与远程（streamable-http）部署见下文「使用指引」与
-「配置」。
+先调用 `list_pg_instances` 或 `plan_pg_instance_creation` 验证区域、凭证权限和 Project 自动发现，一次调用即可全部就绪。完整安装、凭证配置和远程（streamable-http）部署见「使用指引」与「配置」。
 
 ## 分类
 
@@ -76,20 +61,15 @@ HUAWEICLOUD_MCP_READ_ONLY=true uv run mcp-huaweicloud-rds-pg   # stdio 只读模
 
 ## 功能
 
-- 实例清单/详情/异步任务回查（分页、引擎过滤、可选服务端等待终态）
-- 创建编排：plan 工具产出实时基线 + 决策清单（计费项 user-only），create 两段式
-- 生命周期：重启/停止/启动（DANGEROUS + confirm 两段式）
-- 连接管理：连接信息、SSL 证书、端口/安全组变更、pg_hba、内网域名
-- 备份：策略查看/设置、手动备份、备份清单与下载链接
-- 库与账号：库/schema/用户创建、密码（经本地 request 文件间接层）、授权
-- 变更：规格/磁盘扩缩、自动扩容策略、Single→Ha、运维窗口
-- 监控：CES 指标查询、告警规则创建
-- 日志：错误/慢 SQL/审计日志（列表、下载链接、慢 SQL 聚合分析）
-- 参数：实例参数查看/修改（写前安全校验链：readonly 拒绝/区间校验/无变化
-  no-op/高风险分类）、参数模板（列表/应用/对比）
-- 扩展：PG 扩展安装/卸载
-- 网络：VPC/子网/安全组/企业项目发现与创建、EIP 创建与绑定/解绑
-- 全部写工具统一走预览/确认两段式（plan_id 10 分钟 TTL、单次、参数变更即失效）
+主要能力包含：
+
+- 实时发现创建基线，规划、创建、查询、停止/启动/重启、变更规格、扩缩磁盘及切换 HA。
+- 管理连接与安全：端口、安全组、pg_hba、内网域名、SSL 证书。
+- 创建和查询备份，管理备份策略；管理数据库、schema、用户及授权。
+- 查询 CES 监控指标，创建告警规则；分析慢 SQL，查看错误与审计日志。
+- 查询和修改实例参数（写前安全校验），管理参数模板；安装和卸载 PG 扩展。
+- 发现和创建 VPC/子网/安全组/企业项目，创建 EIP 并绑定/解绑实例。
+- 全部写工具走预览/确认两段式，密码只经本地请求文件间接传递。
 
 ## 工具清单（75 个，按功能组）
 
@@ -98,83 +78,139 @@ HUAWEICLOUD_MCP_READ_ONLY=true uv run mcp-huaweicloud-rds-pg   # stdio 只读模
 > [RDS API Explorer](https://support.huaweicloud.com/api-rds/rds_04_0001.html)
 > 按工具对应的 OpenAPI 名称检索；VPC/EPS/CES 组见各服务 API 文档。
 
-| 组 | 工具（风险） | 一句话 |
+### 实例生命周期（RDS API）
+
+| 工具 | 场景 | 风险 |
 |---|---|---|
-| **实例生命周期** | list_pg_instances (READ) | 实例清单（分页、引擎过滤） |
-| | show_pg_instance (READ) | 单实例详情 |
-| | show_pg_instance_job (READ) | 异步 job 回查（可选服务端等待终态） |
-| | reboot_pg_instance (DANGEROUS) | 重启（两段式） |
-| | stop_pg_instance (DANGEROUS) | 停机，仅 postPaid（两段式） |
-| | start_pg_instance (DANGEROUS) | 启动（两段式） |
-| **创建编排** | list_pg_flavors (READ) | 版本对应规格清单 |
-| | list_pg_datastores (READ) | 可用 PG 版本 |
-| | list_pg_storage_types (READ) | 可用磁盘类型 |
-| | show_pg_quotas (READ) | 实例/资源配额 |
-| | plan_pg_instance_creation (READ) | 创建计划：基线+决策清单+步骤 |
-| | write_pg_secret_request (WRITE) | 密码落地本地 0600 文件，返回 ref |
-| | create_pg_instance (DANGEROUS) | 创建实例（两段式、创建即计费） |
-| | reset_pg_admin_password (WRITE) | 重置 root 密码（两段式） |
-| **连接** | show_pg_connection_info (READ) | 连接参数（IP/端口/HA） |
-| | download_pg_ssl_cert (READ) | SSL 证书下载链接 |
-| | change_pg_instance_port (DANGEROUS) | 改端口（重启 DB，两段式） |
-| | change_pg_security_group (DANGEROUS) | 换安全组（两段式） |
-| | show_pg_dns_name (READ) | 内网域名状态 |
-| | create_pg_dns_name (WRITE) | 开启内网域名（两段式） |
-| | update_pg_dns_name (WRITE) | 自定义域名（两段式） |
-| | list_pg_hba_conf (READ) | pg_hba 规则清单 |
-| | change_pg_hba_conf (WRITE) | 修改 pg_hba（两段式） |
-| **备份** | show_pg_backup_policy (READ) | 备份策略 |
-| | set_pg_backup_policy (WRITE) | 设置备份策略（两段式） |
-| | create_pg_manual_backup (WRITE) | 手动备份（两段式） |
-| | list_pg_backups (READ) | 备份清单 |
-| | show_pg_backup_download_link (READ) | 备份下载链接 |
-| | list_pg_restore_times (READ) | 可恢复时间窗（信息性） |
-| **数据库/账号** | list_pg_databases (READ) | 数据库清单 |
-| | create_pg_database (WRITE) | 建库（两段式） |
-| | list_pg_schemas (READ) | schema 清单 |
-| | create_pg_schema (WRITE) | 建 schema（两段式） |
-| | list_pg_db_users (READ) | 用户清单 |
-| | create_pg_db_user (WRITE) | 建用户（两段式、密码经 ref） |
-| | set_pg_db_user_password (WRITE) | 改用户密码（两段式、密码经 ref） |
-| | update_pg_db_user_comment (WRITE) | 改用户备注 |
-| | grant_pg_db_privilege (WRITE) | 授权（只读/读写，两段式） |
-| **变更** | resize_pg_flavor (DANGEROUS) | 改规格（两段式） |
-| | extend_pg_volume (DANGEROUS) | 扩磁盘（两段式） |
-| | reduce_pg_volume (DANGEROUS) | 缩磁盘（PG17+，两段式） |
-| | set_pg_auto_enlarge_policy (WRITE) | 自动扩容策略（两段式） |
-| | switch_pg_single_to_ha (DANGEROUS) | Single→Ha（两段式） |
-| | change_pg_ops_window (WRITE) | 运维窗口（两段式） |
-| | list_pg_read_replicas (READ) | 只读副本清单 |
-| **监控（CES）** | show_pg_metric_data (READ) | 指标查询 |
-| | create_pg_alarm_rule (WRITE) | 建告警规则 |
-| | list_pg_resource_metrics (READ) | 可用指标目录 |
-| **日志** | list_pg_error_logs (READ) | 错误日志 |
-| | list_pg_slow_logs (READ) | 慢 SQL |
-| | analyze_pg_slow_sql (READ) | 慢 SQL 聚合分析（Top N 重语句） |
-| | download_pg_error_log (READ) | 错误日志下载链接 |
-| | download_pg_slow_log (READ) | 慢日志下载链接 |
-| | set_pg_audit_log_policy (WRITE) | 审计策略（两段式） |
-| | list_pg_audit_logs (READ) | 审计事件 |
-| **参数** | show_pg_parameters (READ) | 实例参数（含 readonly/区间） |
-| | update_pg_parameter (WRITE) | 改参数（两段式、写前安全校验链） |
-| | list_pg_configurations (READ) | 参数模板清单 |
-| | apply_pg_configuration (WRITE) | 应用模板（两段式、批量≤100） |
-| | compare_pg_configurations (READ) | 模板差异对比 |
-| **扩展** | list_pg_extensions (READ) | 扩展清单 |
-| | install_pg_extension (WRITE) | 装扩展（两段式） |
-| | uninstall_pg_extension (WRITE) | 卸载扩展（两段式） |
-| **网络/EIP** | discover_pg_network (READ) | 网络发现+放置建议+SG 方案 |
-| | list_pg_enterprise_projects (READ) | 企业项目清单 |
-| | list_pg_vpcs (READ) | VPC 清单 |
-| | list_pg_subnets (READ) | 子网清单 |
-| | list_pg_security_groups (READ) | 安全组清单（含 open_5432 标记） |
-| | create_pg_vpc (WRITE) | 建 VPC（两段式） |
-| | create_pg_subnet (WRITE) | 建子网（两段式） |
-| | create_pg_security_group (WRITE) | 建安全组（两段式） |
-| | create_pg_enterprise_project (WRITE) | 建企业项目（两段式） |
-| | create_pg_eip (WRITE) | 建 EIP（两段式、计费 user-only） |
-| | bind_pg_instance_eip (DANGEROUS) | 绑 EIP（两段式、公网暴露） |
-| | unbind_pg_instance_eip (DANGEROUS) | 解绑 EIP（两段式） |
+| `list_pg_instances` | 分页查询实例（可按引擎过滤） | READ |
+| `show_pg_instance` | 查询单实例详情 | READ |
+| `show_pg_instance_job` | 异步任务回查（可选服务端等待终态） | READ |
+| `reboot_pg_instance` | 重启实例 | DANGEROUS |
+| `stop_pg_instance` | 停机（仅 postPaid） | DANGEROUS |
+| `start_pg_instance` | 启动实例 | DANGEROUS |
+
+### 创建编排（RDS API）
+
+| 工具 | 场景 | 风险 |
+|---|---|---|
+| `list_pg_flavors` | 查询版本对应规格 | READ |
+| `list_pg_datastores` | 查询可用 PG 版本 | READ |
+| `list_pg_storage_types` | 查询可用磁盘类型 | READ |
+| `show_pg_quotas` | 查询实例/资源配额 | READ |
+| `plan_pg_instance_creation` | 生成创建计划：基线+决策清单+步骤 | READ |
+| `write_pg_secret_request` | 密码落地本地 0600 文件，返回 ref | WRITE |
+| `create_pg_instance` | 创建实例（创建即计费） | DANGEROUS |
+| `reset_pg_admin_password` | 重置 root 密码 | WRITE |
+
+### 连接（RDS API）
+
+| 工具 | 场景 | 风险 |
+|---|---|---|
+| `show_pg_connection_info` | 查询连接参数（IP/端口/HA） | READ |
+| `download_pg_ssl_cert` | 获取 SSL 证书下载链接 | READ |
+| `change_pg_instance_port` | 修改端口（会重启数据库） | DANGEROUS |
+| `change_pg_security_group` | 更换安全组 | DANGEROUS |
+| `show_pg_dns_name` | 查询内网域名状态 | READ |
+| `create_pg_dns_name` | 开启内网域名 | WRITE |
+| `update_pg_dns_name` | 设置自定义域名 | WRITE |
+| `list_pg_hba_conf` | 查询 pg_hba 规则 | READ |
+| `change_pg_hba_conf` | 修改 pg_hba | WRITE |
+
+### 备份（RDS API）
+
+| 工具 | 场景 | 风险 |
+|---|---|---|
+| `show_pg_backup_policy` | 查询备份策略 | READ |
+| `set_pg_backup_policy` | 设置备份策略 | WRITE |
+| `create_pg_manual_backup` | 创建手动备份 | WRITE |
+| `list_pg_backups` | 查询备份清单 | READ |
+| `show_pg_backup_download_link` | 获取备份下载链接 | READ |
+| `list_pg_restore_times` | 查询可恢复时间窗（信息性） | READ |
+
+### 数据库/账号（RDS API）
+
+| 工具 | 场景 | 风险 |
+|---|---|---|
+| `list_pg_databases` | 查询数据库清单 | READ |
+| `create_pg_database` | 创建数据库 | WRITE |
+| `list_pg_schemas` | 查询 schema 清单 | READ |
+| `create_pg_schema` | 创建 schema | WRITE |
+| `list_pg_db_users` | 查询用户清单 | READ |
+| `create_pg_db_user` | 创建用户（密码经 ref） | WRITE |
+| `set_pg_db_user_password` | 修改用户密码（密码经 ref） | WRITE |
+| `update_pg_db_user_comment` | 修改用户备注 | WRITE |
+| `grant_pg_db_privilege` | 授权（只读/读写） | WRITE |
+
+### 变更（RDS API）
+
+| 工具 | 场景 | 风险 |
+|---|---|---|
+| `resize_pg_flavor` | 变更规格 | DANGEROUS |
+| `extend_pg_volume` | 扩容磁盘 | DANGEROUS |
+| `reduce_pg_volume` | 缩容磁盘（PG17+） | DANGEROUS |
+| `set_pg_auto_enlarge_policy` | 设置自动扩容策略 | WRITE |
+| `switch_pg_single_to_ha` | Single 切换为 Ha | DANGEROUS |
+| `change_pg_ops_window` | 修改运维窗口 | WRITE |
+| `list_pg_read_replicas` | 查询只读副本清单 | READ |
+
+### 监控（[CES API](https://support.huaweicloud.com/api-ces/ces_03_0001.html)）
+
+| 工具 | 场景 | 风险 |
+|---|---|---|
+| `show_pg_metric_data` | 查询监控指标 | READ |
+| `create_pg_alarm_rule` | 创建告警规则 | WRITE |
+| `list_pg_resource_metrics` | 查询可用指标目录 | READ |
+
+### 日志（RDS API）
+
+| 工具 | 场景 | 风险 |
+|---|---|---|
+| `list_pg_error_logs` | 查询错误日志 | READ |
+| `list_pg_slow_logs` | 查询慢 SQL | READ |
+| `analyze_pg_slow_sql` | 慢 SQL 聚合分析（Top N 重语句） | READ |
+| `download_pg_error_log` | 获取错误日志下载链接 | READ |
+| `download_pg_slow_log` | 获取慢日志下载链接 | READ |
+| `set_pg_audit_log_policy` | 设置审计策略 | WRITE |
+| `list_pg_audit_logs` | 查询审计事件 | READ |
+
+### 参数（RDS API）
+
+| 工具 | 场景 | 风险 |
+|---|---|---|
+| `show_pg_parameters` | 查询实例参数（含 readonly/区间） | READ |
+| `update_pg_parameter` | 修改参数（写前安全校验链） | WRITE |
+| `list_pg_configurations` | 查询参数模板清单 | READ |
+| `apply_pg_configuration` | 应用模板（批量≤100） | WRITE |
+| `compare_pg_configurations` | 模板差异对比 | READ |
+
+### 扩展（RDS API）
+
+| 工具 | 场景 | 风险 |
+|---|---|---|
+| `list_pg_extensions` | 查询扩展清单 | READ |
+| `install_pg_extension` | 安装扩展 | WRITE |
+| `uninstall_pg_extension` | 卸载扩展 | WRITE |
+
+### 网络/EIP（[VPC API](https://support.huaweicloud.com/api-vpc/vpc_api_0001.html) / [EIP API](https://support.huaweicloud.com/api-eip/eip_api_0000.html) / [EPS API](https://support.huaweicloud.com/api-bpintro/bp_04_00_02.html)）
+
+| 工具 | 场景 | 风险 |
+|---|---|---|
+| `discover_pg_network` | 网络发现+放置建议+SG 方案 | READ |
+| `list_pg_enterprise_projects` | 查询企业项目清单 | READ |
+| `list_pg_vpcs` | 查询 VPC 清单 | READ |
+| `list_pg_subnets` | 查询子网清单 | READ |
+| `list_pg_security_groups` | 查询安全组清单（含 open_5432 标记） | READ |
+| `create_pg_vpc` | 创建 VPC | WRITE |
+| `create_pg_subnet` | 创建子网 | WRITE |
+| `create_pg_security_group` | 创建安全组 | WRITE |
+| `create_pg_enterprise_project` | 创建企业项目 | WRITE |
+| `create_pg_eip` | 创建 EIP（计费 user-only） | WRITE |
+| `bind_pg_instance_eip` | 绑定 EIP（公网暴露） | DANGEROUS |
+| `unbind_pg_instance_eip` | 解绑 EIP | DANGEROUS |
+
+### 两段式说明
+
+全部写工具（WRITE/DANGEROUS）先以 `confirm=false` 预览返回 `plan_id`，复核后以 `confirm=true` 提交。`plan_id` 有效期 10 分钟、单次有效，参数变更即失效。
 
 **「先用哪个」指引**：
 
@@ -199,8 +235,7 @@ P1-8）；dist/script 名 `mcp-huaweicloud-rds-pg` 遵循仓级惯例。暂不�
 
 ### 前置条件
 
-- Python 3.10+
-- UV
+需要 Python 3.10+ 和 [uv](https://docs.astral.sh/uv/)。安装 uv：
 
 **Linux/macOS:**
 
@@ -216,6 +251,8 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 
 ### 安装
 
+从源码安装并运行：
+
 ```bash
 git clone https://github.com/huaweicloud/huaweicloud-mcp.git
 cd huaweicloud-mcp/server/mcp_huaweicloud_rds_pg
@@ -223,6 +260,8 @@ uv sync --frozen
 uv run mcp-huaweicloud-rds-pg          # stdio（默认）
 uv run mcp-huaweicloud-rds-pg -t streamable-http   # 默认绑定 127.0.0.1:8000
 ```
+
+包发布到 PyPI 后可一行启动：`uvx mcp-huaweicloud-rds-pg`（待发布）。
 
 ## 配置
 
@@ -255,8 +294,7 @@ uv run mcp-huaweicloud-rds-pg -t streamable-http   # 默认绑定 127.0.0.1:8000
 
 ### 本地安装运行（推荐）
 
-按「快速开始」克隆仓库后，客户端直接指向本地路径（无网络依赖、
-连接池热路径最优）：
+按「快速开始」克隆仓库后，客户端直接指向本地路径（无网络依赖、连接池热路径最优）。本地 stdio 配置：
 
 ```json
 {
@@ -276,7 +314,7 @@ uv run mcp-huaweicloud-rds-pg -t streamable-http   # 默认绑定 127.0.0.1:8000
 
 ### uvx 运行（免克隆备选）
 
-不想克隆源码时，用 uvx 直接从 git 拉取（每次冷启动较慢）：
+不想克隆源码时，用 uvx 直接从 git 拉取（每次冷启动较慢）。免克隆配置：
 
 ```json
 {
@@ -353,6 +391,8 @@ rules:
         name_patterns: ["^prod-"]
 ```
 
+默认仅本机访问 `http://127.0.0.1:8000/mcp`（`/health` 探活）。远程部署应在网关前置 HTTPS 和客户端鉴权。
+
 ## 客户端兼容性
 
 | 客户端 | 接入方式 | 说明 |
@@ -394,8 +434,10 @@ rules:
 
 ## 测试
 
+质量三件套（覆盖率门禁 cov≥80）：
+
 ```bash
-uv run ruff check && uv run mypy && uv run pytest --cov   # cov≥80 门禁
+uv run ruff check && uv run mypy && uv run pytest --cov
 ```
 
 ## 许可证

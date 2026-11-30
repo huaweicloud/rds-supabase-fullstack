@@ -181,9 +181,20 @@ class SslCertServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(ctx.exception.code, "MCP_INVALID_ARGS")
         self.assertEqual(self.koocli.calls, [])
 
-    async def test_partial_apply_block_is_rejected_with_named_fields(self):
+    async def test_partial_apply_block_preview_lists_missing_and_confirm_rejects(self):
+        # F-42: preview passes with the missing apply fields listed; only the
+        # confirmation requires the complete apply block.
+        preview = await self.purchase(apply_domain="www.example.com", domain_method="DNS")
+        self.assertEqual(preview["status"], "preview")
+        for name in ("applicant_name", "applicant_email", "applicant_phone"):
+            self.assertIn(name, preview["apply_block_missing"])
         with self.assertRaises(McpToolError) as ctx:
-            await self.purchase(apply_domain="www.example.com", domain_method="DNS")
+            await self.purchase(
+                apply_domain="www.example.com",
+                domain_method="DNS",
+                confirm=True,
+                plan_id=preview["plan_id"],
+            )
         self.assertEqual(ctx.exception.code, "MCP_INVALID_ARGS")
         for name in ("applicant_name", "applicant_email", "applicant_phone"):
             self.assertIn(name, ctx.exception.message)

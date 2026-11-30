@@ -246,9 +246,12 @@ class SslCertService:
             "applicant_phone",
         )
         missing = [name for name, value in zip(names, block, strict=False) if value is None]
-        if missing and len(missing) < len(names):
+        partial_apply = bool(missing) and len(missing) < len(names)
+        if partial_apply and confirm:
             raise McpToolError(
-                "MCP_INVALID_ARGS", "apply block is partial; missing: " + ",".join(missing)
+                "MCP_INVALID_ARGS",
+                "apply block is complete only at confirmation; missing: " + ",".join(missing),
+                hint="预览可先行（apply 字段缺失按仅购买预览）；确认前须补齐申请块并重新预览。",
             )
         wants_apply = not missing
         if wants_apply:
@@ -306,6 +309,14 @@ class SslCertService:
             return {
                 "status": "preview",
                 "execution": "not_executed",
+                "apply_block_missing": missing if partial_apply else None,
+                "apply_note": (
+                    "申请块未补齐：确认前须提供 "
+                    + ",".join(missing)
+                    + " 并重新预览（本次按仅购买预览）"
+                )
+                if partial_apply
+                else None,
                 "params": {
                     "cert_brand": cert_brand,
                     "cert_type": cert_type,

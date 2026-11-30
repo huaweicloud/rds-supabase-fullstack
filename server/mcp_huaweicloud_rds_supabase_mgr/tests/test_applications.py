@@ -602,7 +602,7 @@ class ManagedInstanceDeleteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("prePaid", ctx.exception.message)
         self.assertIn("控制台", ctx.exception.hint)
         methods = [c.args[0] for c in self.client.request.call_args_list]
-        self.assertEqual(methods, ["GET", "GET", "GET"])  # no DELETE submitted
+        self.assertEqual(methods, ["GET", "GET", "GET"])  # guards only; no DELETE submitted
         self.assertEqual(self.ops.plans.inspect(preview["plan_id"])["state"], "prepared")
 
     async def test_unverifiable_billing_fails_closed(self):
@@ -733,6 +733,9 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
         self.client.project = "project"
         self.client.token = "fixture"
         self.ops = Operations(self.client, PlanStore(Path(self.tmp.name) / "state.db"))
+        # Default authoritative detail: the delete preview performs an existence
+        # read (F-43) before producing a plan.
+        self.client.request.return_value = (200, self.detail())
 
     def detail(self, **overrides):
         detail = dict(REAL_DETAIL)
@@ -759,14 +762,15 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(preview["delete_managed_instance"], False)
         self.assertTrue(any("retained" in w for w in preview["warnings"]))
         self.assertTrue(any("charges" in w for w in preview["warnings"]))
-        self.assertEqual(self.client.request.await_count, 0)
+        # One existence read at preview (F-43): a plan is never issued blind.
+        self.assertEqual(self.client.request.await_count, 1)
 
     async def test_preview_yes_warns_irreversible(self):
         preview = await self.ops.delete_application(self.APP, True)
         self.assertEqual(preview["delete_managed_instance"], True)
         self.assertTrue(any("irreversibly" in w for w in preview["warnings"]))
         self.assertTrue(any("simultaneously" in w for w in preview["warnings"]))
-        self.assertEqual(self.client.request.await_count, 0)
+        self.assertEqual(self.client.request.await_count, 1)
 
     async def test_no_path_deletes_application_only(self):
         preview = await self.ops.delete_application(self.APP, False)
@@ -779,7 +783,7 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["job_id"], "job-app")
         self.assertIsNone(result.get("instance_deletion"))
         calls = [c.args for c in self.client.request.call_args_list]
-        self.assertEqual(len(calls), 2)  # no instance reads at all
+        self.assertEqual(len(calls), 3)  # preview existence read + readiness read + delete
 
     async def test_stopped_application_is_deletable(self):
         # Deletion does not require the normal status - a stopped app stays
@@ -820,7 +824,7 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
             "not deletable", ctx.exception.message
         )  # actions in progress block the mutation
         methods = [c.args[0] for c in self.client.request.call_args_list]
-        self.assertEqual(methods, ["GET"])
+        self.assertEqual(methods, ["GET", "GET"])
 
     async def test_yes_path_deletes_application_and_instance_together(self):
         preview = await self.ops.delete_application(self.APP, True)
@@ -863,7 +867,7 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ctx.exception.code, "MCP_GUARDRAIL_BLOCKED")
         # no deletion submitted: only the readiness read happened
         methods = [c.args[0] for c in self.client.request.call_args_list]
-        self.assertEqual(methods, ["GET"])
+        self.assertEqual(methods, ["GET", "GET"])
 
     async def test_yes_path_unshared_check_blocks_before_submission(self):
         preview = await self.ops.delete_application(self.APP, True)
@@ -883,7 +887,7 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
             await self.ops.delete_application(self.APP, True, True, preview["plan_id"])
         self.assertEqual(ctx.exception.code, "MCP_GUARDRAIL_BLOCKED")
         methods = [c.args[0] for c in self.client.request.call_args_list]
-        self.assertEqual(methods, ["GET", "GET"])
+        self.assertEqual(methods, ["GET", "GET", "GET"])  # preview read + guard reads
 
     async def test_yes_path_prepaid_instance_blocked_before_submission(self):
         # A yearly/monthly managed instance cannot be cascade-deleted: the billing
@@ -913,7 +917,9 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("prePaid", ctx.exception.message)
         self.assertIn("delete_managed_instance=False", ctx.exception.hint)
         methods = [c.args[0] for c in self.client.request.call_args_list]
-        self.assertEqual(methods, ["GET", "GET", "GET"])  # no deletion submitted
+        self.assertEqual(
+            methods, ["GET", "GET", "GET", "GET"]
+        )  # preview read + guards; no deletion submitted
 
     async def test_yes_path_unverifiable_billing_fails_closed(self):
         # A prepaid instance fails closed even without charge_info in the row.

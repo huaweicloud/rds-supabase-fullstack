@@ -181,6 +181,9 @@ class Operations:
                 "follow_up": "Track the job with show_operation_job_status and re-read the application list to confirm removal.",
             }
         if not confirm:
+            # Existence pre-check (F-43): a preview for a nonexistent application
+            # must not produce a plan — one authoritative read, errors propagate.
+            await self.client.request("GET", path)
             return {
                 "status": "confirmation_required",
                 "execution": "not_executed",
@@ -741,10 +744,18 @@ class Operations:
         else:
             raise McpToolError("MCP_INVALID_ARGS", "Unsupported creation discovery")
         _, data = await self.client.request("GET", path, query=query)
+        rows = safe(data)
+        if isinstance(rows, dict):
+            list_values = [v for v in rows.values() if isinstance(v, list)]
+            has_candidates = any(list_values) if list_values else bool(rows)
+        else:
+            has_candidates = bool(rows)
         return {
-            "data": safe(data),
-            "creation_ready": False,
-            "note": "Live candidates only, capped at 100 entries per array. This is not a complete inventory, price quote or validated creation plan.",
+            "data": rows,
+            # Honest semantics: candidates were returned this call — NOT a claim
+            # that every precondition for creation is satisfied.
+            "creation_ready": has_candidates,
+            "note": "Live candidates only, capped at 100 entries per array. creation_ready only means this query returned candidates; it is not a complete inventory, price quote or validated creation plan.",
         }
 
     async def read(self, kind, application_id=None, limit=10, offset=0, **key_filters):

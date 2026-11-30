@@ -7,6 +7,23 @@ semantic versioning.
 
 ### Changed
 
+- Multi-dimension live testing fixes (F-34~F-43): backend error hints no
+  longer assume a write context (read tools kept getting "review a new plan
+  before a changed write"); KooCLI [USE_ERROR] passthrough keeps the full
+  multi-line output instead of the first line only (the supported-region list
+  was silently dropped) with a parameter/region-oriented hint; the delete
+  preview performs an existence read before issuing a plan (a plan for a
+  nonexistent application is never produced); `creation_ready` is computed
+  from the returned candidates instead of a hardcoded False, with the note
+  explaining it means "candidates returned", not "all preconditions met";
+  engine versions are sorted; the SSL certificate list validates the 10-50 SCM
+  page size locally; the EIP preview states the idle inventory explicitly
+  ("checked, none idle — a new EIP will be created") instead of silently
+  falling through to the purchase branch; the certificate purchase preview
+  tolerates a partial apply block and lists the missing fields (only the
+  confirmation requires the complete block); the README creation workflow
+  documents the REQUESTS_FILE prerequisite up front.
+
 - The data-plane tool list's last column is now 注意事项 (Notes) instead of
   API links, distilled from the official RDS Supabase MCP user manual
   (filter parameters, service-role requirements, ANALYZE-executes-writes,

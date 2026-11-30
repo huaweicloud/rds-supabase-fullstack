@@ -76,12 +76,14 @@ def parse_payload(text):
         # [USE_ERROR] line on stdout - surface that text instead of a
         # generic "no JSON" message.
         if "[USE_ERROR]" in text:
-            first = text.splitlines()[0][:200]
-            raise McpToolError(
-                "MCP_CLI_ERROR",
-                first,
-                hint="Verify the operation name with `hcloud <Service> --help`; some operations have no /v3 variant.",
-            )
+            # Keep the full block, not just the first line: KooCLI prints
+            # follow-up lines such as the supported-region list or the usable
+            # operation list, and cutting them hides exactly the information
+            # needed to self-diagnose.
+            lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+            message = " ".join(lines)[:600]
+            hint = "Check the parameter values and region support against the message above; run `hcloud <Service> --help` for parameter constraints."
+            raise McpToolError("MCP_CLI_ERROR", message, hint=hint)
         raise McpToolError("MCP_CLI_ERROR", "KooCLI returned no JSON payload")
     for candidate in (text[start:], text[start : text.rfind("}") + 1]):
         try:

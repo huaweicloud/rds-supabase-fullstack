@@ -24,7 +24,8 @@ def http_failure(status, detail=None):
         400: (
             "MCP_INVALID_ARGS",
             "invalid_request",
-            "Check the input contract; review a new plan before a changed write.",
+            "Check the parameter values and the target resource against the"
+            " backend error code and request_id, then adjust the request.",
         ),
         401: (
             "MCP_PERMISSION_DENIED",
@@ -49,14 +50,16 @@ def http_failure(status, detail=None):
         429: (
             "MCP_SDK_ERROR",
             "rate_limited",
-            "Pause queries and retry a read only under a bounded policy; reconcile any submitted write.",
+            "Back off and retry under a bounded policy; if the failed call had"
+            " submitted a write, reconcile it before retrying it.",
         ),
     }.get(
         status,
         (
             "MCP_SDK_ERROR",
             "service_unavailable" if status >= 500 else "unexpected_http",
-            "Check service availability and the API contract; reconcile any submitted write before retrying.",
+            "Check service availability and the API contract; if the failed call"
+            " had submitted a write, reconcile it before retrying it.",
         ),
     )
     message = f"API returned HTTP {status}"

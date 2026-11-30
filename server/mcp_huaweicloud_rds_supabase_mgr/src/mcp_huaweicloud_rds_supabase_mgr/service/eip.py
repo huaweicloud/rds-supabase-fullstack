@@ -164,6 +164,7 @@ class EipService:
             )
         if name is not None and (not isinstance(name, str) or len(name) > 64):
             raise McpToolError("MCP_INVALID_ARGS", "name must be a string of at most 64 characters")
+        idle_inventory = None
         if prefer_idle:
             idle = await self.list_idle_publicips()
             if idle["data"]:
@@ -172,6 +173,13 @@ class EipService:
                     "idle_eips": idle["data"],
                     "note": "存在空闲 EIP：请展示给用户选定其一，直接用于 bind_supabase_eip，无需新建",
                 }
+            # Empty inventory is stated explicitly so the user can tell
+            # "checked and none idle" apart from "never checked".
+            idle_inventory = {
+                "checked": True,
+                "idle_count": 0,
+                "note": "已盘点：当前无未绑定（FREE）EIP，确认后将按上述规格新建",
+            }
         # The new-purchase branch only: billing method and bandwidth size are user decisions with no defaults.
         if billing_method is None:
             raise McpToolError(
@@ -210,11 +218,12 @@ class EipService:
                 "bandwidth": "阶梯计费：0-5M 统一单价、超 5M 按每 Mbps 计费；官方示例 6Mbps≈0.565 元/小时（随地域浮动，以价格详情为准）",
                 "traffic": "官方示例 0.64 元/GB（仅出云流量；随地域浮动，以价格详情为准）",
             }[billing_method]
-            return {
+            preview = {
                 "mode": "confirmation_required",
                 "status": "confirmation_required",
                 "execution": "not_executed",
                 "billing_method": billing_method,
+                "idle_inventory": idle_inventory,
                 "eip": {
                     "id": None,
                     "public_ip_address": None,
@@ -241,6 +250,7 @@ class EipService:
                 ],
                 **self.plans.issue(digest),
             }
+            return preview
         self.plans.claim(plan_id, digest)
         alias = name or "supabase-app-eip"
         params = {

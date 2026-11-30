@@ -401,7 +401,9 @@ uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000
    流程。
 2. 按编排逐步执行：网络就绪（默认推荐场景按 `default_create` 建网）→ 存储就绪
    （`discover_supabase_storage` 定复用或新建，新建桶走 `create_supabase_new_obs`）
-   → 本地请求文件（含 root 密码、存储凭据等秘密）。
+   → 本地请求文件（含 root 密码、存储凭据等秘密）。**前置**：创建流要求服务端环境已配置
+   `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE`（请求注册表绝对路径，0600）——创建
+   预览会校验该注册表，未配置时报 "Local request registry unavailable or unsafe"。
 3. 按托管来源二选一提交（安全组由创建工具自动创建注入，**请求文件不得携带
    `security_group_id`**——顶层与 `managed_instance` 均同，携带即拒绝并提示删除；
    自备安全组请在创建完成后经 `change_supabase_security_group` 换绑）：新建实例（推荐）走

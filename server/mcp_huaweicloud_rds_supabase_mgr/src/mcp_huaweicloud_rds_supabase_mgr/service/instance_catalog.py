@@ -279,7 +279,16 @@ class InstanceCatalog:
 
     async def list_engine_versions(self):
         data = await self.koocli.call("RDS", "ListDatastores", {"database_name": "PostgreSQL"})
-        return {"data": safe(self._rows(data, "dataStores")), "note": NOTE}
+        rows = safe(self._rows(data, "dataStores"))
+
+        def _version_order(row):
+            name = str(row.get("name", "")) if isinstance(row, dict) else ""
+            try:
+                return (0, int(name), name)
+            except ValueError:
+                return (1, 0, name)
+
+        return {"data": sorted(rows, key=_version_order), "note": NOTE}
 
     async def list_flavors(self, version_name=None):
         params = {"database_name": "PostgreSQL"}

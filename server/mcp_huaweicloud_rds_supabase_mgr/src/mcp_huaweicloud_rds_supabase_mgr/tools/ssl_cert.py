@@ -3,6 +3,7 @@
 
 """SSL certificate tools: listing account certificates and purchasing new ones."""
 
+from huaweicloud_mcp_core.errors import McpToolError
 from huaweicloud_mcp_core.security import ToolRisk, guard
 
 from mcp_huaweicloud_rds_supabase_mgr import visual
@@ -21,11 +22,16 @@ async def list_ssl_certificates(limit: int = 50) -> dict:
     The response includes a visual chart.
 
     Args:
-        limit: maximum certificates to return.
+        limit: page size, between 10 and 50 (SCM backend constraint).
 
     Returns:
         Certificate list with status and domain dimensions plus a visual chart.
     """
+    if type(limit) is not int or not 10 <= limit <= 50:
+        raise McpToolError(
+            "MCP_INVALID_ARGS",
+            "limit must be an integer between 10 and 50 (SCM backend page constraint)",
+        )
     result = await SslCertService().list_certificates(limit)
     result["visual"] = visual.render_ssl_certificates(result)
     return result

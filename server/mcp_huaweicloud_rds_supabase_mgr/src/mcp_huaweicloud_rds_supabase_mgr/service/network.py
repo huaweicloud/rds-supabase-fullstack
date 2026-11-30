@@ -52,7 +52,7 @@ class Network:
         )
 
     async def list_groups(self, limit=10, marker=None):
-        if type(limit) is not int or not 1 <= limit <= 100:
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise McpToolError("MCP_INVALID_ARGS", "Use limit 1-100")
         params = {"limit": limit}
         if marker is not None:
@@ -123,7 +123,12 @@ class Network:
         identifier(group_id)
         try:
             source = ipaddress.ip_network(source_cidr, strict=True)
-            if source.prefixlen == 0 or type(port) is not int or not 1 <= port <= 65535:
+            if (
+                source.prefixlen == 0
+                or not isinstance(port, int)
+                or isinstance(port, bool)
+                or not 1 <= port <= 65535
+            ):
                 raise ValueError()
         except (ValueError, TypeError):
             raise McpToolError(
@@ -264,33 +269,43 @@ class Network:
                 **self.plans.issue(digest),
             }
         if group_id:
-            group = await self._read_group(group_id)
-            if require_managed_tags:
-                self._assert_flow_created(group)
-            assert_not_protected(group)
-            rules = group.get("security_group_rules")
-            if rule_id and (
-                not isinstance(rules, list)
-                or not any(
-                    isinstance(r, dict)
-                    and r.get("id") == rule_id
-                    and r.get("security_group_id") == group_id
-                    for r in rules
+            await self._verify_change_target(group_id, rule_id, method, body, require_managed_tags)
+        return await self._submit_change(
+            method, operation, params, result_key, group_id, rule_id, plan_id, digest, notices
+        )
+
+    async def _verify_change_target(self, group_id, rule_id, method, body, require_managed_tags):
+        group = await self._read_group(group_id)
+        if require_managed_tags:
+            self._assert_flow_created(group)
+        assert_not_protected(group)
+        rules = group.get("security_group_rules")
+        if rule_id and (
+            not isinstance(rules, list)
+            or not any(
+                isinstance(r, dict)
+                and r.get("id") == rule_id
+                and r.get("security_group_id") == group_id
+                for r in rules
+            )
+        ):
+            raise McpToolError("MCP_GUARDRAIL_BLOCKED", "Rule ownership not verified")
+        if method == "POST":
+            requested = body["security_group_rule"]
+            if not isinstance(rules, list):
+                raise McpToolError(
+                    "MCP_GUARDRAIL_BLOCKED", "Existing rules must be read before adding rules"
                 )
+            if any(
+                isinstance(r, dict)
+                and all(r.get(k) == v for k, v in requested.items() if k != "security_group_id")
+                for r in rules
             ):
-                raise McpToolError("MCP_GUARDRAIL_BLOCKED", "Rule ownership not verified")
-            if method == "POST":
-                requested = body["security_group_rule"]
-                if not isinstance(rules, list):
-                    raise McpToolError(
-                        "MCP_GUARDRAIL_BLOCKED", "Existing rules must be read before adding rules"
-                    )
-                if any(
-                    isinstance(r, dict)
-                    and all(r.get(k) == v for k, v in requested.items() if k != "security_group_id")
-                    for r in rules
-                ):
-                    raise McpToolError("MCP_GUARDRAIL_BLOCKED", "An identical rule already exists")
+                raise McpToolError("MCP_GUARDRAIL_BLOCKED", "An identical rule already exists")
+
+    async def _submit_change(
+        self, method, operation, params, result_key, group_id, rule_id, plan_id, digest, notices
+    ):
         self.plans.claim(plan_id, digest)
         try:
             data = await self.koocli.call("VPC", operation, params)
@@ -387,7 +402,12 @@ class Network:
         identifier(group_id)
         try:
             source = ipaddress.ip_network(source_cidr, strict=True)
-            if source.prefixlen == 0 or type(port) is not int or not 1 <= port <= 65535:
+            if (
+                source.prefixlen == 0
+                or not isinstance(port, int)
+                or isinstance(port, bool)
+                or not 1 <= port <= 65535
+            ):
                 raise ValueError()
         except (ValueError, TypeError):
             raise McpToolError(

@@ -88,7 +88,7 @@ def text(value, limit=2048):
 
 
 def boolean(value):
-    if type(value) is not bool:
+    if not isinstance(value, bool):
         raise ValueError("must be a boolean")
 
 
@@ -107,126 +107,15 @@ def url(value):
 
 def validate_request(action, body):
     try:
-        if action == "password":
-            fields(body, ("application_password",), ("application_password",))
-            text(body["application_password"])
-        elif action == "storage":
-            fields(body, ("enabled", "type", "bucket_name", "ak", "sk"), ("enabled",))
-            boolean(body["enabled"])
-            if "type" in body and body["type"] != "obs":
-                raise ValueError()
-            if body["enabled"]:
-                patterns = {
-                    "bucket_name": r"[a-zA-Z0-9.\-]{3,64}",
-                    "ak": r"[a-zA-Z0-9_-]{1,32}",
-                    "sk": r"[a-zA-Z0-9_-]{1,64}",
-                }
-                for key, pattern in patterns.items():
-                    if key == "sk" and key not in body:
-                        continue
-                    if not isinstance(body.get(key), str) or not re.fullmatch(pattern, body[key]):
-                        raise ValueError()
-            elif any(body.get(k) not in (None, "") for k in ("bucket_name", "ak", "sk")):
-                raise ValueError()
-        elif action == "auth_config":
-            fields(
-                body,
-                (
-                    "enable_account_sign_up",
-                    "enable_anonymous_users",
-                    "api_external_url",
-                    "site_url",
-                    "allow_redirect_urls",
-                    "github_oauth_provider",
-                    "email_oauth_provider",
-                    "email_template_config",
-                ),
-            )
-            if not body or any(v is None for v in body.values()):
-                raise ValueError()
-            for key in ("enable_account_sign_up", "enable_anonymous_users"):
-                if key in body:
-                    boolean(body[key])
-            for key in ("api_external_url", "site_url"):
-                if key in body:
-                    url(body[key])
-            if "allow_redirect_urls" in body:
-                text(body["allow_redirect_urls"])
-                values = body["allow_redirect_urls"].split(",")
-                if len(values) > 10:
-                    raise ValueError()
-                for value in values:
-                    url(value)
-            if "github_oauth_provider" in body:
-                provider = body["github_oauth_provider"]
-                fields(
-                    provider,
-                    ("enable_github", "oauth_client_id", "oauth_client_secret", "redirect_uri"),
-                )
-                if not provider:
-                    raise ValueError()
-                if "enable_github" in provider:
-                    boolean(provider["enable_github"])
-                    if not provider["enable_github"] and set(provider) != {"enable_github"}:
-                        raise ValueError()
-                for key in ("oauth_client_id", "oauth_client_secret"):
-                    if key in provider:
-                        text(provider[key])
-                if "redirect_uri" in provider:
-                    url(provider["redirect_uri"])
-            if "email_oauth_provider" in body:
-                provider = body["email_oauth_provider"]
-                fields(
-                    provider, ("enable_email_sign_up", "enable_email_auto_confirm", "smtp_config")
-                )
-                if not provider:
-                    raise ValueError()
-                for key in ("enable_email_sign_up", "enable_email_auto_confirm"):
-                    if key in provider:
-                        boolean(provider[key])
-                if provider.get("enable_email_sign_up") is False and set(provider) != {
-                    "enable_email_sign_up"
-                }:
-                    raise ValueError()
-                if "smtp_config" in provider:
-                    smtp = provider["smtp_config"]
-                    fields(
-                        smtp,
-                        (
-                            "smtp_host",
-                            "smtp_port",
-                            "smtp_user",
-                            "smtp_pwd",
-                            "smtp_admin_email",
-                            "smtp_sender_name",
-                            "smtp_max_frequency",
-                        ),
-                    )
-                    if not smtp:
-                        raise ValueError()
-                    for key, value in smtp.items():
-                        if key == "smtp_port":
-                            if type(value) is not int or not 1 <= value <= 65535:
-                                raise ValueError()
-                        elif key == "smtp_max_frequency":
-                            if type(value) is not int or value < 0:
-                                raise ValueError()
-                        else:
-                            text(value)
-            if "email_template_config" in body:
-                templates = body["email_template_config"]
-                # Only this template identifier is established by the supplied contract.
-                fields(templates, ("mailer_confirmation",), ("mailer_confirmation",))
-                fields(templates["mailer_confirmation"], ("subject", "url"))
-                if not templates["mailer_confirmation"]:
-                    raise ValueError()
-                for key, value in templates["mailer_confirmation"].items():
-                    if key == "url":
-                        url(value)
-                    else:
-                        text(value)
-        else:
+        validators = {
+            "password": _validate_password,
+            "storage": _validate_storage,
+            "auth_config": _validate_auth_config,
+        }
+        validator = validators.get(action)
+        if validator is None:
             raise ValueError()
+        validator(body)
         return body
     except (ValueError, TypeError, KeyError) as e:
         raise McpToolError(
@@ -234,6 +123,161 @@ def validate_request(action, body):
             f"Invalid {action} request: {str(e) or e.__class__.__name__}",
             hint="Use the documented operation schema; unknown fields and ambiguous clear operations are rejected.",
         ) from None
+
+
+def _validate_password(body):
+    fields(body, ("application_password",), ("application_password",))
+    text(body["application_password"])
+
+
+def _validate_storage(body):
+    fields(body, ("enabled", "type", "bucket_name", "ak", "sk"), ("enabled",))
+    boolean(body["enabled"])
+    if "type" in body and body["type"] != "obs":
+        raise ValueError()
+    if body["enabled"]:
+        _validate_storage_credentials(body)
+    elif any(body.get(k) not in (None, "") for k in ("bucket_name", "ak", "sk")):
+        raise ValueError()
+
+
+def _validate_storage_credentials(body):
+    patterns = {
+        "bucket_name": r"[a-zA-Z0-9.\-]{3,64}",
+        "ak": r"[a-zA-Z0-9_-]{1,32}",
+        "sk": r"[a-zA-Z0-9_-]{1,64}",
+    }
+    for key, pattern in patterns.items():
+        if key == "sk" and key not in body:
+            continue
+        if not isinstance(body.get(key), str) or not re.fullmatch(pattern, body[key]):
+            raise ValueError()
+
+
+def _validate_auth_config(body):
+    fields(
+        body,
+        (
+            "enable_account_sign_up",
+            "enable_anonymous_users",
+            "api_external_url",
+            "site_url",
+            "allow_redirect_urls",
+            "github_oauth_provider",
+            "email_oauth_provider",
+            "email_template_config",
+        ),
+    )
+    if not body or any(v is None for v in body.values()):
+        raise ValueError()
+    _validate_auth_switches(body)
+    _validate_auth_urls(body)
+    _validate_redirect_urls(body)
+    _validate_github_provider(body)
+    _validate_email_provider(body)
+    _validate_email_templates(body)
+
+
+def _validate_auth_switches(body):
+    for key in ("enable_account_sign_up", "enable_anonymous_users"):
+        if key in body:
+            boolean(body[key])
+
+
+def _validate_auth_urls(body):
+    for key in ("api_external_url", "site_url"):
+        if key in body:
+            url(body[key])
+
+
+def _validate_redirect_urls(body):
+    if "allow_redirect_urls" not in body:
+        return
+    text(body["allow_redirect_urls"])
+    values = body["allow_redirect_urls"].split(",")
+    if len(values) > 10:
+        raise ValueError()
+    for value in values:
+        url(value)
+
+
+def _validate_github_provider(body):
+    if "github_oauth_provider" not in body:
+        return
+    provider = body["github_oauth_provider"]
+    fields(
+        provider,
+        ("enable_github", "oauth_client_id", "oauth_client_secret", "redirect_uri"),
+    )
+    if not provider:
+        raise ValueError()
+    if "enable_github" in provider:
+        boolean(provider["enable_github"])
+        if not provider["enable_github"] and set(provider) != {"enable_github"}:
+            raise ValueError()
+    for key in ("oauth_client_id", "oauth_client_secret"):
+        if key in provider:
+            text(provider[key])
+    if "redirect_uri" in provider:
+        url(provider["redirect_uri"])
+
+
+def _validate_email_provider(body):
+    if "email_oauth_provider" not in body:
+        return
+    provider = body["email_oauth_provider"]
+    fields(provider, ("enable_email_sign_up", "enable_email_auto_confirm", "smtp_config"))
+    if not provider:
+        raise ValueError()
+    for key in ("enable_email_sign_up", "enable_email_auto_confirm"):
+        if key in provider:
+            boolean(provider[key])
+    if provider.get("enable_email_sign_up") is False and set(provider) != {"enable_email_sign_up"}:
+        raise ValueError()
+    if "smtp_config" in provider:
+        _validate_smtp_config(provider["smtp_config"])
+
+
+def _validate_smtp_config(smtp):
+    fields(
+        smtp,
+        (
+            "smtp_host",
+            "smtp_port",
+            "smtp_user",
+            "smtp_pwd",
+            "smtp_admin_email",
+            "smtp_sender_name",
+            "smtp_max_frequency",
+        ),
+    )
+    if not smtp:
+        raise ValueError()
+    for key, value in smtp.items():
+        if key == "smtp_port":
+            if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 65535:
+                raise ValueError()
+        elif key == "smtp_max_frequency":
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                raise ValueError()
+        else:
+            text(value)
+
+
+def _validate_email_templates(body):
+    if "email_template_config" not in body:
+        return
+    templates = body["email_template_config"]
+    # Only this template identifier is established by the supplied contract.
+    fields(templates, ("mailer_confirmation",), ("mailer_confirmation",))
+    fields(templates["mailer_confirmation"], ("subject", "url"))
+    if not templates["mailer_confirmation"]:
+        raise ValueError()
+    for key, value in templates["mailer_confirmation"].items():
+        if key == "url":
+            url(value)
+        else:
+            text(value)
 
 
 def preview_request(body):

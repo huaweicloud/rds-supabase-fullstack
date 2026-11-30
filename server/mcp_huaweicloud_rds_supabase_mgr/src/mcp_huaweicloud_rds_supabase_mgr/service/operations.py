@@ -59,6 +59,68 @@ _LIFECYCLE_WARNINGS = {
 }
 
 
+def _unknown_delete_error(plan_id):
+    return RecoveryError(
+        "MCP_SDK_ERROR",
+        "Deletion result unknown",
+        "submission_unknown",
+        "Query the operation task and the target resources directly; do not resubmit - previews and the recorded intent are single-use.",
+        plan_id,
+    )
+
+
+def _unknown_write_error(plan_id):
+    return RecoveryError(
+        "MCP_SDK_ERROR",
+        "Write result unknown",
+        "submission_unknown",
+        "Query the operation task and the target resource directly; do not resubmit - previews and the recorded intent are single-use.",
+        plan_id,
+    )
+
+
+def _mutate_eip_body(body):
+    if not isinstance(body.get("is_bind"), bool):
+        raise McpToolError("MCP_INVALID_ARGS", "is_bind must be boolean")
+    if body["is_bind"]:
+        import ipaddress
+
+        segment(body.get("public_ip_id"))
+        try:
+            ipaddress.IPv4Address(body.get("public_ip_address"))
+        except Exception:
+            raise McpToolError(
+                "MCP_INVALID_ARGS", "A valid public IPv4 address is required"
+            ) from None
+        return body
+    if body.get("public_ip_id") is not None or body.get("public_ip_address") is not None:
+        raise McpToolError(
+            "MCP_INVALID_ARGS",
+            "Unbinding must not include binding parameters",
+            hint="Use is_bind=false with null or omitted EIP ID and address.",
+        )
+    return {"is_bind": False}
+
+
+def _validate_auth_flags_body(body):
+    if not body or any(
+        k not in ("enable_account_sign_up", "enable_anonymous_users") or not isinstance(v, bool)
+        for k, v in body.items()
+    ):
+        raise McpToolError(
+            "MCP_INVALID_ARGS", "Only explicit registration boolean changes supported"
+        )
+
+
+def _mutation_ready_or_raise(target, application_id):
+    if (
+        target.get("id") != application_id
+        or target.get("status") != "normal"
+        or target.get("current_actions")
+    ):
+        raise McpToolError("MCP_GUARDRAIL_BLOCKED", "Target is not demonstrably ready for mutation")
+
+
 def safe(value, depth=0):
     if depth > 8:
         return "[truncated]"
@@ -151,7 +213,7 @@ class Operations:
         run BEFORE either deletion is submitted, while the application is still readable.
         """
         application_id = segment(application_id)
-        if type(delete_managed_instance) is not bool:
+        if not isinstance(delete_managed_instance, bool):
             raise McpToolError(
                 "MCP_INVALID_ARGS",
                 "delete_managed_instance is required: pass True to delete the managed PG instance together with the application, or False to keep it",
@@ -210,44 +272,67 @@ class Operations:
         assert_not_protected(target)
         instance_id = None
         if delete_managed_instance:
-            managed = target.get("managed_instance")
-            if not isinstance(managed, dict) or not managed.get("id"):
-                raise McpToolError(
-                    "MCP_GUARDRAIL_BLOCKED",
-                    "This application has no verifiable managed instance",
-                    hint="Delete the application alone (delete_managed_instance=False), or verify the instance in the console.",
-                )
-            instance_id = segment(managed["id"])
-            assert_not_protected({"id": instance_id, "name": managed.get("name")})
-            await self._assert_instance_unshared(instance_id, application_id)
-            _, listing = await self.client.request(
-                "GET", "/v3/{project}/instances", query={"id": instance_id}
-            )
-            rows = listing.get("instances") if isinstance(listing, dict) else None
-            if (
-                not isinstance(rows, list)
-                or len(rows) != 1
-                or not isinstance(rows[0], dict)
-                or rows[0].get("id") != instance_id
-            ):
-                raise McpToolError(
-                    "MCP_NOT_FOUND",
-                    "Instance not found or not unique in the inventory",
-                    hint="A missing instance does not prove deletion; inspect the console before any retry.",
-                )
-            # Billing gate runs before submission, while the application is still
-            # readable: a prepaid managed instance cannot be cascade-deleted.
-            self._assert_instance_directly_deletable(rows[0], cascade=True)
-        self.plans.claim(plan_id, digest)
-        unknown = RecoveryError(
-            "MCP_SDK_ERROR",
-            "Deletion result unknown",
-            "submission_unknown",
-            "Query the operation task and the target resources directly; do not resubmit - previews and the recorded intent are single-use.",
-            plan_id,
-        )
+            instance_id = await self._verify_cascade_instance(target, application_id)
+        status, data = await self._submit_application_delete(path, plan_id, digest)
         try:
-            status, data = await self.client.request("DELETE", path)
+            result = accepted_job(status, data)
+            job_id = result["job_id"]
+        except BaseException:
+            self.plans.finish(plan_id, "unknown")
+            raise _unknown_delete_error(plan_id) from None
+        instance_job_id = None
+        if delete_managed_instance:
+            instance_job_id = await self._delete_instance_after(instance_id, plan_id, job_id)
+        self.plans.finish(plan_id, "accepted", job_id)
+        return await self._delete_result(
+            result,
+            notices,
+            plan_id,
+            application_id,
+            delete_managed_instance,
+            instance_id,
+            instance_job_id,
+        )
+
+    async def _verify_cascade_instance(self, target, application_id):
+        from huaweicloud_mcp_core.guardrails import assert_not_protected
+
+        managed = target.get("managed_instance")
+        if not isinstance(managed, dict) or not managed.get("id"):
+            raise McpToolError(
+                "MCP_GUARDRAIL_BLOCKED",
+                "This application has no verifiable managed instance",
+                hint="Delete the application alone (delete_managed_instance=False), or verify the instance in the console.",
+            )
+        instance_id = segment(managed["id"])
+        assert_not_protected({"id": instance_id, "name": managed.get("name")})
+        await self._assert_instance_unshared(instance_id, application_id)
+        _, listing = await self.client.request(
+            "GET", "/v3/{project}/instances", query={"id": instance_id}
+        )
+        rows = listing.get("instances") if isinstance(listing, dict) else None
+        if (
+            not isinstance(rows, list)
+            or len(rows) != 1
+            or not isinstance(rows[0], dict)
+            or rows[0].get("id") != instance_id
+        ):
+            raise McpToolError(
+                "MCP_NOT_FOUND",
+                "Instance not found or not unique in the inventory",
+                hint="A missing instance does not prove deletion; inspect the console before any retry.",
+            )
+        # Billing gate runs before submission, while the application is still
+        # readable: a prepaid managed instance cannot be cascade-deleted.
+        self._assert_instance_directly_deletable(rows[0], cascade=True)
+        return instance_id
+
+    async def _submit_application_delete(self, path, plan_id, digest):
+
+        self.plans.claim(plan_id, digest)
+        unknown = _unknown_delete_error(plan_id)
+        try:
+            return await self.client.request("DELETE", path)
         except RecoveryError as error:
             if error.recovery.get("category") in _DEFINITE_REJECTIONS:
                 self.plans.finish(plan_id, "failed")
@@ -260,33 +345,39 @@ class Operations:
         except BaseException:
             self.plans.finish(plan_id, "unknown")
             raise unknown from None
-        try:
-            result = accepted_job(status, data)
-            job_id = result["job_id"]
-        except BaseException:
-            self.plans.finish(plan_id, "unknown")
-            raise unknown from None
+
+    async def _delete_instance_after(self, instance_id, plan_id, job_id):
         instance_job_id = None
-        if delete_managed_instance:
-            try:
-                _, payload = await self.client.request(
-                    "DELETE", "/v3/{project}/instances/" + instance_id
-                )
-                instance_job_id = payload.get("job_id") if isinstance(payload, dict) else None
-                if not isinstance(instance_job_id, str) or not 1 <= len(instance_job_id) <= 128:
-                    raise ValueError()
-            except BaseException:
-                # Application deletion was accepted; the instance submission is unknown.
-                self.plans.finish(plan_id, "accepted", job_id)
-                raise RecoveryError(
-                    "MCP_SDK_ERROR",
-                    "Instance deletion result unknown",
-                    "submission_unknown",
-                    "The application deletion was accepted; the instance deletion result is unknown. "
-                    "Re-verify the instance inventory before any retry - never resubmit blindly.",
-                    plan_id,
-                ) from None
-        self.plans.finish(plan_id, "accepted", job_id)
+        try:
+            _, payload = await self.client.request(
+                "DELETE", "/v3/{project}/instances/" + instance_id
+            )
+            instance_job_id = payload.get("job_id") if isinstance(payload, dict) else None
+            if not isinstance(instance_job_id, str) or not 1 <= len(instance_job_id) <= 128:
+                raise ValueError()
+        except BaseException:
+            # Application deletion was accepted; the instance submission is unknown.
+            self.plans.finish(plan_id, "accepted", job_id)
+            raise RecoveryError(
+                "MCP_SDK_ERROR",
+                "Instance deletion result unknown",
+                "submission_unknown",
+                "The application deletion was accepted; the instance deletion result is unknown. "
+                "Re-verify the instance inventory before any retry - never resubmit blindly.",
+                plan_id,
+            ) from None
+        return instance_job_id
+
+    async def _delete_result(
+        self,
+        result,
+        notices,
+        plan_id,
+        application_id,
+        delete_managed_instance,
+        instance_id,
+        instance_job_id,
+    ):
         result = {
             **result,
             **notices,
@@ -324,53 +415,17 @@ class Operations:
         is only created after the instance succeeds, so its job is queried only then -
         then the application inventory and the application job.
         """
-        application_id = segment(application_id)
-        application_job_id = segment(application_job_id)
-        new_instance = instance_job_id is not None or instance_id is not None
-        if new_instance and (instance_job_id is None or instance_id is None):
-            raise McpToolError(
-                "MCP_INVALID_ARGS",
-                "The new-instance scenario requires both instance_job_id and instance_id, or neither",
+        application_id, application_job_id, instance_job_id, instance_id, new_instance = (
+            self._validate_progress_ids(
+                application_id, application_job_id, instance_job_id, instance_id
             )
-        instance_job_id = segment(instance_job_id) if instance_job_id else None
-        instance_id = segment(instance_id) if instance_id else None
-
-        _, listing = await self.client.request(
-            "GET",
-            ROOT + "/applications",
-            query=application_query(1, 0, application_id=application_id),
         )
-        rows = listing.get("data") if isinstance(listing, dict) else None
-        app_row = (
-            rows[0]
-            if isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict)
-            else None
-        )
-
+        app_row = await self._read_app_row(application_id)
         instance = None
         if new_instance:
-            instance_job = await self.job(instance_job_id)
-            instance = {
-                "instance_id": instance_id,
-                "job_id": instance_job_id,
-                "job_status": instance_job["task_status"],
-            }
-            if instance_job["task_status"] != "completed":
-                # The application has not started yet (or the instance failed): its job
-                # does not exist at this stage - do not query it.
-                app_job_status = "not_started" if instance_job["task_status"] == "running" else None
-                phase = (
-                    "instance_creating" if instance_job["task_status"] == "running" else "failed"
-                )
-                return self._progress_result(
-                    phase,
-                    "new_instance",
-                    app_row,
-                    app_job_status,
-                    instance,
-                    failed_stage="instance" if phase == "failed" else None,
-                )
-
+            early, instance = await self._progress_instance(instance_job_id, instance_id, app_row)
+            if early is not None:
+                return early
         app_job = await self.job(application_job_id)
         phase = {"completed": "succeeded", "failed": "failed"}.get(
             app_job["task_status"], "application_creating"
@@ -390,6 +445,66 @@ class Operations:
             instance,
             failed_stage=failed_stage,
         )
+
+    @staticmethod
+    def _validate_progress_ids(application_id, application_job_id, instance_job_id, instance_id):
+        application_id = segment(application_id)
+        application_job_id = segment(application_job_id)
+        new_instance = instance_job_id is not None or instance_id is not None
+        if new_instance and (instance_job_id is None or instance_id is None):
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                "The new-instance scenario requires both instance_job_id and instance_id, or neither",
+            )
+        instance_job_id = segment(instance_job_id) if instance_job_id else None
+        instance_id = segment(instance_id) if instance_id else None
+
+        return (
+            application_id,
+            application_job_id,
+            instance_job_id,
+            instance_id,
+            instance_job_id is not None or instance_id is not None,
+        )
+
+    async def _read_app_row(self, application_id):
+        _, listing = await self.client.request(
+            "GET",
+            ROOT + "/applications",
+            query=application_query(1, 0, application_id=application_id),
+        )
+        rows = listing.get("data") if isinstance(listing, dict) else None
+        app_row = (
+            rows[0]
+            if isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict)
+            else None
+        )
+        return app_row
+
+    async def _progress_instance(self, instance_job_id, instance_id, app_row):
+        instance_job = await self.job(instance_job_id)
+        instance = {
+            "instance_id": instance_id,
+            "job_id": instance_job_id,
+            "job_status": instance_job["task_status"],
+        }
+        if instance_job["task_status"] != "completed":
+            # The application has not started yet (or the instance failed): its job
+            # does not exist at this stage - do not query it.
+            app_job_status = "not_started" if instance_job["task_status"] == "running" else None
+            phase = "instance_creating" if instance_job["task_status"] == "running" else "failed"
+            return (
+                self._progress_result(
+                    phase,
+                    "new_instance",
+                    app_row,
+                    app_job_status,
+                    instance,
+                    failed_stage="instance" if phase == "failed" else None,
+                ),
+                instance,
+            )
+        return None, instance
 
     def _progress_result(
         self, phase, scenario, app_row, app_job_status, instance, failed_stage=None
@@ -541,7 +656,7 @@ class Operations:
             )
             rows = listing.get("data") if isinstance(listing, dict) else None
             total = listing.get("total_count") if isinstance(listing, dict) else None
-            if not isinstance(rows, list) or not isinstance(total, int):
+            if not isinstance(rows, list) or not isinstance(total, int) or isinstance(total, bool):
                 raise McpToolError(
                     "MCP_SDK_ERROR",
                     "Application inventory unreadable; instance sharing cannot be verified",
@@ -759,65 +874,19 @@ class Operations:
         }
 
     async def read(self, kind, application_id=None, limit=10, offset=0, **key_filters):
-        if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
+        if (
+            not isinstance(limit, int)
+            or isinstance(limit, bool)
+            or not 1 <= limit <= 100
+            or not isinstance(offset, int)
+            or isinstance(offset, bool)
+            or offset < 0
+        ):
             raise McpToolError("MCP_INVALID_ARGS", "Invalid pagination")
         query = None
-        if kind == "applications":
-            path = ROOT + "/applications"
-            try:
-                query = application_query(
-                    limit, offset, application_id=application_id, **key_filters
-                )
-            except (ValueError, TypeError):
-                raise McpToolError(
-                    "MCP_INVALID_ARGS",
-                    "Invalid application filters",
-                    hint="Use the supported filter and sort values.",
-                ) from None
-        else:
-            path = self.app(application_id)
-            if kind == "keys":
-                path += "/api-keys"
-                try:
-                    query = api_key_query(limit, offset, **key_filters)
-                except (ValueError, TypeError):
-                    raise McpToolError(
-                        "MCP_INVALID_ARGS",
-                        "Invalid key filters",
-                        hint="Use the supported metadata filter values.",
-                    ) from None
-            elif kind == "auth":
-                path += "/auth-config"
-            elif kind != "application":
-                raise McpToolError("MCP_INVALID_ARGS", "Unsupported query")
+        path, query = self._read_path_and_query(kind, application_id, limit, offset, key_filters)
         _, data = await self.client.request("GET", path, query=query)
-        if kind == "applications":
-            try:
-                data = application_metadata(data)
-            except ValueError:
-                raise McpToolError(
-                    "MCP_SDK_ERROR",
-                    "Unrecognized application metadata response",
-                    hint="Verify the endpoint response contract before continuing.",
-                ) from None
-        if kind == "application":
-            try:
-                data = application_detail(data)
-            except ValueError:
-                raise McpToolError(
-                    "MCP_SDK_ERROR",
-                    "Unrecognized application detail response",
-                    hint="Verify the endpoint response contract before continuing.",
-                ) from None
-        if kind == "auth":
-            try:
-                data = auth_config_detail(data)
-            except ValueError:
-                raise McpToolError(
-                    "MCP_SDK_ERROR",
-                    "Unrecognized auth configuration response",
-                    hint="Verify the endpoint response contract before continuing.",
-                ) from None
+        data = self._parse_read_response(kind, data)
         if kind == "application":
             return {
                 "data": safe(data),
@@ -850,6 +919,77 @@ class Operations:
             "note": "Output capped at 100 entries per array; use pagination. Secret fields excluded.",
         }
 
+    def _read_path_and_query(self, kind, application_id, limit, offset, key_filters):
+        query = None
+        if kind == "applications":
+            path = ROOT + "/applications"
+            try:
+                query = application_query(
+                    limit, offset, application_id=application_id, **key_filters
+                )
+            except (ValueError, TypeError):
+                raise McpToolError(
+                    "MCP_INVALID_ARGS",
+                    "Invalid application filters",
+                    hint="Use the supported filter and sort values.",
+                ) from None
+        else:
+            path = self.app(application_id)
+            if kind == "keys":
+                path += "/api-keys"
+                try:
+                    query = api_key_query(limit, offset, **key_filters)
+                except (ValueError, TypeError):
+                    raise McpToolError(
+                        "MCP_INVALID_ARGS",
+                        "Invalid key filters",
+                        hint="Use the supported metadata filter values.",
+                    ) from None
+            elif kind == "auth":
+                path += "/auth-config"
+            elif kind != "application":
+                raise McpToolError("MCP_INVALID_ARGS", "Unsupported query")
+        return path, query
+
+    def _parse_read_response(self, kind, data):
+        if kind == "applications":
+            try:
+                data = application_metadata(data)
+            except ValueError:
+                raise McpToolError(
+                    "MCP_SDK_ERROR",
+                    "Unrecognized application metadata response",
+                    hint="Verify the endpoint response contract before continuing.",
+                ) from None
+        if kind == "application":
+            try:
+                data = application_detail(data)
+            except ValueError:
+                raise McpToolError(
+                    "MCP_SDK_ERROR",
+                    "Unrecognized application detail response",
+                    hint="Verify the endpoint response contract before continuing.",
+                ) from None
+        if kind == "auth":
+            try:
+                data = auth_config_detail(data)
+            except ValueError:
+                raise McpToolError(
+                    "MCP_SDK_ERROR",
+                    "Unrecognized auth configuration response",
+                    hint="Verify the endpoint response contract before continuing.",
+                ) from None
+        if kind == "keys":
+            try:
+                data = key_metadata(data)
+            except ValueError:
+                raise McpToolError(
+                    "MCP_SDK_ERROR",
+                    "Unrecognized key metadata response",
+                    hint="Verify the endpoint response contract before continuing.",
+                ) from None
+        return data
+
     async def job(self, job_id):
         job_id = segment(job_id)
         _, data = await self.client.request("GET", "/v3/{project}/jobs", query={"id": job_id})
@@ -857,9 +997,11 @@ class Operations:
 
     async def wait_job(self, job_id, max_attempts=3, interval_seconds=2, sleep=asyncio.sleep):
         if (
-            type(max_attempts) is not int
+            not isinstance(max_attempts, int)
+            or isinstance(max_attempts, bool)
             or not 1 <= max_attempts <= 10
-            or type(interval_seconds) is not int
+            or not isinstance(interval_seconds, int)
+            or isinstance(interval_seconds, bool)
             or not 1 <= interval_seconds <= 5
         ):
             raise McpToolError(
@@ -896,66 +1038,71 @@ class Operations:
 
     async def mutate(self, application_id, action, body, confirm=False, plan_id=None):
         path = self.app(application_id)
-        reset_key_id = None
+        method, suffix, body, reset_key_id = self._mutate_request(action, body)
+        notices = self._mutate_notices(action, body)
+        digest = self.intent_digest(method, path + suffix, body)
+        from mcp_huaweicloud_rds_supabase_mgr.service.request_refs import preview_request
+
+        preview_body = preview_request(body)
+        if not confirm:
+            return {
+                "status": "confirmation_required",
+                "application_id": application_id,
+                "action": action,
+                "changes": preview_body,
+                "resource_path": path + suffix,
+                "execution": "not_executed",
+                **notices,
+                **self.plans.issue(digest),
+            }
+        # Read the real target immediately before mutation. Unknown/active states fail closed.
+        _, target = await self.client.request("GET", path)
+        _mutation_ready_or_raise(target, application_id)
+        from huaweicloud_mcp_core.guardrails import assert_not_protected
+
+        assert_not_protected(target)
+        if reset_key_id is not None:
+            await self._reset_key_ready_or_raise(path, reset_key_id)
+        self._storage_sk_ready_or_raise(action, body, target)
+        status, data = await self._submit_mutation(method, path + suffix, body, plan_id, digest)
+        return await self._mutate_response(
+            status, data, notices, plan_id, action, body, application_id
+        )
+
+    def _mutate_request(self, action, body):
         if action == "ssl":
             try:
                 body = ssl_body(**body)
             except (ValueError, TypeError):
                 raise McpToolError("MCP_INVALID_ARGS", "Invalid SSL arguments") from None
-            method, suffix = "POST", "/switch-ssl"
-        elif action == "eip":
-            if type(body.get("is_bind")) is not bool:
-                raise McpToolError("MCP_INVALID_ARGS", "is_bind must be boolean")
-            if body["is_bind"]:
-                import ipaddress
-
-                segment(body.get("public_ip_id"))
-                try:
-                    ipaddress.IPv4Address(body.get("public_ip_address"))
-                except Exception:
-                    raise McpToolError(
-                        "MCP_INVALID_ARGS", "A valid public IPv4 address is required"
-                    ) from None
-            else:
-                if (
-                    body.get("public_ip_id") is not None
-                    or body.get("public_ip_address") is not None
-                ):
-                    raise McpToolError(
-                        "MCP_INVALID_ARGS",
-                        "Unbinding must not include binding parameters",
-                        hint="Use is_bind=false with null or omitted EIP ID and address.",
-                    )
-                body = {"is_bind": False}
-            method, suffix = "PUT", "/public-eip"
-        elif action in ("password", "storage", "auth_config"):
+            return "POST", "/switch-ssl", body, None
+        if action == "eip":
+            return "PUT", "/public-eip", _mutate_eip_body(body), None
+        if action in ("password", "storage", "auth_config"):
             from mcp_huaweicloud_rds_supabase_mgr.service.request_refs import validate_request
 
             body = validate_request(action, body)
-            method, suffix = (
-                "PUT",
-                {"password": "/password", "storage": "/storage", "auth_config": "/auth-config"}[
-                    action
-                ],
-            )
-        elif action == "delete":
-            method, suffix, body = "DELETE", "", None
-        elif action == "reset_key":
+            suffix = {
+                "password": "/password",
+                "storage": "/storage",
+                "auth_config": "/auth-config",
+            }[action]
+            return "PUT", suffix, body, None
+        if action == "delete":
+            return "DELETE", "", None, None
+        if action == "reset_key":
             reset_key_id = segment(body["key_id"])
-            method, suffix = "PUT", "/api-key/" + reset_key_id + "/reset"
-            body = None
-        elif action == "auth_flags":
-            if not body or any(
-                k not in ("enable_account_sign_up", "enable_anonymous_users") or type(v) is not bool
-                for k, v in body.items()
-            ):
-                raise McpToolError(
-                    "MCP_INVALID_ARGS", "Only explicit registration boolean changes supported"
-                )
-            method, suffix = "PUT", "/auth-config"
-        else:
-            raise McpToolError("MCP_INVALID_ARGS", "Unsupported mutation")
-        notices = ssl_followup(body["enable_ssl"]) if action == "ssl" else {}
+            return "PUT", "/api-key/" + reset_key_id + "/reset", None, reset_key_id
+        if action == "auth_flags":
+            _validate_auth_flags_body(body)
+            return "PUT", "/auth-config", body, None
+        raise McpToolError("MCP_INVALID_ARGS", "Unsupported mutation")
+
+    @staticmethod
+    def _mutate_notices(action, body):
+        if action == "ssl":
+            return ssl_followup(body["enable_ssl"])
+        notices = {}
         if action == "delete":
             notices = {
                 "warnings": [
@@ -1007,56 +1154,32 @@ class Operations:
                 ],
                 "validation_scope": "Known structural contract only; backend policy and live acceptance remain required.",
             }
-        digest = self.intent_digest(method, path + suffix, body)
-        from mcp_huaweicloud_rds_supabase_mgr.service.request_refs import preview_request
+        return notices
 
-        preview_body = preview_request(body)
-        if not confirm:
-            return {
-                "status": "confirmation_required",
-                "application_id": application_id,
-                "action": action,
-                "changes": preview_body,
-                "resource_path": path + suffix,
-                "execution": "not_executed",
-                **notices,
-                **self.plans.issue(digest),
-            }
-        # Read the real target immediately before mutation. Unknown/active states fail closed.
-        _, target = await self.client.request("GET", path)
-        if (
-            target.get("id") != application_id
-            or target.get("status") != "normal"
-            or target.get("current_actions")
-        ):
+    async def _reset_key_ready_or_raise(self, path, reset_key_id):
+        # Scope the lookup to this application and exact ID. Backend auth remains authoritative.
+        _, metadata = await self.client.request(
+            "GET", path + "/api-keys", query=api_key_query(key_id=reset_key_id)
+        )
+        try:
+            page = key_metadata(metadata)
+            records = page["data"]
+            ready = (
+                page["total_count"] == 1
+                and len(records) == 1
+                and records[0].get("id") == reset_key_id
+                and records[0].get("status") == "normal"
+            )
+        except ValueError:
+            ready = False
+        if not ready:
             raise McpToolError(
-                "MCP_GUARDRAIL_BLOCKED", "Target is not demonstrably ready for mutation"
+                "MCP_GUARDRAIL_BLOCKED",
+                "Key is not demonstrably normal in this application",
+                hint="Refresh key metadata and verify its ID and state before resetting.",
             )
-        from huaweicloud_mcp_core.guardrails import assert_not_protected
 
-        assert_not_protected(target)
-        if reset_key_id is not None:
-            # Scope the lookup to this application and exact ID. Backend auth remains authoritative.
-            _, metadata = await self.client.request(
-                "GET", path + "/api-keys", query=api_key_query(key_id=reset_key_id)
-            )
-            try:
-                page = key_metadata(metadata)
-                records = page["data"]
-                ready = (
-                    page["total_count"] == 1
-                    and len(records) == 1
-                    and records[0].get("id") == reset_key_id
-                    and records[0].get("status") == "normal"
-                )
-            except ValueError:
-                ready = False
-            if not ready:
-                raise McpToolError(
-                    "MCP_GUARDRAIL_BLOCKED",
-                    "Key is not demonstrably normal in this application",
-                    hint="Refresh key metadata and verify its ID and state before resetting.",
-                )
+    def _storage_sk_ready_or_raise(self, action, body, target):
         if action == "storage" and body["enabled"] and "sk" not in body:
             current = target.get("storage_component")
             if (
@@ -1069,16 +1192,12 @@ class Operations:
                     "Omitted SK requires already enabled Storage with the same AK",
                     hint="For first enable or credential identity change, provision complete credentials locally and preview again.",
                 )
+
+    async def _submit_mutation(self, method, url, body, plan_id, digest):
         self.plans.claim(plan_id, digest)
-        unknown = RecoveryError(
-            "MCP_SDK_ERROR",
-            "Write result unknown",
-            "submission_unknown",
-            "Query the operation task and the target resource directly; do not resubmit - previews and the recorded intent are single-use.",
-            plan_id,
-        )
+        unknown = _unknown_write_error(plan_id)
         try:
-            status, data = await self.client.request(method, path + suffix, body=body)
+            return await self.client.request(method, url, body=body)
         except RecoveryError as error:
             if error.recovery.get("category") in _DEFINITE_REJECTIONS:
                 self.plans.finish(plan_id, "failed")
@@ -1091,9 +1210,12 @@ class Operations:
         except BaseException:
             self.plans.finish(plan_id, "unknown")
             raise unknown from None
+
+    async def _mutate_response(self, status, data, notices, plan_id, action, body, application_id):
         try:
             result = accepted_job(status, data)
             self.plans.finish(plan_id, "accepted", result["job_id"])
+            response = {**result, **notices, "job_follow_up": _JOB_FOLLOW_UP, "plan_id": plan_id}
             response = {**result, **notices, "job_follow_up": _JOB_FOLLOW_UP, "plan_id": plan_id}
             if (
                 self.ledger is not None
@@ -1112,7 +1234,7 @@ class Operations:
             return response
         except BaseException:
             self.plans.finish(plan_id, "unknown")
-            raise unknown from None
+            raise _unknown_write_error(plan_id) from None
 
     async def lifecycle(self, application_id, action, confirm=False, plan_id=None):
         """Start, stop or restart one Supabase application (asynchronous job).

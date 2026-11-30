@@ -192,6 +192,79 @@ class PlanningService:
         """End-to-end creation arrangement: runs the three discovery tools live, consolidates
         their parameters into a fixed baseline, and emits a step-numbered creation flow for
         strict 1:1 execution. Planning only - nothing is created here."""
+        error = self._validate_arrangement_args(manage_type, page)
+        if error is not None:
+            return error
+        module_basics, app_flavor = await self._module_basics(az_code, needs_storage)
+        module_instance = await self._module_instance(
+            manage_type, mode, page, instance_id, az_code, app_flavor
+        )
+        module_network = await self._module_network(
+            manage_type, az_code, instance_id, detect_access_ip
+        )
+        module_obs = self._module_obs(needs_storage, module_basics)
+        module_public = self._module_public(needs_public_access)
+        module_ssl = self._module_ssl(needs_ssl)
+        flow = self._build_flow(manage_type, module_network, instance_id, needs_storage)
+        post = self._build_post(
+            needs_public_access, needs_ssl, needs_storage, needs_email_login, needs_github_login
+        )
+        decision_points = self._decision_points(
+            az_code, needs_storage, needs_public_access, needs_ssl
+        )
+        return {
+            "status": "arrangement_baseline",
+            "execution": "not_executed",
+            "active_region": _active_region(),
+            "region_note": "区域为连接级配置（HUAWEICLOUD_REGION / 服务入口推导）；切换需修改配置并重启 Agent",
+            "manage_type": manage_type,
+            "declaration": "本工具为编排规划与参数基线，不创建任何资源；实际创建严格按 creation_flow 逐步执行，不偏离目标与计划",
+            "managed_instance_source": {
+                "decision": manage_type,
+                "options": [
+                    {
+                        "value": "newly_instance",
+                        "name": "新建实例",
+                        "recommended": True,
+                        "note": "应用与托管 PG 一并创建，参数全链路可控，推荐且为默认",
+                    },
+                    {
+                        "value": "existed_instance",
+                        "name": "已有实例",
+                        "note": "挂载现有可托管 PG；实例参数不可改，其安全组不动",
+                    },
+                ],
+                "requirement": "两种方式必须先向用户明确呈现并拿到确定性结论，本编排按该结论展开",
+            },
+            "step_modules": {
+                **(
+                    {
+                        "supabase_basics": module_basics,
+                        "managed_instance": module_instance,
+                        "network_control": module_network,
+                    }
+                ),
+                **({"obs_integration": module_obs} if module_obs else {}),
+                **({"public_access": module_public} if module_public else {}),
+                **({"ssl_configuration": module_ssl} if module_ssl else {}),
+            },
+            "creation_flow": flow,
+            "post_creation_flow": post,
+            "decision_points": decision_points,
+            "security_notes": [
+                "应用密码、数据库密码、存储 AK/SK、SMTP 密码、GitHub client secret 只进受保护本地请求文件，预览与对话均不回显",
+                "API key 值只经 deliver_supabase_api_key 落受保护本地文件，不进对话",
+                "全 0（0.0.0.0/0）入方向规则经 KooCLI 配置，需用户明确确认",
+            ],
+            "missing": [
+                "后端密码/版本/容量/售卖策略以服务端为准",
+                "SSL 证书购买/申请经 purchase_supabase_ssl_cert（SCM，全局服务）",
+                "EIP 购买经 create_supabase_eip（空闲优先）",
+            ],
+        }
+
+    @staticmethod
+    def _validate_arrangement_args(manage_type, page):
         if manage_type not in ("newly_instance", "existed_instance"):
             return {
                 "error": {
@@ -200,15 +273,16 @@ class PlanningService:
                     "hint": "Present both routes and get an explicit answer first: newly_instance (recommended default - the managed PG is created together with the application) or existed_instance (attach an existing PG)",
                 }
             }
-        if type(page) is not int or not 1 <= page <= 500:
+        if not isinstance(page, int) or isinstance(page, bool) or not 1 <= page <= 500:
             return {
                 "error": {
                     "code": "MCP_INVALID_ARGS",
                     "message": "page must be an integer from 1 to 500",
                 }
             }
+        return None
 
-        # Module 1: Supabase basics (live via discover_supabase_create_basic_options)
+    async def _module_basics(self, az_code, needs_storage):
         app_flavor = None
         module_basics = {
             "source_tool": "discover_supabase_create_basic_options",
@@ -259,168 +333,188 @@ class PlanningService:
                                 "ram": spec.get("ram"),
                             }
                         break
+        return module_basics, app_flavor
 
-        # Module 2: managed instance (live via discover_db_instance_for_create)
+    async def _module_instance(self, manage_type, mode, page, instance_id, az_code, app_flavor):
         if manage_type == "newly_instance":
-            instance_result = await self._catalog_service().discover_db_instance_for_create(
-                "newly_instance", mode or "Single"
-            )
-            fields = instance_result.get("managed_instance_field_options") or {}
+            return await self._module_instance_newly(mode, az_code, app_flavor)
+        if not instance_id:
+            return await self._module_instance_existed_paged(page)
+        return await self._module_instance_existed_fixed(instance_id)
 
-            def _rec(field):
-                block = fields.get(field) if isinstance(fields.get(field), dict) else {}
-                return block.get("recommended")
+    async def _module_instance_newly(self, mode, az_code, app_flavor):
+        instance_result = await self._catalog_service().discover_db_instance_for_create(
+            "newly_instance", mode or "Single"
+        )
+        fields = instance_result.get("managed_instance_field_options") or {}
 
-            az_values = (fields.get("availability_zone") or {}).get("values") or []
-            flavor_baseline = _rec("flavor_ref")
-            flavor_match = None
-            if app_flavor is not None:
-                same_group = [
-                    spec
-                    for group_type, spec in self._flavor_entries(fields.get("flavor_ref"))
-                    if group_type == app_flavor["group_type"]
-                ]
-                matched = None
-                match_basis = None
-                if same_group:
-                    if app_flavor["vcpus"] is not None and app_flavor["ram"] is not None:
-                        exact = sorted(
-                            (
-                                spec
-                                for spec in same_group
-                                if str(spec.get("vcpus")) == str(app_flavor["vcpus"])
-                                and self._same_number(spec.get("ram"), app_flavor["ram"])
-                            ),
-                            key=lambda spec: str(spec.get("spec_code")),
-                        )
-                        if exact:
-                            matched = exact[0]
-                            match_basis = "group_type+vcpus+ram"
-                    if matched is None:
-                        matched = sorted(
-                            same_group,
-                            key=lambda spec: (
-                                self._number_key(spec.get("vcpus")),
-                                self._number_key(spec.get("ram")),
-                                str(spec.get("spec_code")),
-                            ),
-                        )[0]
-                        match_basis = "group_type"
-                if matched is not None:
-                    flavor_baseline = matched.get("spec_code")
-                    flavor_match = {
-                        "app_flavor_ref": app_flavor["spec_code"],
-                        "app_group_type": app_flavor["group_type"],
-                        "app_group_label": _GROUP_TYPE_LABELS.get(
-                            app_flavor["group_type"], app_flavor["group_type"]
+        def _rec(field):
+            block = fields.get(field) if isinstance(fields.get(field), dict) else {}
+            return block.get("recommended")
+
+        az_values = (fields.get("availability_zone") or {}).get("values") or []
+        flavor_baseline, flavor_match = self._match_instance_flavor(fields, app_flavor)
+        volume_type, volume_basis = self._pick_volume_type(fields, app_flavor)
+        module_instance = {
+            "source_tool": "discover_db_instance_for_create",
+            "status": "fixed",
+            "baseline": {
+                "datastore": {"type": "PostgreSQL", "version": _rec("datastore.version")},
+                "flavor_ref": flavor_baseline,
+                "volume": {"type": volume_type, "size": _rec("volume.size") or 40},
+                "charge_info": _rec("charge_info") or {"charge_mode": "postPaid"},
+                "ha": {"mode": mode or "Single", "replication_mode": "async"},
+                "availability_zone": az_code or (az_values[0] if az_values else None),
+                "port": _rec("port") or 5432,
+                "security_group_id": "<建组后回填（模块3 apply_steps）>",
+            },
+            "flavor_interaction": "实例规格与应用规格分开单独询问：按 group_type 分大类展示全部规格，默认推荐与 Supabase 应用相同的规格（同规格类型且同 vCPU/内存）",
+            "volume_interaction": "磁盘类型明确展示（中文名+官方说明+实时兼容规格类型）供用户选择，默认推荐与所选规格兼容的类型",
+            "field_options": fields,
+            "discovery_status": instance_result.get("discovery_status"),
+            "top_level_reminder": instance_result.get("top_level_reminder"),
+        }
+        if flavor_match is not None:
+            module_instance["baseline"]["flavor_match"] = flavor_match
+        if volume_basis is not None:
+            module_instance["baseline"]["volume"]["type_basis"] = volume_basis
+        # Enterprise-project placement is account-aware: only EPS-enabled accounts
+        # (live list from the discovery step) get a baseline value - the default is
+        # the project named "default" from that list; personal accounts omit it.
+        eps_project = _rec("enterprise_project_id")
+        if eps_project:
+            module_instance["baseline"]["enterprise_project_id"] = eps_project
+        return module_instance
+
+    def _match_instance_flavor(self, fields, app_flavor):
+        block = fields.get("flavor_ref") if isinstance(fields.get("flavor_ref"), dict) else {}
+        flavor_baseline = block.get("recommended")
+        flavor_match = None
+        if app_flavor is not None:
+            same_group = [
+                spec
+                for group_type, spec in self._flavor_entries(fields.get("flavor_ref"))
+                if group_type == app_flavor["group_type"]
+            ]
+            matched = None
+            match_basis = None
+            if same_group:
+                if app_flavor["vcpus"] is not None and app_flavor["ram"] is not None:
+                    exact = sorted(
+                        (
+                            spec
+                            for spec in same_group
+                            if str(spec.get("vcpus")) == str(app_flavor["vcpus"])
+                            and self._same_number(spec.get("ram"), app_flavor["ram"])
                         ),
-                        "matched_spec": matched.get("spec_code"),
-                        "match_basis": match_basis,
-                    }
-            volume_type = _rec("volume.type")
-            volume_basis = None
-            volume_block = (
-                fields.get("volume.type") if isinstance(fields.get("volume.type"), dict) else {}
-            )
-            volume_options = volume_block.get("options")
-            if app_flavor is not None and isinstance(volume_options, list) and volume_options:
-                compatible = [
-                    entry
-                    for entry in volume_options
-                    if isinstance(entry, dict)
-                    and (
-                        not entry.get("compatible_group_types")
-                        or (
-                            isinstance(entry.get("compatible_group_types"), list)
-                            and app_flavor["group_type"] in entry["compatible_group_types"]
-                        )
+                        key=lambda spec: str(spec.get("spec_code")),
                     )
-                ]
-                picked = None
-                for preferred in ("ESSD", "CLOUDSSD", "GPSSD2"):
-                    picked = next(
-                        (entry for entry in compatible if str(entry.get("value")) == preferred),
-                        None,
-                    )
-                    if picked is not None:
-                        break
-                if picked is None and compatible:
-                    picked = compatible[0]
-                if picked is not None and picked.get("value") is not None:
-                    volume_type = picked.get("value")
-                    volume_basis = "与匹配规格（group_type={}）实时兼容".format(
-                        app_flavor["group_type"]
-                    )
-            module_instance = {
-                "source_tool": "discover_db_instance_for_create",
-                "status": "fixed",
-                "baseline": {
-                    "datastore": {"type": "PostgreSQL", "version": _rec("datastore.version")},
-                    "flavor_ref": flavor_baseline,
-                    "volume": {"type": volume_type, "size": _rec("volume.size") or 40},
-                    "charge_info": _rec("charge_info") or {"charge_mode": "postPaid"},
-                    "ha": {"mode": mode or "Single", "replication_mode": "async"},
-                    "availability_zone": az_code or (az_values[0] if az_values else None),
-                    "port": _rec("port") or 5432,
-                    "security_group_id": "<建组后回填（模块3 apply_steps）>",
-                },
-                "flavor_interaction": "实例规格与应用规格分开单独询问：按 group_type 分大类展示全部规格，默认推荐与 Supabase 应用相同的规格（同规格类型且同 vCPU/内存）",
-                "volume_interaction": "磁盘类型明确展示（中文名+官方说明+实时兼容规格类型）供用户选择，默认推荐与所选规格兼容的类型",
-                "field_options": fields,
-                "discovery_status": instance_result.get("discovery_status"),
-                "top_level_reminder": instance_result.get("top_level_reminder"),
-            }
-            if flavor_match is not None:
-                module_instance["baseline"]["flavor_match"] = flavor_match
-            if volume_basis is not None:
-                module_instance["baseline"]["volume"]["type_basis"] = volume_basis
-            # Enterprise-project placement is account-aware: only EPS-enabled accounts
-            # (live list from the discovery step) get a baseline value - the default is
-            # the project named "default" from that list; personal accounts omit it.
-            eps_project = _rec("enterprise_project_id")
-            if eps_project:
-                module_instance["baseline"]["enterprise_project_id"] = eps_project
-        elif not instance_id:
-            listing = await self._catalog_service().discover_db_instance_for_create(
-                "existed_instance"
-            )
-            rows = listing.get("candidates") or []
-            start_at = (page - 1) * self.PAGE_SIZE
-            module_instance = {
-                "source_tool": "discover_db_instance_for_create",
-                "status": "instance_selection",
-                "pagination": {
-                    "page": page,
-                    "page_size": self.PAGE_SIZE,
-                    "total_count": len(rows),
-                    "total_pages": max(1, -(-len(rows) // self.PAGE_SIZE)),
-                    "note": "page 逐页取全量；源站单次最多返回 100 条",
-                },
-                "candidates_page": [
-                    self._candidate_view(row) for row in rows[start_at : start_at + self.PAGE_SIZE]
-                ],
-                "action_lock": "current_actions 非空或 status 非 ACTIVE 表示实例正在执行重大操作（重启/升级/变更）——下发任务会冲突失败，必须排除该实例",
-                "hint": "排除带 action 锁的实例后选定一个，把 instance_id 回填本工具生成完整编排",
-            }
-        else:
-            detail = await self._catalog_service().discover_db_instance_for_create(
-                "existed_instance", instance_id=instance_id
-            )
-            module_instance = {
-                "source_tool": "discover_db_instance_for_create",
-                "status": "fixed",
-                "instance": detail,
-                "baseline": {
-                    "existing_instance": {
-                        "instance_id": instance_id,
-                        "database_name": "root（固定，不可改）",
-                        "database_pwd": "经本地请求文件提供",
-                    }
-                },
-                "note": "已有实例参数不可改；其安全组保持现状不动",
-            }
+                    if exact:
+                        matched = exact[0]
+                        match_basis = "group_type+vcpus+ram"
+                if matched is None:
+                    matched = sorted(
+                        same_group,
+                        key=lambda spec: (
+                            self._number_key(spec.get("vcpus")),
+                            self._number_key(spec.get("ram")),
+                            str(spec.get("spec_code")),
+                        ),
+                    )[0]
+                    match_basis = "group_type"
+            if matched is not None:
+                flavor_baseline = matched.get("spec_code")
+                flavor_match = {
+                    "app_flavor_ref": app_flavor["spec_code"],
+                    "app_group_type": app_flavor["group_type"],
+                    "app_group_label": _GROUP_TYPE_LABELS.get(
+                        app_flavor["group_type"], app_flavor["group_type"]
+                    ),
+                    "matched_spec": matched.get("spec_code"),
+                    "match_basis": match_basis,
+                }
+        return flavor_baseline, flavor_match
 
-        # Module 3: network control (live via discover_network_for_create)
+    def _pick_volume_type(self, fields, app_flavor):
+        block = fields.get("volume.type") if isinstance(fields.get("volume.type"), dict) else {}
+        volume_type = block.get("recommended")
+        volume_basis = None
+        volume_block = (
+            fields.get("volume.type") if isinstance(fields.get("volume.type"), dict) else {}
+        )
+        volume_options = volume_block.get("options")
+        if app_flavor is not None and isinstance(volume_options, list) and volume_options:
+            compatible = [
+                entry
+                for entry in volume_options
+                if isinstance(entry, dict)
+                and (
+                    not entry.get("compatible_group_types")
+                    or (
+                        isinstance(entry.get("compatible_group_types"), list)
+                        and app_flavor["group_type"] in entry["compatible_group_types"]
+                    )
+                )
+            ]
+            picked = None
+            for preferred in ("ESSD", "CLOUDSSD", "GPSSD2"):
+                picked = next(
+                    (entry for entry in compatible if str(entry.get("value")) == preferred),
+                    None,
+                )
+                if picked is not None:
+                    break
+            if picked is None and compatible:
+                picked = compatible[0]
+            if picked is not None and picked.get("value") is not None:
+                volume_type = picked.get("value")
+                volume_basis = "与匹配规格（group_type={}）实时兼容".format(
+                    app_flavor["group_type"]
+                )
+        return volume_type, volume_basis
+
+    async def _module_instance_existed_paged(self, page):
+        listing = await self._catalog_service().discover_db_instance_for_create("existed_instance")
+        rows = listing.get("candidates") or []
+        start_at = (page - 1) * self.PAGE_SIZE
+        module_instance = {
+            "source_tool": "discover_db_instance_for_create",
+            "status": "instance_selection",
+            "pagination": {
+                "page": page,
+                "page_size": self.PAGE_SIZE,
+                "total_count": len(rows),
+                "total_pages": max(1, -(-len(rows) // self.PAGE_SIZE)),
+                "note": "page 逐页取全量；源站单次最多返回 100 条",
+            },
+            "candidates_page": [
+                self._candidate_view(row) for row in rows[start_at : start_at + self.PAGE_SIZE]
+            ],
+            "action_lock": "current_actions 非空或 status 非 ACTIVE 表示实例正在执行重大操作（重启/升级/变更）——下发任务会冲突失败，必须排除该实例",
+            "hint": "排除带 action 锁的实例后选定一个，把 instance_id 回填本工具生成完整编排",
+        }
+        return module_instance
+
+    async def _module_instance_existed_fixed(self, instance_id):
+        detail = await self._catalog_service().discover_db_instance_for_create(
+            "existed_instance", instance_id=instance_id
+        )
+        module_instance = {
+            "source_tool": "discover_db_instance_for_create",
+            "status": "fixed",
+            "instance": detail,
+            "baseline": {
+                "existing_instance": {
+                    "instance_id": instance_id,
+                    "database_name": "root（固定，不可改）",
+                    "database_pwd": "经本地请求文件提供",
+                }
+            },
+            "note": "已有实例参数不可改；其安全组保持现状不动",
+        }
+        return module_instance
+
+    async def _module_network(self, manage_type, az_code, instance_id, detect_access_ip):
         if manage_type == "newly_instance":
             network_result = await self._network_service().discover_network_for_create(
                 "newly_instance", availability_zone=az_code, detect_access_ip=detect_access_ip
@@ -466,7 +560,9 @@ class PlanningService:
                 "security_group_plan": network_result.get("security_group_plan"),
                 "note": "实例安全组不动；应用组按 plan 建组配规则",
             }
+        return module_network
 
+    def _module_obs(self, needs_storage, module_basics):
         module_obs = None
         if needs_storage is True:
             from mcp_huaweicloud_rds_supabase_mgr.service.obs import ObsService
@@ -490,8 +586,9 @@ class PlanningService:
                 "credential": obs.credential_mode(),
                 "note": "先调 discover_supabase_storage 确定获取方式；新建走 create_supabase_new_obs；storage_component（bucket + 持久 AK/SK 经本地请求文件）随创建请求一次提交",
             }
+        return module_obs
 
-        # Public access (EIP) module
+    def _module_public(self, needs_public_access):
         module_public = None
         if needs_public_access is True:
             module_public = {
@@ -532,8 +629,9 @@ class PlanningService:
                 "status": "excluded",
                 "delivery": "内网交付 private_ip；不购买 EIP、不开公网入方向",
             }
+        return module_public
 
-        # SSL configuration module
+    def _module_ssl(self, needs_ssl):
         module_ssl = None
         if needs_ssl is True:
             module_ssl = {
@@ -577,9 +675,9 @@ class PlanningService:
                 "status": "excluded",
                 "note": "http 访问（enable_ssl=false），内网/试运行可接受；后续可经 change_supabase_ssl 开启（需证书）",
             }
+        return module_ssl
 
-        # Step-numbered creation flow - executed strictly, one by one
-        (module_network.get("security_group_plan") or {}).get("apply_steps") or []
+    def _build_flow(self, manage_type, module_network, instance_id, needs_storage):
         flow = []
 
         def _step(phase, tool, action=None, args=None, returns=None, note=None):
@@ -693,8 +791,11 @@ class PlanningService:
             args={"application_id": "<application_id>"},
             note="status 就绪且无进行中任务",
         )
+        return flow
 
-        # Post-creation flow, conditioned on the intents
+    def _build_post(
+        self, needs_public_access, needs_ssl, needs_storage, needs_email_login, needs_github_login
+    ):
         post = []
         if needs_public_access is False:
             post.append(
@@ -787,7 +888,10 @@ class PlanningService:
                 "action": "接入信息交付：show_supabase_application 出信息卡；key 值经 deliver_supabase_api_key 只入受保护本地文件",
             }
         )
+        return post
 
+    @staticmethod
+    def _decision_points(az_code, needs_storage, needs_public_access, needs_ssl):
         decision_points = []
         if az_code is None:
             decision_points.append("az_code：可售 AZ 待选（list_supabase_flavors_with_azs）")
@@ -799,57 +903,7 @@ class PlanningService:
             decision_points.append("needs_public_access：公网访问（建议启用）")
         if needs_ssl is None:
             decision_points.append("needs_ssl：https（证书可经 MCP 购买或复用已有）")
-
-        return {
-            "status": "arrangement_baseline",
-            "execution": "not_executed",
-            "active_region": _active_region(),
-            "region_note": "区域为连接级配置（HUAWEICLOUD_REGION / 服务入口推导）；切换需修改配置并重启 Agent",
-            "manage_type": manage_type,
-            "declaration": "本工具为编排规划与参数基线，不创建任何资源；实际创建严格按 creation_flow 逐步执行，不偏离目标与计划",
-            "managed_instance_source": {
-                "decision": manage_type,
-                "options": [
-                    {
-                        "value": "newly_instance",
-                        "name": "新建实例",
-                        "recommended": True,
-                        "note": "应用与托管 PG 一并创建，参数全链路可控，推荐且为默认",
-                    },
-                    {
-                        "value": "existed_instance",
-                        "name": "已有实例",
-                        "note": "挂载现有可托管 PG；实例参数不可改，其安全组不动",
-                    },
-                ],
-                "requirement": "两种方式必须先向用户明确呈现并拿到确定性结论，本编排按该结论展开",
-            },
-            "step_modules": {
-                **(
-                    {
-                        "supabase_basics": module_basics,
-                        "managed_instance": module_instance,
-                        "network_control": module_network,
-                    }
-                ),
-                **({"obs_integration": module_obs} if module_obs else {}),
-                **({"public_access": module_public} if module_public else {}),
-                **({"ssl_configuration": module_ssl} if module_ssl else {}),
-            },
-            "creation_flow": flow,
-            "post_creation_flow": post,
-            "decision_points": decision_points,
-            "security_notes": [
-                "应用密码、数据库密码、存储 AK/SK、SMTP 密码、GitHub client secret 只进受保护本地请求文件，预览与对话均不回显",
-                "API key 值只经 deliver_supabase_api_key 落受保护本地文件，不进对话",
-                "全 0（0.0.0.0/0）入方向规则经 KooCLI 配置，需用户明确确认",
-            ],
-            "missing": [
-                "后端密码/版本/容量/售卖策略以服务端为准",
-                "SSL 证书购买/申请经 purchase_supabase_ssl_cert（SCM，全局服务）",
-                "EIP 购买经 create_supabase_eip（空闲优先）",
-            ],
-        }
+        return decision_points
 
     async def ssl(self, enable_ssl: bool) -> dict[str, object]:
         if not enable_ssl:

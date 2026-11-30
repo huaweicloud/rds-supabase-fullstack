@@ -185,5 +185,5 @@ async def test_tool_functions_delegate_to_the_service(monkeypatch: pytest.Monkey
     tools = {tool.name: tool for tool in await mcp.list_tools()}
     generate_schema = tools["generate_typescript_types"].input_schema
     assert generate_schema["required"] == ["output_path"]
-    assert generate_schema["properties"]["included_schemas"]["default"] == ["public"]
+    assert generate_schema["properties"]["included_schemas"].get("default") is None
     assert generate_schema["properties"]["output_filename"]["default"] == "database.types.ts"

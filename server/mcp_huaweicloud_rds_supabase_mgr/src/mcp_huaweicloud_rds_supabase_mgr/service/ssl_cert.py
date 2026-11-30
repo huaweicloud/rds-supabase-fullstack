@@ -104,7 +104,12 @@ class SslCertService:
             value = data.get(key)
             if isinstance(value, str) and value:
                 return value
-            if isinstance(value, int) and not isinstance(value, bool) and value:
+            if (
+                isinstance(value, int)
+                and not isinstance(value, bool)
+                and not isinstance(value, bool)
+                and value
+            ):
                 return str(value)
         for value in data.values():
             found = None
@@ -122,7 +127,7 @@ class SslCertService:
 
     async def list_certificates(self, limit=50):
         """List the account's SCM certificates, whitelist-projected with a fixed note."""
-        if type(limit) is not int or not 1 <= limit <= 100:
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise McpToolError("MCP_INVALID_ARGS", "limit must be an integer between 1 and 100")
         data = await self.koocli.call("SCM", "ListCertificates", {"limit": limit})
         rows = data.get("certificates") if isinstance(data, dict) else None
@@ -203,77 +208,22 @@ class SslCertService:
         plan_id=None,
     ):
         """Preview or execute a guarded SCM certificate purchase, optionally chaining the apply."""
-        if cert_brand not in CERT_BRANDS:
-            raise McpToolError(
-                "MCP_INVALID_ARGS", "cert_brand must be one of " + ",".join(CERT_BRANDS)
-            )
-        if cert_type not in CERT_TYPES:
-            raise McpToolError(
-                "MCP_INVALID_ARGS", "cert_type must be one of " + ",".join(CERT_TYPES)
-            )
-        if domain_type not in DOMAIN_TYPES:
-            raise McpToolError(
-                "MCP_INVALID_ARGS", "domain_type must be one of " + ",".join(DOMAIN_TYPES)
-            )
-        if type(effective_time) is not int or not 1 <= effective_time <= 10:
-            raise McpToolError(
-                "MCP_INVALID_ARGS", "effective_time must be an integer between 1 and 10 (years)"
-            )
-        if type(order_number) is not int or not 1 <= order_number <= 100:
-            raise McpToolError(
-                "MCP_INVALID_ARGS", "order_number must be an integer between 1 and 100"
-            )
-        if type(domain_numbers) is not int or not 1 <= domain_numbers <= 100:
-            raise McpToolError(
-                "MCP_INVALID_ARGS", "domain_numbers must be an integer between 1 and 100"
-            )
-        if domain_type in ("SINGLE_DOMAIN", "WILDCARD") and domain_numbers != 1:
-            raise McpToolError(
-                "MCP_INVALID_ARGS", "domain_numbers must be 1 for SINGLE_DOMAIN or WILDCARD"
-            )
-        if domain_type == "MULTI_DOMAIN" and not 2 <= domain_numbers <= 100:
-            raise McpToolError(
-                "MCP_INVALID_ARGS", "domain_numbers must be between 2 and 100 for MULTI_DOMAIN"
-            )
-        if type(is_auto_pay) is not bool:
-            raise McpToolError("MCP_INVALID_ARGS", "is_auto_pay must be a boolean")
-        block = (apply_domain, domain_method, applicant_name, applicant_email, applicant_phone)
-        names = (
-            "apply_domain",
-            "domain_method",
-            "applicant_name",
-            "applicant_email",
-            "applicant_phone",
+        self._validate_purchase_args(
+            cert_brand,
+            cert_type,
+            domain_type,
+            effective_time,
+            order_number,
+            domain_numbers,
+            is_auto_pay,
         )
-        missing = [name for name, value in zip(names, block, strict=False) if value is None]
-        partial_apply = bool(missing) and len(missing) < len(names)
-        if partial_apply and confirm:
-            raise McpToolError(
-                "MCP_INVALID_ARGS",
-                "apply block is complete only at confirmation; missing: " + ",".join(missing),
-                hint="预览可先行（apply 字段缺失按仅购买预览）；确认前须补齐申请块并重新预览。",
-            )
-        wants_apply = not missing
+        missing, partial_apply, wants_apply = self._apply_block_state(
+            apply_domain, domain_method, applicant_name, applicant_email, applicant_phone, confirm
+        )
         if wants_apply:
-            if not isinstance(apply_domain, str) or not apply_domain.strip():
-                raise McpToolError("MCP_INVALID_ARGS", "apply_domain must be a non-empty string")
-            if domain_method not in DOMAIN_METHODS:
-                raise McpToolError(
-                    "MCP_INVALID_ARGS", "domain_method must be one of " + ",".join(DOMAIN_METHODS)
-                )
-            if not isinstance(applicant_name, str) or not applicant_name.strip():
-                raise McpToolError("MCP_INVALID_ARGS", "applicant_name must be a non-empty string")
-            if not isinstance(applicant_email, str) or "@" not in applicant_email:
-                raise McpToolError("MCP_INVALID_ARGS", "applicant_email must contain @")
-            if (
-                not isinstance(applicant_phone, str)
-                or not applicant_phone.strip()
-                or not re.search(r"\d", applicant_phone)
-            ):
-                raise McpToolError(
-                    "MCP_INVALID_ARGS",
-                    "applicant_phone must be a non-empty string containing digits",
-                )
+            self._validate_apply_fields(
+                apply_domain, domain_method, applicant_name, applicant_email, applicant_phone
+            )
         body = {
             "cert_brand": cert_brand,
             "cert_type": cert_type,
@@ -381,6 +331,131 @@ class SslCertService:
             + "；证书为账号级 SCM 资源，须完成申请（提交域名与申请人信息）才能签发",
             "plan_id": plan_id,
         }
+        return await self._apply_after_subscribe(
+            result,
+            wants_apply,
+            apply_domain,
+            domain_method,
+            applicant_name,
+            applicant_email,
+            applicant_phone,
+            certificate_id,
+            billing_note,
+        )
+
+    def _validate_purchase_args(
+        self,
+        cert_brand,
+        cert_type,
+        domain_type,
+        effective_time,
+        order_number,
+        domain_numbers,
+        is_auto_pay,
+    ):
+        if cert_brand not in CERT_BRANDS:
+            raise McpToolError(
+                "MCP_INVALID_ARGS", "cert_brand must be one of " + ",".join(CERT_BRANDS)
+            )
+        if cert_type not in CERT_TYPES:
+            raise McpToolError(
+                "MCP_INVALID_ARGS", "cert_type must be one of " + ",".join(CERT_TYPES)
+            )
+        if domain_type not in DOMAIN_TYPES:
+            raise McpToolError(
+                "MCP_INVALID_ARGS", "domain_type must be one of " + ",".join(DOMAIN_TYPES)
+            )
+        if (
+            not isinstance(effective_time, int)
+            or isinstance(effective_time, bool)
+            or not 1 <= effective_time <= 10
+        ):
+            raise McpToolError(
+                "MCP_INVALID_ARGS", "effective_time must be an integer between 1 and 10 (years)"
+            )
+        if (
+            not isinstance(order_number, int)
+            or isinstance(order_number, bool)
+            or not 1 <= order_number <= 100
+        ):
+            raise McpToolError(
+                "MCP_INVALID_ARGS", "order_number must be an integer between 1 and 100"
+            )
+        if (
+            not isinstance(domain_numbers, int)
+            or isinstance(domain_numbers, bool)
+            or not 1 <= domain_numbers <= 100
+        ):
+            raise McpToolError(
+                "MCP_INVALID_ARGS", "domain_numbers must be an integer between 1 and 100"
+            )
+        if domain_type in ("SINGLE_DOMAIN", "WILDCARD") and domain_numbers != 1:
+            raise McpToolError(
+                "MCP_INVALID_ARGS", "domain_numbers must be 1 for SINGLE_DOMAIN or WILDCARD"
+            )
+        if domain_type == "MULTI_DOMAIN" and not 2 <= domain_numbers <= 100:
+            raise McpToolError(
+                "MCP_INVALID_ARGS", "domain_numbers must be between 2 and 100 for MULTI_DOMAIN"
+            )
+        if not isinstance(is_auto_pay, bool):
+            raise McpToolError("MCP_INVALID_ARGS", "is_auto_pay must be a boolean")
+
+    def _apply_block_state(
+        self, apply_domain, domain_method, applicant_name, applicant_email, applicant_phone, confirm
+    ):
+        block = (apply_domain, domain_method, applicant_name, applicant_email, applicant_phone)
+        names = (
+            "apply_domain",
+            "domain_method",
+            "applicant_name",
+            "applicant_email",
+            "applicant_phone",
+        )
+        missing = [name for name, value in zip(names, block, strict=False) if value is None]
+        partial_apply = bool(missing) and len(missing) < len(names)
+        if partial_apply and confirm:
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                "apply block is complete only at confirmation; missing: " + ",".join(missing),
+                hint="预览可先行（apply 字段缺失按仅购买预览）；确认前须补齐申请块并重新预览。",
+            )
+        return missing, partial_apply, not missing
+
+    def _validate_apply_fields(
+        self, apply_domain, domain_method, applicant_name, applicant_email, applicant_phone
+    ):
+        if not isinstance(apply_domain, str) or not apply_domain.strip():
+            raise McpToolError("MCP_INVALID_ARGS", "apply_domain must be a non-empty string")
+        if domain_method not in DOMAIN_METHODS:
+            raise McpToolError(
+                "MCP_INVALID_ARGS", "domain_method must be one of " + ",".join(DOMAIN_METHODS)
+            )
+        if not isinstance(applicant_name, str) or not applicant_name.strip():
+            raise McpToolError("MCP_INVALID_ARGS", "applicant_name must be a non-empty string")
+        if not isinstance(applicant_email, str) or "@" not in applicant_email:
+            raise McpToolError("MCP_INVALID_ARGS", "applicant_email must contain @")
+        if (
+            not isinstance(applicant_phone, str)
+            or not applicant_phone.strip()
+            or not re.search(r"\d", applicant_phone)
+        ):
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                "applicant_phone must be a non-empty string containing digits",
+            )
+
+    async def _apply_after_subscribe(
+        self,
+        result,
+        wants_apply,
+        apply_domain,
+        domain_method,
+        applicant_name,
+        applicant_email,
+        applicant_phone,
+        certificate_id,
+        billing_note,
+    ):
         if not wants_apply:
             return result
         if not certificate_id:

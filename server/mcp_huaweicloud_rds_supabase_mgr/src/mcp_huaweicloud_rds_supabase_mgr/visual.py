@@ -805,6 +805,18 @@ def render_arrangement(result):
     post-creation flow."""
     result = _dict(result)
     source = _dict(result.get("managed_instance_source"))
+    lines = _arrangement_source_lines(source)
+    modules = _dict(result.get("step_modules"))
+    blocks = _arrangement_modules(result, modules, lines)
+    blocks.append(block("创建流程（1:1 严格执行）", flow(_flow_steps(result))))
+    blocks.append(block("创建后动作", _post_lines(result)))
+    decisions = _list(result.get("decision_points"))
+    if decisions:
+        blocks.append(block("待决策", [f"- {item!s}" for item in decisions]))
+    return "\n\n".join(blocks)
+
+
+def _arrangement_source_lines(source):
     lines = []
     for option in _list(source.get("options")):
         option = _dict(option)
@@ -813,7 +825,10 @@ def render_arrangement(result):
     decision = source.get("decision")
     lines.append("已确认：%s" % (decision if decision is not None else "-"))
     lines.append(_scalar(source.get("requirement")))
-    modules = _dict(result.get("step_modules"))
+    return lines
+
+
+def _arrangement_modules(result, modules, lines):
     blocks = [
         block("托管实例来源决策", lines),
         _module_supabase(_dict(modules.get("supabase_basics"))),
@@ -833,6 +848,10 @@ def render_arrangement(result):
         eip = result.get("eip_baseline")
         if isinstance(eip, dict) and eip:
             blocks.append(_eip_baseline_block(eip))
+    return blocks
+
+
+def _flow_steps(result):
     flow_steps = []
     for entry in _list(result.get("creation_flow")):
         entry = _dict(entry)
@@ -851,7 +870,10 @@ def render_arrangement(result):
                 "detail": detail,
             }
         )
-    blocks.append(block("创建流程（1:1 严格执行）", flow(flow_steps)))
+    return flow_steps
+
+
+def _post_lines(result):
     post_lines = []
     for entry in _list(result.get("post_creation_flow")):
         entry = _dict(entry)
@@ -862,11 +884,7 @@ def render_arrangement(result):
         if detail is None:
             detail = entry.get("args")
         post_lines.append("- {}：{}".format(entry.get("tool") or "-", _clip(detail, 60)))
-    blocks.append(block("创建后动作", post_lines))
-    decisions = _list(result.get("decision_points"))
-    if decisions:
-        blocks.append(block("待决策", [f"- {item!s}" for item in decisions]))
-    return "\n\n".join(blocks)
+    return post_lines
 
 
 def render_eip(result):
@@ -1087,35 +1105,43 @@ def render_ssl_purchase(result):
     subscription result and application track."""
     result = _dict(result)
     if result.get("status") == "preview":
-        summary = table(["项", "值"], [[key, result.get(key)] for key in ("status", "plan_id")])
-        blocks = [
-            block("证书购买预览", summary),
-            block("购买参数", table(["参数", "值"], _ssl_param_rows(result.get("params")))),
-        ]
-        billing = result.get("billing")
-        billing_block = (
-            _ssl_kv_block("计费", billing)
-            if isinstance(billing, dict)
-            else block("计费", _wrap(_scalar(billing), 88))
-            if billing is not None
-            else None
-        )
-        if billing_block is not None:
-            blocks.append(billing_block)
-        apply = result.get("apply")
-        apply_block = (
-            _ssl_kv_block("证书申请", apply)
-            if isinstance(apply, dict)
-            else block("证书申请", _wrap(_scalar(apply), 88))
-            if apply is not None
-            else None
-        )
-        if apply_block is not None:
-            blocks.append(apply_block)
-        impact = _list(result.get("impact"))
-        if impact:
-            blocks.append(block("影响", [_wrap(str(item), 88) for item in impact]))
-        return "\n\n".join(blocks)
+        return _render_ssl_preview(result)
+    return _render_ssl_result(result)
+
+
+def _render_ssl_preview(result):
+    summary = table(["项", "值"], [[key, result.get(key)] for key in ("status", "plan_id")])
+    blocks = [
+        block("证书购买预览", summary),
+        block("购买参数", table(["参数", "值"], _ssl_param_rows(result.get("params")))),
+    ]
+    billing = result.get("billing")
+    billing_block = (
+        _ssl_kv_block("计费", billing)
+        if isinstance(billing, dict)
+        else block("计费", _wrap(_scalar(billing), 88))
+        if billing is not None
+        else None
+    )
+    if billing_block is not None:
+        blocks.append(billing_block)
+    apply = result.get("apply")
+    apply_block = (
+        _ssl_kv_block("证书申请", apply)
+        if isinstance(apply, dict)
+        else block("证书申请", _wrap(_scalar(apply), 88))
+        if apply is not None
+        else None
+    )
+    if apply_block is not None:
+        blocks.append(apply_block)
+    impact = _list(result.get("impact"))
+    if impact:
+        blocks.append(block("影响", [_wrap(str(item), 88) for item in impact]))
+    return "\n\n".join(blocks)
+
+
+def _render_ssl_result(result):
     rows = [
         [key, result.get(key)]
         for key in ("status", "plan_id", "certificate_id", "cert_id", "order_id", "job_id")

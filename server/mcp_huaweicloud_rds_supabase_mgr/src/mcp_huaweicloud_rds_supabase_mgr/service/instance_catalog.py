@@ -336,92 +336,17 @@ class InstanceCatalog:
         if mode not in ("Single", "Ha"):
             raise McpToolError("MCP_INVALID_ARGS", "mode must be Single or Ha")
         storage_mode = "ha" if mode == "Ha" else "single"
-        # Engine versions run first: the storage probe depends on the highest major version.
-        version_names = []
-        version_error = ""
-        try:
-            versions = await self.list_engine_versions()
-            version_names = [
-                row.get("name")
-                for row in versions["data"]
-                if isinstance(row, dict) and row.get("name")
-            ]
-        except Exception as error:
-            version_error = _error_text(error)
-        candidates = []
-        for name in version_names:
-            try:
-                candidates.append((int(name), str(name)))
-            except (ValueError, TypeError):
-                continue
-        ordered = []
-        seen = set()
-        for number, name in sorted(candidates):
-            if number not in seen:
-                seen.add(number)
-                ordered.append(name)
-        highest = ordered[-1] if ordered else None
-        # The remaining sources run concurrently; a single failure degrades only its own section.
-        # Network placement and the security-group plan belong to discover_network_for_create
-        # (same scenario values as manage_type); this tool no longer touches either.
-
-        async def _storage_probe():
-            # highest is None (engine-version query failed or empty): the storage probe
-            # is skipped via a real coroutine — a bare None argument would crash gather.
-            if highest is None:
-                return None
-            return await self.list_storage_types(highest, storage_mode)
-
-        flavors_result, storage_result, eps_result = await asyncio.gather(
-            self.list_flavors(),
-            _storage_probe(),
-            _eps_field(self.eps_koocli),
-            return_exceptions=True,
-        )
-        flavor_rows, flavor_error = self._rows_of(flavors_result, "data")
-        if storage_result is None:
-            storage_rows, storage_error = [], STORAGE_SKIPPED
-        else:
-            storage_rows, storage_error = self._rows_of(storage_result, "data")
-        if isinstance(eps_result, BaseException):
-            eps_field, eps_error = (
-                {"recommended": None, "note": EPS_NOTE_UNAVAILABLE},
-                _error_text(eps_result),
-            )
-        else:
-            eps_field, eps_error = eps_result, None
-        saleable = []
-        saleable_rows = []
-        normal_azs = set()
-        for row in flavor_rows:
-            az_status = row.get("az_status") if isinstance(row, dict) else None
-            if not isinstance(az_status, dict):
-                continue
-            normal = [az for az, status in az_status.items() if status == "normal"]
-            normal_azs.update(normal)
-            if normal and row.get("spec_code"):
-                saleable.append(row["spec_code"])
-                saleable_rows.append(row)
-        volume_names = []
-        volume_options = []
-        for row in storage_rows:
-            if not isinstance(row, dict) or not row.get("name"):
-                continue
-            name = row["name"]
-            label, note = STORAGE_TYPE_LABELS.get(name, (name, ""))
-            volume_names.append(name)
-            volume_options.append(
-                {
-                    "value": name,
-                    "label": label,
-                    "note": note,
-                    "compatible_group_types": row.get("support_compute_group_type") or [],
-                }
-            )
-        volume_recommended = next(
-            (name for name in volume_names if "ESSD" in name),
-            volume_names[0] if volume_names else None,
-        )
+        ordered, highest, version_error = await self._ordered_engine_versions()
+        (
+            flavor_rows,
+            flavor_error,
+            storage_rows,
+            storage_error,
+            eps_field,
+            eps_error,
+        ) = await self._gather_newly_sources(storage_mode, highest)
+        _saleable, saleable_rows, normal_azs = self._saleable_flavors(flavor_rows)
+        volume_names, volume_options, volume_recommended = self._volume_options(storage_rows)
 
         def option_note(base, error):
             return base + _failure(error) if error else base
@@ -504,6 +429,107 @@ class InstanceCatalog:
                 "enterprise_projects": status(eps_error),
             },
         }
+
+    async def _ordered_engine_versions(self):
+        # Engine versions run first: the storage probe depends on the highest major version.
+        version_names = []
+        version_error = ""
+        try:
+            versions = await self.list_engine_versions()
+            version_names = [
+                row.get("name")
+                for row in versions["data"]
+                if isinstance(row, dict) and row.get("name")
+            ]
+        except Exception as error:
+            version_error = _error_text(error)
+        candidates = []
+        for name in version_names:
+            try:
+                candidates.append((int(name), str(name)))
+            except (ValueError, TypeError):
+                continue
+        ordered = []
+        seen = set()
+        for number, name in sorted(candidates):
+            if number not in seen:
+                seen.add(number)
+                ordered.append(name)
+        highest = ordered[-1] if ordered else None
+        return ordered, highest, version_error
+
+    async def _gather_newly_sources(self, storage_mode, highest):
+        # The remaining sources run concurrently; a single failure degrades only its own section.
+        # Network placement and the security-group plan belong to discover_network_for_create
+        # (same scenario values as manage_type); this tool no longer touches either.
+
+        async def _storage_probe():
+            # highest is None (engine-version query failed or empty): the storage probe
+            # is skipped via a real coroutine — a bare None argument would crash gather.
+            if highest is None:
+                return None
+            return await self.list_storage_types(highest, storage_mode)
+
+        flavors_result, storage_result, eps_result = await asyncio.gather(
+            self.list_flavors(),
+            _storage_probe(),
+            _eps_field(self.eps_koocli),
+            return_exceptions=True,
+        )
+        flavor_rows, flavor_error = self._rows_of(flavors_result, "data")
+        if storage_result is None:
+            storage_rows, storage_error = [], STORAGE_SKIPPED
+        else:
+            storage_rows, storage_error = self._rows_of(storage_result, "data")
+        if isinstance(eps_result, BaseException):
+            eps_field, eps_error = (
+                {"recommended": None, "note": EPS_NOTE_UNAVAILABLE},
+                _error_text(eps_result),
+            )
+        else:
+            eps_field, eps_error = eps_result, None
+        return flavor_rows, flavor_error, storage_rows, storage_error, eps_field, eps_error
+
+    @staticmethod
+    def _saleable_flavors(flavor_rows):
+        saleable = []
+        saleable_rows = []
+        normal_azs = set()
+        for row in flavor_rows:
+            az_status = row.get("az_status") if isinstance(row, dict) else None
+            if not isinstance(az_status, dict):
+                continue
+            normal = [az for az, status in az_status.items() if status == "normal"]
+            normal_azs.update(normal)
+            if normal and row.get("spec_code"):
+                saleable.append(row["spec_code"])
+                saleable_rows.append(row)
+        return saleable, saleable_rows, normal_azs
+
+    @staticmethod
+    def _volume_options(storage_rows):
+        volume_names = []
+        volume_options = []
+        for row in storage_rows:
+            if not isinstance(row, dict) or not row.get("name"):
+                continue
+            name = row["name"]
+            label, note = STORAGE_TYPE_LABELS.get(name, (name, ""))
+            volume_names.append(name)
+            volume_options.append(
+                {
+                    "value": name,
+                    "label": label,
+                    "note": note,
+                    "compatible_group_types": row.get("support_compute_group_type") or [],
+                }
+            )
+        volume_recommended = next(
+            (name for name in volume_names if "ESSD" in name),
+            volume_names[0] if volume_names else None,
+        )
+
+        return volume_names, volume_options, volume_recommended
 
     async def _existed_instance_options(self, instance_id):
         rows = await _manageable_rows(self._ops())
@@ -810,56 +836,9 @@ class NetworkDiscovery:
             raise McpToolError("MCP_SDK_ERROR", "VPC inventory unreadable")
         inspected = []
         for vpc in vpcs:
-            if not isinstance(vpc, dict) or not vpc.get("id"):
-                continue
-            vpc_id = vpc["id"]
-            try:
-                sub_data = await self.koocli.call(
-                    "VPC", "ListSubnets", {"limit": 100, "vpc_id": vpc_id}
-                )
-            except McpToolError as error:
-                inspected.append(
-                    {"vpc_id": vpc_id, "vpc_name": vpc.get("name"), "error": error.message}
-                )
-                continue
-            subnets = sub_data.get("subnets") if isinstance(sub_data, dict) else None
-            candidates = []
-            fallback = None
-            for subnet in subnets if isinstance(subnets, list) else []:
-                if not isinstance(subnet, dict) or not subnet.get("id"):
-                    continue
-                if subnet.get("status") not in (None, "ACTIVE"):
-                    continue
-                free = subnet.get("available_ip_address_count")
-                free = free if type(free) is int else None
-                entry = {
-                    "vpc_id": vpc_id,
-                    "vpc_name": vpc.get("name"),
-                    "vpc_cidr": vpc.get("cidr"),
-                    "subnet_id": subnet["id"],
-                    "subnet_name": subnet.get("name"),
-                    "subnet_cidr": subnet.get("cidr"),
-                    "availability_zone": subnet.get("availability_zone"),
-                    "available_ip_count": free,
-                }
-                if free is not None and free >= minimum_ips:
-                    candidates.append(entry)
-                elif free is not None and free >= fallback_minimum and fallback is None:
-                    fallback = entry
-                elif free is None and fallback is None:
-                    # Availability unknown: treat as fallback candidate only when nothing better is known.
-                    fallback = {**entry, "available_ip_count": None}
-            if candidates:
-                return self._result(
-                    candidates[0], minimum_ips, fallback_minimum, inspected, preference="sufficient"
-                )
-            if fallback is not None:
-                return self._result(
-                    fallback, minimum_ips, fallback_minimum, inspected, preference="fallback"
-                )
-            inspected.append(
-                {"vpc_id": vpc_id, "vpc_name": vpc.get("name"), "error": "no eligible subnet"}
-            )
+            placement = await self._placement_for_vpc(vpc, minimum_ips, fallback_minimum, inspected)
+            if placement is not None:
+                return placement
         # Nothing exists to reuse: recommend the standard defaults instead of failing.
         # Huawei Cloud's default private range 192.168.0.0/16 is valid across all regions;
         # the default subnet 192.168.0.0/24 should be placed in the target availability zone
@@ -867,6 +846,64 @@ class NetworkDiscovery:
         return self._default_recommendation(
             availability_zone, minimum_ips, fallback_minimum, inspected
         )
+
+    async def _placement_for_vpc(self, vpc, minimum_ips, fallback_minimum, inspected):
+        if not isinstance(vpc, dict) or not vpc.get("id"):
+            return None
+        vpc_id = vpc["id"]
+        try:
+            sub_data = await self.koocli.call(
+                "VPC", "ListSubnets", {"limit": 100, "vpc_id": vpc_id}
+            )
+        except McpToolError as error:
+            inspected.append(
+                {"vpc_id": vpc_id, "vpc_name": vpc.get("name"), "error": error.message}
+            )
+            return None
+        subnets = sub_data.get("subnets") if isinstance(sub_data, dict) else None
+        candidates, fallback = self._subnet_candidates(vpc, subnets, minimum_ips, fallback_minimum)
+        if candidates:
+            return self._result(
+                candidates[0], minimum_ips, fallback_minimum, inspected, preference="sufficient"
+            )
+        if fallback is not None:
+            return self._result(
+                fallback, minimum_ips, fallback_minimum, inspected, preference="fallback"
+            )
+        inspected.append(
+            {"vpc_id": vpc_id, "vpc_name": vpc.get("name"), "error": "no eligible subnet"}
+        )
+        return None
+
+    def _subnet_candidates(self, vpc, subnets, minimum_ips, fallback_minimum):
+        vpc_id = vpc["id"]
+        candidates = []
+        fallback = None
+        for subnet in subnets if isinstance(subnets, list) else []:
+            if not isinstance(subnet, dict) or not subnet.get("id"):
+                continue
+            if subnet.get("status") not in (None, "ACTIVE"):
+                continue
+            free = subnet.get("available_ip_address_count")
+            free = free if isinstance(free, int) and not isinstance(free, bool) else None
+            entry = {
+                "vpc_id": vpc_id,
+                "vpc_name": vpc.get("name"),
+                "vpc_cidr": vpc.get("cidr"),
+                "subnet_id": subnet["id"],
+                "subnet_name": subnet.get("name"),
+                "subnet_cidr": subnet.get("cidr"),
+                "availability_zone": subnet.get("availability_zone"),
+                "available_ip_count": free,
+            }
+            if free is not None and free >= minimum_ips:
+                candidates.append(entry)
+            elif free is not None and free >= fallback_minimum and fallback is None:
+                fallback = entry
+            elif free is None and fallback is None:
+                # Availability unknown: treat as fallback candidate only when nothing better is known.
+                fallback = {**entry, "available_ip_count": None}
+        return candidates, fallback
 
     def _default_recommendation(self, availability_zone, minimum_ips, fallback_minimum, inspected):
         create = {
@@ -987,45 +1024,13 @@ class BasicOptionsDiscovery:
                 "az_code must be an availability-zone code like cn-east-3a (query it via list_supabase_flavors_with_azs)",
             )
         probes = {}
-        flavors_single = flavors_ha = None
-        try:
-            result = await self._ops().creation_candidates(
-                "flavors", az_code=az_code, mode="Single"
-            )
-            flavors_single = result.get("data") if isinstance(result, dict) else None
-            flavors_single = (
-                flavors_single.get("flavors")
-                if isinstance(flavors_single, dict)
-                else flavors_single
-            )
-            if not isinstance(flavors_single, list):
-                flavors_single = []
-            probes["application_flavors_single"] = "ok"
-        except McpToolError as error:
-            probes["application_flavors_single"] = "error: " + _error_text(error)
-        try:
-            result = await self._ops().creation_candidates("flavors", az_code=az_code, mode="Ha")
-            flavors_ha = result.get("data") if isinstance(result, dict) else None
-            flavors_ha = flavors_ha.get("flavors") if isinstance(flavors_ha, dict) else flavors_ha
-            if not isinstance(flavors_ha, list):
-                flavors_ha = []
-            probes["application_flavors_ha"] = "ok"
-        except McpToolError as error:
-            probes["application_flavors_ha"] = "error: " + _error_text(error)
-            flavors_ha = (
-                None  # a 400 rejection is the documented signal that Ha is unsupported here
-            )
+        flavors_single, probes["application_flavors_single"] = await self._probe_flavors(
+            az_code, "Single"
+        )
+        flavors_ha, probes["application_flavors_ha"] = await self._probe_flavors(az_code, "Ha")
         ha_supported = isinstance(flavors_ha, list) and bool(flavors_ha)
         rows = flavors_single if isinstance(flavors_single, list) else []
-        existing_names = set()
-        try:
-            listing = await self._ops().read("applications", limit=100)
-            for row in listing.get("data") or []:
-                if isinstance(row, dict) and row.get("name"):
-                    existing_names.add(str(row["name"]))
-            probes["existing_application_names"] = "ok"
-        except McpToolError as error:
-            probes["existing_application_names"] = "error: " + _error_text(error)
+        existing_names, probes["existing_application_names"] = await self._existing_names()
         versions = sorted(
             {
                 str(row.get("version"))
@@ -1034,16 +1039,8 @@ class BasicOptionsDiscovery:
             }
         )
 
-        # Application flavors carry per-AZ sale status; keep only specs saleable in the requested AZ.
-        def saleable(row):
-            return any(
-                isinstance(az, dict) and az.get("code") == az_code and az.get("status") == "normal"
-                for az in row.get("availability_zones") or []
-            )
-
-        specs = [row for row in rows if isinstance(row, dict) and row.get("spec_code")]
-        saleable_specs = [row for row in specs if saleable(row)]
-        preferred = saleable_specs or specs
+        preferred = self._preferred_rows(rows, az_code)
+        suggested_name = self._suggest_name(existing_names)
         suggested_name = self._suggest_name(existing_names)
         options = {
             "name": {
@@ -1104,3 +1101,39 @@ class BasicOptionsDiscovery:
             "Flavor sale status is per-AZ from the Supabase flavor API; the Ha probe uses the same API - "
             "a rejection means this environment supports Single only.",
         }
+
+    async def _probe_flavors(self, az_code, mode):
+        try:
+            result = await self._ops().creation_candidates("flavors", az_code=az_code, mode=mode)
+            rows = result.get("data") if isinstance(result, dict) else None
+            rows = rows.get("flavors") if isinstance(rows, dict) else rows
+            if not isinstance(rows, list):
+                rows = []
+            return rows, "ok"
+        except McpToolError as error:
+            # a 400 rejection is the documented signal that Ha is unsupported here
+            return None, "error: " + _error_text(error)
+
+    async def _existing_names(self):
+        existing_names = set()
+        try:
+            listing = await self._ops().read("applications", limit=100)
+            for row in listing.get("data") or []:
+                if isinstance(row, dict) and row.get("name"):
+                    existing_names.add(str(row["name"]))
+            return existing_names, "ok"
+        except McpToolError as error:
+            return existing_names, "error: " + _error_text(error)
+
+    @staticmethod
+    def _preferred_rows(rows, az_code):
+        # Application flavors carry per-AZ sale status; keep only specs saleable in the requested AZ.
+        def saleable(row):
+            return any(
+                isinstance(az, dict) and az.get("code") == az_code and az.get("status") == "normal"
+                for az in row.get("availability_zones") or []
+            )
+
+        specs = [row for row in rows if isinstance(row, dict) and row.get("spec_code")]
+        saleable_specs = [row for row in specs if saleable(row)]
+        return saleable_specs or specs

@@ -74,52 +74,11 @@ class SdkCoreClient:
     def _request(self, method, path, body, query, headers):
         sdk = None
         try:
-            if not self.project:
-                # First use: discover via IAM when neither env var carried a project.
-                from mcp_huaweicloud_rds_supabase_mgr.client.endpoints import ensure_project
-
-                self.project = ensure_project(self.project)
-            url = urlsplit(self.endpoint)
-            local = self.allow_loopback and url.hostname in ("127.0.0.1", "localhost")
-            if (
-                not url.hostname
-                or url.username
-                or url.password
-                or url.query
-                or url.fragment
-                or url.path not in ("", "/")
-                or not (url.scheme == "https" or (local and url.scheme == "http"))
-            ):
-                raise McpToolError(
-                    "MCP_INVALID_ARGS",
-                    "Configure a verified HTTPS service origin",
-                    hint="Set HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT explicitly, or set HUAWEICLOUD_REGION so the standard RDS origin can be derived.",
-                )
-            if (
-                not self._ak
-                or not self._sk
-                or any(
-                    c in v for v in (self._ak, self._sk, self._security_token) for c in ("\r", "\n")
-                )
-            ):
-                raise McpToolError("MCP_PERMISSION_DENIED", "Missing or invalid SDK credentials")
-            # Project-scoped signing only for service paths carrying the placeholder;
-            # placeholder-free paths (e.g. IAM global queries) sign at domain scope.
-            route = (
-                path.replace("{project}", segment(self.project)) if "{project}" in path else path
-            )
-            project_id = segment(self.project) if "{project}" in path else (self.project or None)
-            credentials = BasicCredentials(self._ak, self._sk, project_id)
-            if self._security_token:
-                credentials.with_security_token(self._security_token)
-            config = HttpConfig(timeout=(10, 30), retry_times=0, allow_redirects=False)
-            sdk = (
-                ClientBuilder(QuietSdkClient)
-                .with_credentials(credentials)
-                .with_endpoint(self.endpoint)
-                .with_http_config(config)
-                .build()
-            )
+            self._ensure_project()
+            self._require_verified_origin()
+            self._require_valid_credentials()
+            route, project_id = self._resolve_route(path)
+            sdk = self._build_sdk(project_id)
             request_headers = {"Content-Type": "application/json"}
             if headers:
                 request_headers.update(headers)
@@ -131,17 +90,7 @@ class SdkCoreClient:
                 body=body,
                 response_type=WireResponse,
             )
-            if not 200 <= response.status_code < 300:
-                # Surface the backend error body instead of dropping it: the agent
-                # needs error_code/error_msg to repair the request.
-                raise http_failure(response.status_code, error_detail(response.raw_content))
-            raw = response.raw_content or b"{}"
-            if len(raw) > 1048576:
-                raise ValueError("response size")
-            data = json.loads(raw)
-            if not isinstance(data, dict):
-                raise ValueError("response shape")
-            return response.status_code, data
+            return self._decode_response(response)
         except McpToolError:
             raise
         except ServiceResponseException as exc:
@@ -169,6 +118,72 @@ class SdkCoreClient:
         finally:
             if sdk is not None:
                 sdk.close()
+
+    def _ensure_project(self):
+        if not self.project:
+            # First use: discover via IAM when neither env var carried a project.
+            from mcp_huaweicloud_rds_supabase_mgr.client.endpoints import ensure_project
+
+            self.project = ensure_project(self.project)
+
+    def _require_verified_origin(self):
+        url = urlsplit(self.endpoint)
+        local = self.allow_loopback and url.hostname in ("127.0.0.1", "localhost")
+        if (
+            not url.hostname
+            or url.username
+            or url.password
+            or url.query
+            or url.fragment
+            or url.path not in ("", "/")
+            or not (url.scheme == "https" or (local and url.scheme == "http"))
+        ):
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                "Configure a verified HTTPS service origin",
+                hint="Set HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT explicitly, or set HUAWEICLOUD_REGION so the standard RDS origin can be derived.",
+            )
+
+    def _require_valid_credentials(self):
+        if (
+            not self._ak
+            or not self._sk
+            or any(c in v for v in (self._ak, self._sk, self._security_token) for c in ("\r", "\n"))
+        ):
+            raise McpToolError("MCP_PERMISSION_DENIED", "Missing or invalid SDK credentials")
+
+    def _resolve_route(self, path):
+        # Project-scoped signing only for service paths carrying the placeholder;
+        # placeholder-free paths (e.g. IAM global queries) sign at domain scope.
+        route = path.replace("{project}", segment(self.project)) if "{project}" in path else path
+        project_id = segment(self.project) if "{project}" in path else (self.project or None)
+        return route, project_id
+
+    def _build_sdk(self, project_id):
+        credentials = BasicCredentials(self._ak, self._sk, project_id)
+        if self._security_token:
+            credentials.with_security_token(self._security_token)
+        config = HttpConfig(timeout=(10, 30), retry_times=0, allow_redirects=False)
+        return (
+            ClientBuilder(QuietSdkClient)
+            .with_credentials(credentials)
+            .with_endpoint(self.endpoint)
+            .with_http_config(config)
+            .build()
+        )
+
+    def _decode_response(self, response):
+        if not 200 <= response.status_code < 300:
+            # Surface the backend error body instead of dropping it: the agent
+            # needs error_code/error_msg to repair the request.
+            raise http_failure(response.status_code, error_detail(response.raw_content))
+        raw = response.raw_content or b"{}"
+        if len(raw) > 1048576:
+            raise ValueError("response size")
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError("response shape")
+        return response.status_code, data
 
 
 def configured_client():

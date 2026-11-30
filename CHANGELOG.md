@@ -48,6 +48,22 @@ semantic versioning.
 
 ### Changed
 
+- Systematic complexity and depth refactoring (review mandate: max cyclomatic
+  complexity 20, max nesting depth 6). 22 functions were decomposed with
+  behavior-preserving extract-method surgery (per-responsibility helpers,
+  dispatch tables, guard clauses) under the existing test suites; the
+  management plane now tops out at complexity 19 and the data plane at 16,
+  with zero functions above depth 6. A new pytest quality gate
+  (test_quality_gate.py in both packages: radon complexity plus an AST block
+  -depth check, parametrized per function) fails the build on any regression
+  beyond either limit.
+
+- Style review fixes: type() identity comparisons replaced with isinstance
+  (39 sites, with explicit bool-exclusion clauses on int guards so JSON
+  booleans stay rejected); mutable default arguments eliminated (the
+  tagged_group fixture and generate_typescript_types, the latter via a
+  None sentinel so the direct-call path no longer receives a shared list).
+
 - Multi-dimension live testing fixes (F-34~F-43): backend error hints no
   longer assume a write context (read tools kept getting "review a new plan
   before a changed write"); KooCLI [USE_ERROR] passthrough keeps the full

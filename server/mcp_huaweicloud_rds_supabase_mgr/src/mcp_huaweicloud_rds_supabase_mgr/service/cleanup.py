@@ -161,7 +161,7 @@ class CleanupService:
             )
             data = listing.get("data") if isinstance(listing, dict) else None
             total = listing.get("total_count") if isinstance(listing, dict) else None
-            if not isinstance(data, list) or not isinstance(total, int):
+            if not isinstance(data, list) or not isinstance(total, int) or isinstance(total, bool):
                 raise McpToolError(
                     "MCP_SDK_ERROR",
                     "Application inventory unreadable; resource references cannot be verified",
@@ -538,6 +538,25 @@ class CleanupService:
                 "note": "无实例保留记录" if not deletion.get("instance_retained") else "",
             }
         )
+        eip_items = await self._eip_items(application_id)
+        bucket_items, workspace_items = await self._obs_items(application_id)
+        group_items = await self._group_items(application_id, instance_live)
+        return {
+            "application": {
+                "application_id": application_id,
+                "name": app["name"],
+                "deleted": app["deleted_time"] is not None,
+                "deletion": deletion,
+                "managed_instance": managed,
+                "instance_live": instance_live,
+            },
+            "eip": eip_items,
+            "obs_buckets": bucket_items,
+            "obs_workspaces": workspace_items,
+            "security_groups": group_items,
+        }
+
+    async def _eip_items(self, application_id):
         eip_items = []
         for row in self.ledger.rows(application_id, "eip"):
             if row["deleted_time"]:
@@ -556,6 +575,9 @@ class CleanupService:
                     "action_tool": "delete_supabase_eip",
                 }
             )
+        return eip_items
+
+    async def _obs_items(self, application_id):
         bucket_items = []
         workspace_items = []
         for row in self.ledger.rows(application_id, "obs_bucket"):
@@ -610,6 +632,9 @@ class CleanupService:
                         "action_tool": "clean_supabase_obs_ws",
                     }
                 )
+        return bucket_items, workspace_items
+
+    async def _group_items(self, application_id, instance_live):
         group_items = []
         for row in self.ledger.rows(application_id, "security_group"):
             if row["deleted_time"]:
@@ -634,20 +659,7 @@ class CleanupService:
                     "action_tool": "delete_supabase_security_group",
                 }
             )
-        return {
-            "application": {
-                "application_id": application_id,
-                "name": app["name"],
-                "deleted": app["deleted_time"] is not None,
-                "deletion": deletion,
-                "managed_instance": managed,
-                "instance_live": instance_live,
-            },
-            "eip": eip_items,
-            "obs_buckets": bucket_items,
-            "obs_workspaces": workspace_items,
-            "security_groups": group_items,
-        }
+        return group_items
 
     async def residuals(self, application_id):
         """READ tool: the ledger-scoped, live-verified residual inventory with
@@ -729,18 +741,9 @@ class CleanupService:
         ledger and re-guarded per item. The four category choices are mandatory
         booleans - all True is the full cleanup the inventory recommended."""
         application_id = segment(application_id)
-        for value in (
-            cleanup_eip,
-            cleanup_obs_bucket,
-            cleanup_obs_workspace,
-            cleanup_security_groups,
-        ):
-            if type(value) is not bool:
-                raise McpToolError(
-                    "MCP_INVALID_ARGS",
-                    "cleanup_eip / cleanup_obs_bucket / cleanup_obs_workspace / cleanup_security_groups 四项均为必选布尔：True 清理该类、False 保留该类",
-                    hint="问用户要清理哪些类别；一键全清则四项全 True；部分清理使用单项工具更合适。",
-                )
+        self._validate_cleanup_flags(
+            (cleanup_eip, cleanup_obs_bucket, cleanup_obs_workspace, cleanup_security_groups)
+        )
         self._require_ledger()
         flags = {
             "eip": cleanup_eip,
@@ -751,96 +754,17 @@ class CleanupService:
         digest = self.intent_digest("DELETE", "cleanup/" + application_id, flags)
         inventory = await self._residual_inventory(application_id)
         if not confirm:
-            warnings = []
-            if cleanup_eip:
-                warnings.append(
-                    "EIP 删除必须经你明确确认：流程自动创建的建议删除（停止 IP 保有费，避免残留）。"
-                )
-            if cleanup_obs_bucket:
-                warnings.append(
-                    "OBS 桶删除必须经你明确确认：流程自动创建的建议删除（停止桶存储计费，避免残留）；桶内残留对象会随桶全部销毁。"
-                )
-            if cleanup_obs_workspace:
-                warnings.append(HIGH_RISK_STORAGE_NOTE)
-            if cleanup_security_groups:
-                warnings.append(
-                    "安全组清理：流程自动创建的建议删除（避免残留）；实例保留时数据库安全组不可删（自动跳过并说明）。"
-                )
-            return {
-                "status": "confirmation_required",
-                "execution": "not_executed",
-                "application_id": application_id,
-                "flags": flags,
-                "inventory": {
-                    "eip": inventory["eip"],
-                    "obs_buckets": inventory["obs_buckets"],
-                    "obs_workspaces": inventory["obs_workspaces"],
-                    "security_groups": inventory["security_groups"],
-                    "instance_live": inventory["application"]["instance_live"],
-                },
-                "warnings": warnings,
-                "one_click": "确认后按清单一次清理全部所选类别：逐项守卫复检，被拦项跳过并如实报告，资源记录回写。",
-                **self.plans.issue(digest),
-            }
+            return await self._cleanup_preview(application_id, flags, inventory, digest)
         self.plans.claim(plan_id, digest)
-        results = {}
         try:
-            if cleanup_eip:
-                results["eip"] = [
-                    await self._batch_item(
-                        "eip",
-                        item["resource_id"],
-                        lambda row=item: self._verify_eip(row["resource_id"]),
-                        lambda row=item: self._run_eip_delete(row["resource_id"]),
-                    )
-                    for item in inventory["eip"]
-                    if item["live"].get("exists")
-                ]
-            if cleanup_obs_workspace:
-                results["obs_workspace"] = []
-                for item in inventory["obs_workspaces"]:
-                    bucket = item["bucket"]
-                    outcome = await self._batch_item(
-                        None,
-                        application_id,  # workspace cleaning marks no ledger resource
-                        lambda bucket=bucket: self._verify_workspace(bucket, application_id),
-                        lambda bucket=bucket: self._run_workspace_delete(bucket, application_id),
-                    )
-                    outcome["bucket"] = bucket
-                    results["obs_workspace"].append(outcome)
-            if cleanup_obs_bucket:
-                results["obs_bucket"] = [
-                    await self._batch_item(
-                        "obs_bucket",
-                        item["resource_id"],
-                        lambda row=item: self._verify_bucket(row["resource_id"]),
-                        lambda row=item: self._run_bucket_delete(row["resource_id"]),
-                    )
-                    for item in inventory["obs_buckets"]
-                    if item["live"]
-                ]
-            if cleanup_security_groups:
-                network = await self._network()
-                results["security_groups"] = []
-                for item in inventory["security_groups"]:
-                    if item.get("blocked"):
-                        results["security_groups"].append(
-                            {
-                                "resource_id": item["resource_id"],
-                                "role": item.get("role"),
-                                "outcome": "blocked",
-                                "reason": item["blocked"],
-                            }
-                        )
-                        continue
-                    outcome = await self._batch_item(
-                        "security_group",
-                        item["resource_id"],
-                        lambda row=item: network.verify_group_deletable(row["resource_id"]),
-                        lambda row=item: network.delete_group_now(row["resource_id"]),
-                    )
-                    outcome["role"] = item.get("role")
-                    results["security_groups"].append(outcome)
+            results = await self._run_cleanup_batches(
+                application_id,
+                inventory,
+                cleanup_eip,
+                cleanup_obs_bucket,
+                cleanup_obs_workspace,
+                cleanup_security_groups,
+            )
         except BaseException:
             self.plans.finish(plan_id, "unknown")
             raise RecoveryError(
@@ -863,3 +787,114 @@ class CleanupService:
             "follow_up": "重跑 show_supabase_residuals 复核残留清单（资源记录已按结果回写）；"
             "被拦与失败项按 reason 核对处置后可使用单项工具。",
         }
+
+    @staticmethod
+    def _validate_cleanup_flags(values):
+        for value in values:
+            if not isinstance(value, bool):
+                raise McpToolError(
+                    "MCP_INVALID_ARGS",
+                    "cleanup_eip / cleanup_obs_bucket / cleanup_obs_workspace / cleanup_security_groups 四项均为必选布尔：True 清理该类、False 保留该类",
+                    hint="问用户要清理哪些类别；一键全清则四项全 True；部分清理使用单项工具更合适。",
+                )
+
+    async def _cleanup_preview(self, application_id, flags, inventory, digest):
+        warnings = []
+        if flags["eip"]:
+            warnings.append(
+                "EIP 删除必须经你明确确认：流程自动创建的建议删除（停止 IP 保有费，避免残留）。"
+            )
+        if flags["obs_bucket"]:
+            warnings.append(
+                "OBS 桶删除必须经你明确确认：流程自动创建的建议删除（停止桶存储计费，避免残留）；桶内残留对象会随桶全部销毁。"
+            )
+        if flags["obs_workspace"]:
+            warnings.append(HIGH_RISK_STORAGE_NOTE)
+        if flags["security_groups"]:
+            warnings.append(
+                "安全组清理：流程自动创建的建议删除（避免残留）；实例保留时数据库安全组不可删（自动跳过并说明）。"
+            )
+        return {
+            "status": "confirmation_required",
+            "execution": "not_executed",
+            "application_id": application_id,
+            "flags": flags,
+            "inventory": {
+                "eip": inventory["eip"],
+                "obs_buckets": inventory["obs_buckets"],
+                "obs_workspaces": inventory["obs_workspaces"],
+                "security_groups": inventory["security_groups"],
+                "instance_live": inventory["application"]["instance_live"],
+            },
+            "warnings": warnings,
+            "one_click": "确认后按清单一次清理全部所选类别：逐项守卫复检，被拦项跳过并如实报告，资源记录回写。",
+            **self.plans.issue(digest),
+        }
+
+    async def _run_cleanup_batches(
+        self,
+        application_id,
+        inventory,
+        cleanup_eip,
+        cleanup_obs_bucket,
+        cleanup_obs_workspace,
+        cleanup_security_groups,
+    ):
+        results = {}
+        if cleanup_eip:
+            results["eip"] = [
+                await self._batch_item(
+                    "eip",
+                    item["resource_id"],
+                    lambda row=item: self._verify_eip(row["resource_id"]),
+                    lambda row=item: self._run_eip_delete(row["resource_id"]),
+                )
+                for item in inventory["eip"]
+                if item["live"].get("exists")
+            ]
+        if cleanup_obs_workspace:
+            results["obs_workspace"] = []
+            for item in inventory["obs_workspaces"]:
+                bucket = item["bucket"]
+                outcome = await self._batch_item(
+                    None,
+                    application_id,  # workspace cleaning marks no ledger resource
+                    lambda bucket=bucket: self._verify_workspace(bucket, application_id),
+                    lambda bucket=bucket: self._run_workspace_delete(bucket, application_id),
+                )
+                outcome["bucket"] = bucket
+                results["obs_workspace"].append(outcome)
+        if cleanup_obs_bucket:
+            results["obs_bucket"] = [
+                await self._batch_item(
+                    "obs_bucket",
+                    item["resource_id"],
+                    lambda row=item: self._verify_bucket(row["resource_id"]),
+                    lambda row=item: self._run_bucket_delete(row["resource_id"]),
+                )
+                for item in inventory["obs_buckets"]
+                if item["live"]
+            ]
+        if cleanup_security_groups:
+            network = await self._network()
+            results["security_groups"] = []
+            for item in inventory["security_groups"]:
+                if item.get("blocked"):
+                    results["security_groups"].append(
+                        {
+                            "resource_id": item["resource_id"],
+                            "role": item.get("role"),
+                            "outcome": "blocked",
+                            "reason": item["blocked"],
+                        }
+                    )
+                    continue
+                outcome = await self._batch_item(
+                    "security_group",
+                    item["resource_id"],
+                    lambda row=item: network.verify_group_deletable(row["resource_id"]),
+                    lambda row=item: network.delete_group_now(row["resource_id"]),
+                )
+                outcome["role"] = item.get("role")
+                results["security_groups"].append(outcome)
+        return results

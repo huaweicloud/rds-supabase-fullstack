@@ -905,6 +905,42 @@ class InspectionService:
         settings: bool = False,
     ) -> dict[str, Any]:
         """Get the execution plan of a query, optionally analyzing it."""
+        warnings = self._explain_warnings(sql, analyze)
+        options = self._explain_options(analyze, format, verbose, costs, buffers, timing, settings)
+        explain_sql = f"EXPLAIN ({', '.join(options)}) {sql}"
+
+        # ANALYZE actually executes the query, so the read-only gate only
+        # applies while planning.
+        is_read_only = not analyze
+
+        try:
+            result = await self._client.execute_sql(query=explain_sql, read_only=is_read_only)
+
+            if is_sql_error_response(result):
+                _raise_message_or(result, "Failed to explain query")
+
+            rows: list[dict[str, Any]] = result
+
+            plan, planning_time, execution_time = self._parse_explain_rows(rows, format)
+            explained: dict[str, Any] = {"query": sql}
+            if plan is not None:
+                explained["plan"] = plan
+            explained["format"] = format
+            explained["analyzed"] = analyze
+            if planning_time is not _UNSET:
+                explained["planning_time_ms"] = planning_time
+            if execution_time is not _UNSET:
+                explained["execution_time_ms"] = execution_time
+            if warnings:
+                explained["warnings"] = warnings
+            return explained
+        except McpToolError as exc:
+            raise McpToolError(exc.code, f"Failed to explain query: {exc.message}") from exc
+        except Exception as exc:
+            raise McpToolError("MCP_EXPLAIN_FAILED", f"Failed to explain query: {exc}") from exc
+
+    @staticmethod
+    def _explain_warnings(sql, analyze):
         warnings: list[str] = []
 
         is_write, query_type, confidence = _detect_write_query(sql)
@@ -923,6 +959,10 @@ class InspectionService:
             else:
                 warnings.append("Note: ANALYZE will execute the query to measure actual timing.")
 
+        return warnings
+
+    @staticmethod
+    def _explain_options(analyze, format, verbose, costs, buffers, timing, settings):
         options: list[str] = []
         options.append(f"FORMAT {format.upper()}")
         if analyze:
@@ -937,56 +977,31 @@ class InspectionService:
         if settings:
             options.append("SETTINGS true")
 
-        explain_sql = f"EXPLAIN ({', '.join(options)}) {sql}"
+        return options
 
-        # ANALYZE actually executes the query, so the read-only gate only
-        # applies while planning.
-        is_read_only = not analyze
+    @staticmethod
+    def _parse_explain_rows(rows, format):
+        plan: Any = None
+        planning_time: Any = _UNSET
+        execution_time: Any = _UNSET
 
-        try:
-            result = await self._client.execute_sql(query=explain_sql, read_only=is_read_only)
+        if format == "json":
+            # JSON format returns an array with a single object holding 'QUERY PLAN'.
+            if len(rows) > 0:
+                first_row = rows[0]
+                query_plan = first_row.get("QUERY PLAN") or first_row.get("query plan")
+                if isinstance(query_plan, list):
+                    plan = query_plan
+                    plan_obj = query_plan[0] if query_plan else None
+                    if isinstance(plan_obj, dict):
+                        if "Planning Time" in plan_obj:
+                            planning_time = plan_obj["Planning Time"]
+                        if "Execution Time" in plan_obj:
+                            execution_time = plan_obj["Execution Time"]
+                else:
+                    plan = query_plan
+        else:
+            # Text/YAML/XML format returns multiple rows.
+            plan = [row.get("QUERY PLAN") or row.get("query plan") or row for row in rows]
 
-            if is_sql_error_response(result):
-                _raise_message_or(result, "Failed to explain query")
-
-            rows: list[dict[str, Any]] = result
-
-            plan: Any = None
-            planning_time: Any = _UNSET
-            execution_time: Any = _UNSET
-
-            if format == "json":
-                # JSON format returns an array with a single object holding 'QUERY PLAN'.
-                if len(rows) > 0:
-                    first_row = rows[0]
-                    query_plan = first_row.get("QUERY PLAN") or first_row.get("query plan")
-                    if isinstance(query_plan, list):
-                        plan = query_plan
-                        plan_obj = query_plan[0] if query_plan else None
-                        if isinstance(plan_obj, dict):
-                            if "Planning Time" in plan_obj:
-                                planning_time = plan_obj["Planning Time"]
-                            if "Execution Time" in plan_obj:
-                                execution_time = plan_obj["Execution Time"]
-                    else:
-                        plan = query_plan
-            else:
-                # Text/YAML/XML format returns multiple rows.
-                plan = [row.get("QUERY PLAN") or row.get("query plan") or row for row in rows]
-
-            explained: dict[str, Any] = {"query": sql}
-            if plan is not None:
-                explained["plan"] = plan
-            explained["format"] = format
-            explained["analyzed"] = analyze
-            if planning_time is not _UNSET:
-                explained["planning_time_ms"] = planning_time
-            if execution_time is not _UNSET:
-                explained["execution_time_ms"] = execution_time
-            if warnings:
-                explained["warnings"] = warnings
-            return explained
-        except McpToolError as exc:
-            raise McpToolError(exc.code, f"Failed to explain query: {exc.message}") from exc
-        except Exception as exc:
-            raise McpToolError("MCP_EXPLAIN_FAILED", f"Failed to explain query: {exc}") from exc
+        return plan, planning_time, execution_time

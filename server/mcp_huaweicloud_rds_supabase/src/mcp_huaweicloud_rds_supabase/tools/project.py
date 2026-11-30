@@ -33,7 +33,7 @@ async def get_project_url() -> dict[str, Any]:
 @mcp.tool()
 @guard(risk=ToolRisk.WRITE)
 async def generate_typescript_types(
-    included_schemas: list[str] = _DEFAULT_INCLUDED_SCHEMAS,
+    included_schemas: list[str] | None = None,
     output_filename: str = "database.types.ts",
     *,
     output_path: str,
@@ -52,6 +52,8 @@ async def generate_typescript_types(
         Success flag, the generation message, the generated types and saved
         file path when successful, and the current platform identifier.
     """
+    if included_schemas is None:
+        included_schemas = list(_DEFAULT_INCLUDED_SCHEMAS)
     return await ProjectService().generate_typescript_types(
         included_schemas=included_schemas,
         output_filename=output_filename,

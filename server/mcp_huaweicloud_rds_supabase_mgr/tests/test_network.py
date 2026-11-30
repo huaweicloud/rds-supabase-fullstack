@@ -13,7 +13,8 @@ RULE = "22222222-2222-4222-8222-222222222222"
 TAGS = [{"key": "AUTO_CREATE", "value": "true"}, {"key": "USE_FOR", "value": "Supabase"}]
 
 
-def tagged_group(group_id=GROUP, tags=TAGS):
+def tagged_group(group_id=GROUP, tags=None):
+    tags = TAGS if tags is None else tags
     return {
         "security_group": {"id": group_id, "tags": list(tags or []), "security_group_rules": []}
     }

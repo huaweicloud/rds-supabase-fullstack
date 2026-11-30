@@ -197,84 +197,15 @@ async def change(
             )
         preview.update(service.plans.issue(digest))
         return preview
-    if target == "managed_instance":
-        assert_not_protected(context)
-        assert_not_protected(
-            {"id": target_id, "name": (context.get("managed_instance") or {}).get("name")}
-        )
-    elif target == "application":
-        assert_not_protected(context)
-    else:
-        assert_not_protected({"id": target_id, "name": context.get("name")})
-    service.plans.claim(plan_id, digest)
-    unknown = RecoveryError(
-        "MCP_SDK_ERROR",
-        "Security-group set result unknown",
-        "submission_unknown",
-        "Query the operation task and the target directly; do not resubmit - previews and the recorded intent are single-use.",
-        plan_id,
-    )
+    _assert_target_unprotected(target, context, target_id)
+    http_status, data = await _submit_change(service, path, body, plan_id, digest)
     try:
-        http_status, data = await service.client.request("PUT", path, body=body)
-    except RecoveryError as error:
-        if error.recovery.get("category") in _DEFINITE_REJECTIONS:
-            service.plans.finish(plan_id, "failed")
-            raise
-        service.plans.finish(plan_id, "unknown")
-        raise unknown from None
-    except McpToolError:
-        service.plans.finish(plan_id, "failed")
-        raise
-    except BaseException:
-        service.plans.finish(plan_id, "unknown")
-        raise unknown from None
-    try:
-        job_id, source = None, None
-        if isinstance(data, dict):
-            for key in ("workflowId", "job_id"):
-                value = data.get(key)
-                if isinstance(value, str):
-                    job_id, source = value, key
-                    break
-        if (
-            http_status not in (200, 202)
-            or not isinstance(job_id, str)
-            or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", job_id)
-        ):
-            raise ValueError()
+        job_id, source = _extract_job(http_status, data)
         service.plans.finish(plan_id, "accepted", job_id)
         # Resource-ledger rebind (advisory): the new set becomes the application's
         # binding; previously bound auto-created groups left out of the replacement
         # become detached residuals.
-        record_warnings = []
-        if getattr(service, "ledger", None) is not None:
-            try:
-                rows = (
-                    service.ledger.rows(application_id, "security_group") if application_id else []
-                )
-                current = {row["resource_id"] for row in rows}
-                for group_id in security_group_ids:
-                    warning = service.ledger.bind_safe(
-                        "security_group",
-                        group_id,
-                        application_id,
-                        detail={
-                            "role": "application" if target == "application" else target,
-                            "binding": "change_supabase_security_group",
-                        },
-                    )
-                    if warning:
-                        record_warnings.append(warning)
-                if application_id:
-                    for row in rows:
-                        if (
-                            row["resource_id"] not in set(security_group_ids)
-                            and row["auto_created"]
-                        ):
-                            with contextlib.suppress(Exception):
-                                service.ledger.detach("security_group", row["resource_id"])
-            except Exception as error:
-                record_warnings.append(f"资源记录写入失败（安全组换绑）：{error}")
+        record_warnings = _rebind_ledger(service, application_id, target, security_group_ids)
         response = {
             "status": "accepted",
             "job_id": job_id,
@@ -292,4 +223,95 @@ async def change(
         return response
     except BaseException:
         service.plans.finish(plan_id, "unknown")
+        raise _change_unknown(plan_id) from None
+
+
+def _change_unknown(plan_id):
+    return RecoveryError(
+        "MCP_SDK_ERROR",
+        "Security-group set result unknown",
+        "submission_unknown",
+        "Query the operation task and the target directly; do not resubmit - previews and the recorded intent are single-use.",
+        plan_id,
+    )
+
+
+def _assert_target_unprotected(target, context, target_id):
+    if target == "managed_instance":
+        assert_not_protected(context)
+        assert_not_protected(
+            {"id": target_id, "name": (context.get("managed_instance") or {}).get("name")}
+        )
+    elif target == "application":
+        assert_not_protected(context)
+    else:
+        assert_not_protected({"id": target_id, "name": context.get("name")})
+
+
+async def _submit_change(service, path, body, plan_id, digest):
+    service.plans.claim(plan_id, digest)
+    unknown = RecoveryError(
+        "MCP_SDK_ERROR",
+        "Security-group set result unknown",
+        "submission_unknown",
+        "Query the operation task and the target directly; do not resubmit - previews and the recorded intent are single-use.",
+        plan_id,
+    )
+    try:
+        return await service.client.request("PUT", path, body=body)
+    except RecoveryError as error:
+        if error.recovery.get("category") in _DEFINITE_REJECTIONS:
+            service.plans.finish(plan_id, "failed")
+            raise
+        service.plans.finish(plan_id, "unknown")
         raise unknown from None
+    except McpToolError:
+        service.plans.finish(plan_id, "failed")
+        raise
+    except BaseException:
+        service.plans.finish(plan_id, "unknown")
+        raise unknown from None
+
+
+def _extract_job(http_status, data):
+    job_id, source = None, None
+    if isinstance(data, dict):
+        for key in ("workflowId", "job_id"):
+            value = data.get(key)
+            if isinstance(value, str):
+                job_id, source = value, key
+                break
+    if (
+        http_status not in (200, 202)
+        or not isinstance(job_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", job_id)
+    ):
+        raise ValueError()
+    return job_id, source
+
+
+def _rebind_ledger(service, application_id, target, security_group_ids):
+    record_warnings = []
+    if getattr(service, "ledger", None) is not None:
+        try:
+            rows = service.ledger.rows(application_id, "security_group") if application_id else []
+            for group_id in security_group_ids:
+                warning = service.ledger.bind_safe(
+                    "security_group",
+                    group_id,
+                    application_id,
+                    detail={
+                        "role": "application" if target == "application" else target,
+                        "binding": "change_supabase_security_group",
+                    },
+                )
+                if warning:
+                    record_warnings.append(warning)
+            if application_id:
+                for row in rows:
+                    if row["resource_id"] not in set(security_group_ids) and row["auto_created"]:
+                        with contextlib.suppress(Exception):
+                            service.ledger.detach("security_group", row["resource_id"])
+        except Exception as error:
+            record_warnings.append(f"资源记录写入失败（安全组换绑）：{error}")
+    return record_warnings

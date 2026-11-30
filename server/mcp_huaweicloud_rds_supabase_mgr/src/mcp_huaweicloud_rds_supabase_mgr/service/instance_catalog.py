@@ -6,6 +6,7 @@
 import asyncio
 import ipaddress
 import re
+import sys
 
 from huaweicloud_mcp_core.errors import McpToolError
 
@@ -791,7 +792,12 @@ class NetworkDiscovery:
                 with urllib.request.urlopen(request, timeout=3, context=context) as response:
                     address = ipaddress.ip_address(response.read().decode().strip())
                 return str(address) + "/32"
-            except Exception:
+            except Exception as error:
+                print(
+                    f"[DISCOVERY] public-IP probe {url} failed: {type(error).__name__}: {error}",
+                    file=sys.stderr,
+                    flush=True,
+                )
                 continue
         return None
 

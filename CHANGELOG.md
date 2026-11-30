@@ -15,6 +15,13 @@ semantic versioning.
 
 ### Fixed
 
+- Two swallow-style exception handlers keep the root cause traceable now
+  (review feedback): cleanup._batch_item logs the resource context (id, kind,
+  error code and message) to stderr before re-raising RecoveryError unchanged
+  (the recovery envelope and original traceback stay intact), and the
+  _detect_access_cidr probe loop records each endpoint failure (url, exception
+  type, message) to stderr before continuing instead of silently discarding
+  why every public-IP probe failed.
 - get_database_stats was broken on PostgreSQL >= 17 (F-45, found during
   live E2E against a PG 17.11 instance): the background-writer query still
   selected the checkpoint columns of pg_stat_bgwriter, which PG 17 moved

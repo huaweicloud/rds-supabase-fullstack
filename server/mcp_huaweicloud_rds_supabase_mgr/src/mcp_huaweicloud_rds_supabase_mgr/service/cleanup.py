@@ -21,6 +21,7 @@ plan always reaches a terminal state.
 
 import contextlib
 import re
+import sys
 
 from huaweicloud_mcp_core.errors import McpToolError
 from huaweicloud_mcp_core.guardrails import assert_not_protected
@@ -698,7 +699,15 @@ class CleanupService:
                 "outcome": _outcome(error),
                 "reason": str(error.message)[:200],
             }
-        except RecoveryError:
+        except RecoveryError as error:
+            # Bare raise: the recovery envelope (plan_id, next_action) must reach
+            # the caller unmodified; log the batch context for traceability.
+            print(
+                f"[CLEANUP] batch item {resource_id} ({kind or 'resource'}) aborted"
+                f" by recovery error {error.code}: {error.message}",
+                file=sys.stderr,
+                flush=True,
+            )
             raise
         except BaseException as error:
             return {"resource_id": resource_id, "outcome": "failed", "reason": str(error)[:200]}

@@ -99,7 +99,10 @@ async def get_database_stats() -> dict[str, Any]:
         (none)
 
     Returns:
-        database_stats rows from pg_stat_database and bgwriter_stats rows
-        from pg_stat_bgwriter.
+        database_stats rows from pg_stat_database, bgwriter_stats rows from
+        pg_stat_bgwriter, and the server_version_num the layout was chosen
+        for. On PostgreSQL >= 17 the checkpoint columns are served by
+        pg_stat_checkpointer under their historical names; buffers_backend
+        and buffers_backend_fsync exist only on PostgreSQL <= 16.
     """
     return await DatabaseService().get_database_stats()

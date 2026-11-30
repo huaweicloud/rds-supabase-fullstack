@@ -2,7 +2,7 @@
 """Stdio smoke test for the RDS Supabase MCP server.
 
 Spawns the server over stdio, performs the MCP handshake, verifies the 43
-upstream tools are listed in upstream order, optionally calls one READ tool
+upstream tools are listed in upstream order, optionally calls READ tools
 against a live instance, and proves that read-only mode blocks WRITE tools.
 Prints only counts and statuses - never resource data or credentials.
 
@@ -170,6 +170,12 @@ async def main() -> int:
             print("FAIL: list_tables returned an error")
             return 1
         print("list_tables ok")
+
+        result = await client.call_tool("get_database_stats", {})
+        if result.get("isError"):
+            print("FAIL: get_database_stats returned an error")
+            return 1
+        print("get_database_stats ok")
 
     readonly = await spawn(command, {"HUAWEICLOUD_MCP_READ_ONLY": "true"})
     await readonly.initialize()

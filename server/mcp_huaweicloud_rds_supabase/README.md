@@ -41,7 +41,7 @@ client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式�
 | `list_extensions` | 列出已安装的 PostgreSQL 扩展 | READ | — |
 | `execute_sql` | 经加固 RPC 执行任意 SQL（service-role 密钥）；部署 init.sql 迁移批与配套清理脚本（删除场景、按用户指定执行） | WRITE | 需 service-role 密钥；经库内加固函数执行（read_only 语句白名单），需先部署一次 `sql/mcp-execute-sql.sql` |
 | `get_database_connections` | pg_stat_activity 活跃客户端后端 | READ | — |
-| `get_database_stats` | pg_stat_database + pg_stat_bgwriter 快照 | READ | — |
+| `get_database_stats` | pg_stat_database + bgwriter 统计快照 | READ | PG ≥17 的 checkpoint 列由 pg_stat_checkpointer 提供（沿用历史字段名）；`buffers_backend`/`buffers_backend_fsync` 仅 ≤PG16 返回；返回体含 `server_version_num` |
 | `get_project_url` | 返回配置的 Supabase 项目 URL | READ | — |
 | `generate_typescript_types` | 经 Supabase CLI 生成 TS 类型 | WRITE | 依赖 PATH 中的 Supabase CLI |
 | `rebuild_hooks` | 重启 pg_net worker | WRITE | 需安装 pg_net 扩展 |

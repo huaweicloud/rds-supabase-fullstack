@@ -5,6 +5,22 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- get_database_stats was broken on PostgreSQL >= 17 (F-45, found during
+  live E2E against a PG 17.11 instance): the background-writer query still
+  selected the checkpoint columns of pg_stat_bgwriter, which PG 17 moved
+  into the new pg_stat_checkpointer view under new names, so the whole tool
+  failed with 42703. The query now adapts to the server version
+  (server_version_num >= 170000 selects the checkpointer layout) and aliases
+  the new columns back to their historical names so the output contract is
+  stable across PG 14-18; buffers_backend / buffers_backend_fsync, which no
+  longer exist on PG >= 17, are reported only by older servers, and the
+  response carries the server_version_num the layout was chosen for. The
+  skill smoke script now exercises get_database_stats against the live
+  instance - the defect had slipped past mock-only unit tests because they
+  never touch the real catalog.
+
 ### Changed
 
 - Multi-dimension live testing fixes (F-34~F-43): backend error hints no

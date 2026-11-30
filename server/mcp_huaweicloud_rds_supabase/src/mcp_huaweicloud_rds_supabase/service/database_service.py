@@ -104,7 +104,11 @@ _GET_DB_STATS_SQL = """
             FROM pg_stat_database
 """
 
-_GET_BGWRITER_STATS_SQL = """
+_GET_SERVER_VERSION_SQL = """
+            SELECT current_setting('server_version_num')::int AS server_version_num
+"""
+
+_GET_BGWRITER_STATS_SQL_LEGACY = """
             SELECT
                 checkpoints_timed::text,
                 checkpoints_req::text,
@@ -118,6 +122,23 @@ _GET_BGWRITER_STATS_SQL = """
                 buffers_alloc::text,
                 stats_reset::text
             FROM pg_stat_bgwriter
+"""
+
+_GET_BGWRITER_CHECKPOINTER_STATS_SQL = """
+            SELECT
+                b.buffers_clean::text,
+                b.maxwritten_clean::text,
+                b.buffers_alloc::text,
+                b.stats_reset::text,
+                c.num_timed::text AS checkpoints_timed,
+                c.num_requested::text AS checkpoints_req,
+                c.write_time AS checkpoint_write_time,
+                c.sync_time AS checkpoint_sync_time,
+                c.buffers_written::text AS buffers_checkpoint,
+                c.restartpoints_timed::text,
+                c.restartpoints_req::text,
+                c.restartpoints_done::text
+            FROM pg_stat_bgwriter b CROSS JOIN pg_stat_checkpointer c
 """
 
 
@@ -170,12 +191,31 @@ class DatabaseService:
         return rows_or_raise(result)
 
     async def get_database_stats(self) -> dict[str, Any]:
-        """Combine pg_stat_database and pg_stat_bgwriter snapshots."""
+        """Combine pg_stat_database and background-writer snapshots.
+
+        PostgreSQL 17 moved the checkpoint columns out of pg_stat_bgwriter
+        into the new pg_stat_checkpointer view (with renamed columns), so the
+        background-writer query adapts to the server version. The PG >= 17
+        branch aliases the new columns back to their historical names, keeping
+        the output contract stable across versions; buffers_backend and
+        buffers_backend_fsync no longer exist there (their statistics moved
+        to pg_stat_io) and are only reported by older servers.
+        """
+        version_rows = rows_or_raise(
+            await self._client.execute_sql(query=_GET_SERVER_VERSION_SQL, read_only=True)
+        )
+        server_version_num = int(version_rows[0]["server_version_num"])
+        bgwriter_sql = (
+            _GET_BGWRITER_CHECKPOINTER_STATS_SQL
+            if server_version_num >= 170000
+            else _GET_BGWRITER_STATS_SQL_LEGACY
+        )
         db_result, bgwriter_result = await asyncio.gather(
             self._client.execute_sql(query=_GET_DB_STATS_SQL, read_only=True),
-            self._client.execute_sql(query=_GET_BGWRITER_STATS_SQL, read_only=True),
+            self._client.execute_sql(query=bgwriter_sql, read_only=True),
         )
         return {
             "database_stats": rows_or_raise(db_result),
             "bgwriter_stats": rows_or_raise(bgwriter_result),
+            "server_version_num": server_version_num,
         }

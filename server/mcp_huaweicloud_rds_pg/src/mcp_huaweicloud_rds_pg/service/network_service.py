@@ -632,7 +632,7 @@ class NetworkService:
                 raise McpToolError(
                     "MCP_INVALID_ARGS",
                     f"Invalid source IP: {value}",
-                    hint="Provide a device IP (e.g. 1.2.3.4), a bounded CIDR "
+                    hint="Provide a device IP (e.g. 10.2.3.4), a bounded CIDR "
                     "(10.0.0.0/24), or 'open' for 0.0.0.0/0.",
                 ) from exc
             return f"{value}/32"

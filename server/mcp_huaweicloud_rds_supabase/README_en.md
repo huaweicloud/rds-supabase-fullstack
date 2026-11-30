@@ -297,7 +297,7 @@ Fill the JSON configuration into the MCP client, add credentials, then use natur
 - "Why is this SQL slow? Show the execution plan" → `explain_query`
 
 
-### Filled configuration example (SSL disabled, EIP 123.60.101.251)
+### Filled configuration example (SSL disabled, EIP 127.0.0.1)
 
 `HUAWEICLOUD_MCP_RDS_SUPABASE_URL` is the Kong gateway address:
 `http(s)://<rds_supabase_eip>:<rds_supabase_port>`.
@@ -323,7 +323,7 @@ Fill the JSON configuration into the MCP client, add credentials, then use natur
       "args": ["--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase",
                "run", "mcp-huaweicloud-rds-supabase"],
       "env": {
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://127.0.0.1:8443",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
       }

@@ -288,7 +288,7 @@ uv run mcp-huaweicloud-rds-supabase -t streamable-http
 - "这条 SQL 为什么慢？给我看看执行计划" → `explain_query`
 
 
-### 已填充配置案例（未开 SSL、EIP 123.60.101.251）
+### 已填充配置案例（未开 SSL、EIP 127.0.0.1）
 
 `HUAWEICLOUD_MCP_RDS_SUPABASE_URL` 即 Kong 网关地址：`http(s)://<rds_supabase_eip>:<rds_supabase_port>`。
 
@@ -307,7 +307,7 @@ uv run mcp-huaweicloud-rds-supabase -t streamable-http
       "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
                "run", "mcp-huaweicloud-rds-supabase"],
       "env": {
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://127.0.0.1:8443",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
       }

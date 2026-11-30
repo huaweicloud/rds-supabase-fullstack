@@ -12,7 +12,7 @@ from huaweicloud_mcp_core.errors import McpToolError
 from mcp_huaweicloud_rds_supabase_mgr.failures import RecoveryError
 
 EIP_ID = "11111111-1111-4111-8111-111111111111"
-ADDRESS = "123.60.101.251"
+ADDRESS = "10.60.101.251"
 APP = "ad9079c304464c33a4f2fd516d4a3b16in32"
 BUCKET = "supabase-demo-app"
 INSTANCE = "ee36e15f94ed4432adb3ada163620d82in03"
@@ -108,10 +108,10 @@ class DeleteEipTests(CleanupTestsBase):
 
     async def test_address_mismatch_blocked_before_submission(self):
         preview = await self.service.delete_eip(EIP_ID)
-        self.koocli.push_api({"publicip": {"id": EIP_ID, "public_ip_address": "5.6.7.8"}})
+        self.koocli.push_api({"publicip": {"id": EIP_ID, "public_ip_address": "10.6.7.8"}})
         self.empty_sweep()
         with self.assertRaises(McpToolError) as ctx:
-            await self.service.delete_eip(EIP_ID, "1.2.3.4", True, preview["plan_id"])
+            await self.service.delete_eip(EIP_ID, "10.2.3.4", True, preview["plan_id"])
         self.assertEqual(ctx.exception.code, "MCP_GUARDRAIL_BLOCKED")
         self.assertIn("mismatch", ctx.exception.message)
         self.assertEqual([c[1] for c in self.koocli.api_calls], ["ShowPublicIp"])

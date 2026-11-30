@@ -178,7 +178,7 @@ async def create_pg_security_group(
 
     Source for the 5432 rule (three choices, pick one):
     - open_5432_from='open' -> 0.0.0.0/0 (internet-wide; must be explicit)
-    - open_5432_from='1.2.3.4' -> the device egress IP as /32
+    - open_5432_from='10.2.3.4' -> the device egress IP as /32
     - open_5432_from='10.0.0.0/24' -> a custom bounded CIDR
     Default (neither given): the CIDR of the subnet named by subnet_id.
     open_5432=false creates an empty group (rules added later).

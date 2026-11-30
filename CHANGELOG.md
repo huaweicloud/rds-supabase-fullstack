@@ -5,6 +5,14 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Security
+
+- Repository-wide public-address scrub: documentation samples, skills, the
+  changelog and the live-validation record no longer contain routable IPv4
+  addresses. Markdown/JSON docs use 127.0.0.1; Python fixtures and docstring
+  examples map each public address into 10.0.0.0/8 deterministically so
+  distinct fixtures stay distinct.
+
 ### Fixed
 
 - get_database_stats was broken on PostgreSQL >= 17 (F-45, found during
@@ -308,7 +316,7 @@ semantic versioning.
   ({rds_supabase_eip} = the EIP bound to the application, i.e. the
   application detail's public_ip; {rds_supabase_port} = the fixed 8443 Kong
   gateway port; http(s) follows the SSL switch) and a separate filled
-  example (http://123.60.101.251:8443). Applied across README.md /
+  example (http://127.0.0.1:8443). Applied across README.md /
   README_zh.md quick start + client config + env tables,
   examples/mcp-client-stdio.json, and the skill's install.md /
   mcp-installation-guide.md.
@@ -331,7 +339,7 @@ semantic versioning.
     GitHub URL (relative README_zh.md links 404 on pypi.org)
   - all SUPABASE_URL examples switched to the RDS Supabase gateway shape
     `<protocol>://<rds-supabase-ip>:8443` with a filled example
-    (`http://123.60.101.251:8443`), protocol-follows-SSL notes and the fixed
+    (`http://127.0.0.1:8443`), protocol-follows-SSL notes and the fixed
     8443 port, across READMEs, examples/mcp-client-stdio.json and the
     skill's install references
   - skill SKILL.md overview rewritten as current-capability statements
@@ -1209,7 +1217,7 @@ semantic versioning.
   validation without triggering live discovery. Verified live in
   cn-east-3: an 11-step newly-instance arrangement with live-basics,
   PG-18 flavor and default-network modules, the detected egress
-  117.88.75.25/32, and an empty paginated candidate inventory.
+  127.0.0.1/32, and an empty paginated candidate inventory.
   Skill v0.9.11; tool count unchanged (38).
 
 ### Changed
@@ -1258,7 +1266,7 @@ semantic versioning.
   from the given instance, leaves its security group untouched and applies
   the same application-group rules. Verified live in cn-east-3: empty
   candidate inventory, MCP_NOT_FOUND for unknown ids, default-recommendation
-  plan with precondition, detected egress 117.88.75.25/32.
+  plan with precondition, detected egress 127.0.0.1/32.
   `discover_supabase_create_basic_options` keeps its guidance-only strategy,
   now pointing at discover_network_for_create. Tool count unchanged (38);
   skill v0.9.9.

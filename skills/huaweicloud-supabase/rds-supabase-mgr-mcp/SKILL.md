@@ -170,7 +170,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 
 **触发**：用户要接入信息（地址、端口、Key 概览）或要看 Key 值。创建场景的最后一步就是完整跑一遍本场景。
 
-1. `show_supabase_application(application_id)` 取地址素材：协议←`enable_ssl`（开=https/关=http）、主机←`public_ip`（公网，绑定 EIP 后才有）或 `private_ip`/`traffic_vip`（内网）、端口←`port`。例：`https://123.60.101.251:8443`。
+1. `show_supabase_application(application_id)` 取地址素材：协议←`enable_ssl`（开=https/关=http）、主机←`public_ip`（公网，绑定 EIP 后才有）或 `private_ip`/`traffic_vip`（内网）、端口←`port`。例：`https://127.0.0.1:8443`。
 2. `list_supabase_api_keys(application_id)` 查四类 Key（secret/publishable/service_role/anon）元数据——只返回 id/name/status/type 等记录，永不返回值。
 3. 用户要看 Key 值 → `deliver_supabase_api_key(application_id, key_id, delivery_ref)` 逐个交付到受保护本地文件：每类 Key 一个别名一个**当前不存在的新文件**（同一别名二次交付会失败），交付前经用户逐个确认；需要写开关。**Key 值永远不会出现在对话里**——这是红线，用户要也是本地文件交付。
 4. 输出接入信息卡（格式见「输出格式」章节），验证状态如实标注。
@@ -315,7 +315,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 
 ```text
 【接入信息】应用名 / ID
-访问地址（公网）：<协议+public_ip+port，例 https://123.60.101.251:8443>
+访问地址（公网）：<协议+public_ip+port，例 https://127.0.0.1:8443>
 访问地址（内网）：<同规则换内网 IP>
 API Key：四类（secret/publishable/service_role/anon）元数据表
 Key 值：已按别名交付到本地受保护文件，向操作员索取，不在对话展示

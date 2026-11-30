@@ -36,7 +36,7 @@
   "stack_id": "...",
   "stack_name": "web",
   "status": "DEPLOYMENT_COMPLETE",
-  "outputs": { "eip": "1.2.3.4" },
+  "outputs": { "eip": "127.0.0.1" },
   "hints": ["Inspect outputs with get_stack."]
 }
 ```

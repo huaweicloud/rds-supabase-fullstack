@@ -42,12 +42,12 @@ async def test_list_stacks_limit_is_clamped(
 async def test_get_stack_returns_outputs(service: StackService, fake_client: FakeRfsClient) -> None:
     register_stack(fake_client, "web")
     fake_client.outputs["web"] = [
-        {"output_key": "eip", "output_value": "1.2.3.4"},
+        {"output_key": "eip", "output_value": "10.2.3.4"},
         {"output_key": "vpc_id", "output_value": "vpc-9"},
     ]
     result = await service.get_stack(stack_name="web")
     assert result["stack_id"] == "sid-web"
-    assert result["outputs"] == {"eip": "1.2.3.4", "vpc_id": "vpc-9"}
+    assert result["outputs"] == {"eip": "10.2.3.4", "vpc_id": "vpc-9"}
 
 
 async def test_get_stack_missing_raises(service: StackService) -> None:
@@ -118,13 +118,13 @@ async def test_deploy_wait_polls_until_complete(
     monkeypatch.setattr("mcp_server_rfs.service.stack_service._POLL_INTERVAL_SECONDS", 0)
     register_stack(fake_client, "web", status="DEPLOYMENT_IN_PROGRESS")
     fake_client.status_queue = ["DEPLOYMENT_COMPLETE"]
-    fake_client.outputs["web"] = [{"output_key": "eip", "output_value": "1.1.1.1"}]
+    fake_client.outputs["web"] = [{"output_key": "eip", "output_value": "10.1.1.1"}]
     result = await service.deploy_stack(
         stack_name="web", template="t", wait=True, timeout_seconds=5
     )
     assert result["waited"] is True
     assert result["status"] == "DEPLOYMENT_COMPLETE"
-    assert result["outputs"] == {"eip": "1.1.1.1"}
+    assert result["outputs"] == {"eip": "10.1.1.1"}
 
 
 async def test_deploy_wait_timeout_returns_current_status(

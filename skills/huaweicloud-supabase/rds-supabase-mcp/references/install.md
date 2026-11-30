@@ -56,7 +56,7 @@
         "run", "mcp-huaweicloud-rds-supabase"
       ],
       "env": {
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://127.0.0.1:8443",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<anon 载荷>.<anon 签名>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<service_role 载荷>.<service_role 签名>"
       }

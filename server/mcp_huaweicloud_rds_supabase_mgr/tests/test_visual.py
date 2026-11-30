@@ -288,7 +288,7 @@ def network_newly_fixture():
                     "purpose": "应用服务入口——不放通无法登录",
                     "source_cidr_options": [
                         {"key": "open", "source_cidr": "0.0.0.0/0"},
-                        {"key": "detected", "source_cidr": "1.2.3.4/32"},
+                        {"key": "detected", "source_cidr": "10.2.3.4/32"},
                         {"key": "custom", "source_cidr": None},
                     ],
                 },
@@ -725,7 +725,7 @@ class RenderNetworkTests(unittest.TestCase):
         self.assertIn("vpc-1", out)
         self.assertIn("250", out)
         self.assertIn("【安全组规格（仅规格，不创建资源）】", out)
-        self.assertIn("open:0.0.0.0/0 / detected:1.2.3.4/32 / custom:None", out)
+        self.assertIn("open:0.0.0.0/0 / detected:10.2.3.4/32 / custom:None", out)
         self.assertIn("应用服务入口——不放通无法登录", out)
         self.assertIn("数据库组", out)
         self.assertIn("【前提】", out)
@@ -897,7 +897,7 @@ class RenderEipTests(unittest.TestCase):
                 "idle_eips": [
                     {
                         "id": "e1",
-                        "public_ip_address": "1.2.3.4",
+                        "public_ip_address": "10.2.3.4",
                         "alias": "a1",
                         "status": "idle",
                         "bandwidth_size_mbps": 300,
@@ -907,7 +907,7 @@ class RenderEipTests(unittest.TestCase):
             }
         )
         self.assertIn("【空闲 EIP（选定其一可直接绑定，不新建）】", out)
-        self.assertIn("1.2.3.4", out)
+        self.assertIn("10.2.3.4", out)
         self.assertIn("300", out)
         self.assertIn("postPaid", out)
 
@@ -915,7 +915,7 @@ class RenderEipTests(unittest.TestCase):
         out = visual.render_eip(
             {
                 "id": "e2",
-                "public_ip_address": "5.6.7.8",
+                "public_ip_address": "10.6.7.8",
                 "alias": "a2",
                 "status": "bind",
                 "bandwidth_size_mbps": 300,
@@ -933,7 +933,7 @@ class RenderEipTests(unittest.TestCase):
             }
         )
         self.assertIn("【弹性 EIP】", out)
-        self.assertIn("5.6.7.8", out)
+        self.assertIn("10.6.7.8", out)
         self.assertIn("5_bgp", out)
         self.assertIn("计费模式", out)
         self.assertIn("按需计费（固定，不支持包周期）", out)
@@ -1177,7 +1177,7 @@ def ssl_certificates_fixture():
                 {
                     "id": "scm-1002",
                     "name": "ip-cert",
-                    "domain": "123.60.101.251",
+                    "domain": "10.60.101.251",
                     "sans": [],
                     "type": "DV_SSL_CERT_BASIC",
                     "brand": "TRUSTASIA",
@@ -1208,7 +1208,7 @@ def ssl_purchase_preview_fixture():
         },
         "billing": {"tier": "免费档", "note": "DV_SSL_CERT_BASIC 免费，订阅即生效，无需支付订单"},
         "apply": {
-            "domain": "123.60.101.251",
+            "domain": "10.60.101.251",
             "domain_method": "File",
             "auto_dns_auth": False,
             "applicant": {"name": "张三", "email": "zhang@example.com", "phone": "13800000000"},
@@ -1425,7 +1425,7 @@ class RenderSslCertificatesTests(unittest.TestCase):
         self.assertIn("scm-1001", out)
         self.assertIn("wildcard-example", out)
         self.assertIn("*.example.com（另含 SAN 2 个）", out)
-        self.assertIn("123.60.101.251", out)
+        self.assertIn("10.60.101.251", out)
         self.assertIn("DV_SSL_CERT_BASIC", out)
         self.assertIn("GEOTRUST", out)
         self.assertIn("TRUSTASIA", out)

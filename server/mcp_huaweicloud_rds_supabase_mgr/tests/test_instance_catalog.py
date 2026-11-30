@@ -1057,12 +1057,12 @@ class NetworkDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_detect_access_ip_fills_the_detected_option(self):
         ops, _ = self.make([{"vpcs": []}])
-        ops._detect_access_cidr = lambda: "1.2.3.4/32"
+        ops._detect_access_cidr = lambda: "10.2.3.4/32"
         result = await ops.discover_network_for_create("newly_instance", detect_access_ip=True)
         options = result["security_group_plan"]["application_group"]["ingress"][
             "source_cidr_options"
         ]
-        self.assertEqual(options[1]["source_cidr"], "1.2.3.4/32")
+        self.assertEqual(options[1]["source_cidr"], "10.2.3.4/32")
         self.assertIn("已探测", options[1]["note"])
 
     async def test_detect_failure_degrades_to_note(self):

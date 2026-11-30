@@ -21,7 +21,7 @@ class ResourceLedgerTests(unittest.TestCase):
 
     def test_record_upsert_preserves_created_time_and_merges_detail(self):
         self.ledger.record(
-            "eip", EIP, name="eip-1", auto_created=True, detail={"address": "1.2.3.4"}
+            "eip", EIP, name="eip-1", auto_created=True, detail={"address": "10.2.3.4"}
         )
         first = self.ledger.get("eip", EIP)
         self.ledger.record(
@@ -30,7 +30,7 @@ class ResourceLedgerTests(unittest.TestCase):
         second = self.ledger.get("eip", EIP)
         self.assertEqual(first["created_time"], second["created_time"])
         self.assertEqual(second["name"], "eip-2")
-        self.assertEqual(second["detail"], {"address": "1.2.3.4", "billing_method": "traffic"})
+        self.assertEqual(second["detail"], {"address": "10.2.3.4", "billing_method": "traffic"})
         self.assertTrue(second["auto_created"])
 
     def test_record_safe_returns_warning_on_fault_not_raise(self):
@@ -43,13 +43,13 @@ class ResourceLedgerTests(unittest.TestCase):
 
     def test_bind_preserves_provenance_and_defaults_reused_on_insert(self):
         self.ledger.record(
-            "eip", EIP, name="flow-eip", auto_created=True, detail={"address": "1.2.3.4"}
+            "eip", EIP, name="flow-eip", auto_created=True, detail={"address": "10.2.3.4"}
         )
         self.ledger.bind("eip", EIP, APP, detail={"provenance": "bind_supabase_eip"})
         row = self.ledger.get("eip", EIP)
         self.assertTrue(row["auto_created"])  # flow-created stays flow-created
         self.assertEqual(row["application_id"], APP)
-        self.assertEqual(row["detail"]["address"], "1.2.3.4")
+        self.assertEqual(row["detail"]["address"], "10.2.3.4")
         self.ledger.bind("eip", "22222222-2222-4222-8222-222222222222", APP)
         self.assertFalse(
             self.ledger.get("eip", "22222222-2222-4222-8222-222222222222")["auto_created"]
@@ -187,7 +187,7 @@ class HookRecordingTests(unittest.IsolatedAsyncioTestCase):
         koocli.call = AsyncMock(
             side_effect=[
                 {"publicips": [{"id": "baseline-other"}]},
-                {"publicip": {"id": EIP, "public_ip_address": "1.2.3.4", "alias": "eip-1"}},
+                {"publicip": {"id": EIP, "public_ip_address": "10.2.3.4", "alias": "eip-1"}},
                 {"publicip": {"id": EIP}},
             ]
         )
@@ -207,7 +207,7 @@ class HookRecordingTests(unittest.IsolatedAsyncioTestCase):
         )
         row = self.ledger_().get("eip", EIP)
         self.assertTrue(row["auto_created"])
-        self.assertEqual(row["detail"]["address"], "1.2.3.4")
+        self.assertEqual(row["detail"]["address"], "10.2.3.4")
         self.assertEqual(row["detail"]["billing_method"], "bandwidth")
 
     def ledger_(self):

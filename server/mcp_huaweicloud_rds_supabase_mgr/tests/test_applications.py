@@ -31,7 +31,7 @@ REAL_RECORD = {
     "ram": 4,
     "private_ip": "192.168.0.112",
     "traffic_vip": "192.168.0.252",
-    "direct_eip": "123.60.101.251",
+    "direct_eip": "10.60.101.251",
     "port": 8443,
     "availability_zone": "cn-east-3a",
     "az_details": [{"code": "cn-east-3a", "description": "可用区1"}],
@@ -97,7 +97,7 @@ class ApplicationListTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["mode"], "Single")
         self.assertEqual(row["port"], 8443)
         self.assertEqual(row["flavor_ref"], "rds.supabase.n1.large.2")
-        self.assertEqual(row["public_ip"], "123.60.101.251")
+        self.assertEqual(row["public_ip"], "10.60.101.251")
         self.assertNotIn("direct_eip", row)
         self.assertEqual(row["created_time"], rfc3339(1794025857392))
         self.assertEqual(row["updated_time"], rfc3339(1794403200116))
@@ -214,7 +214,7 @@ REAL_DETAIL = {
     "manage_ip": "172.16.1.75",
     "private_ip": "192.168.0.112",
     "traffic_vip": "192.168.0.252",
-    "direct_eip": "123.60.101.251",
+    "direct_eip": "10.60.101.251",
     "dnat": {"enabled": False},
     "vpc_id": "fff3b97c-8821-44e5-b16e-788a745292f0",
     "subnet_id": "52ba0d87-b803-4273-8e8e-332dde4fa19d",
@@ -255,7 +255,7 @@ class ApplicationDetailTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["private_ip"], "192.168.0.112")
         self.assertEqual(row["traffic_vip"], "192.168.0.252")
         self.assertEqual(row["manage_ip"], "172.16.1.75")
-        self.assertEqual(row["public_ip"], "123.60.101.251")
+        self.assertEqual(row["public_ip"], "10.60.101.251")
         self.assertNotIn("direct_eip", row)
         self.assertIsNone(row["remark"])
         self.assertEqual(row["created_time"], rfc3339(1794025857392))

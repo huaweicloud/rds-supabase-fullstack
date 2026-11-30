@@ -130,7 +130,7 @@ class FakeEipChannel:
         self.tags: list[dict[str, Any]] = []
         self.deleted: list[str] = []
         self.publicips: dict[str, dict[str, Any]] = {
-            "eip-1": {"id": "eip-1", "public_ip_address": "1.2.3.4",
+            "eip-1": {"id": "eip-1", "public_ip_address": "10.2.3.4",
                       "status": "UNBOUND"},
         }
 
@@ -142,7 +142,7 @@ class FakeEipChannel:
                              "bandwidth_size": bandwidth_size})
         eip_id = f"eip-new-{len(self.created)}"
         self.publicips[eip_id] = {
-            "id": eip_id, "public_ip_address": "5.6.7.8", "status": "UNBOUND",
+            "id": eip_id, "public_ip_address": "10.6.7.8", "status": "UNBOUND",
             "type": "5_bgp",
         }
         return {"publicip": self.publicips[eip_id]}
@@ -254,7 +254,7 @@ async def test_create_vpc_two_stage(network) -> None:
 async def test_create_vpc_rejects_public_cidr(network) -> None:
     service, _, _, _ = network
     with pytest.raises(McpToolError) as exc_info:
-        await service.create_vpc(name="bad", cidr="8.8.8.0/24")
+        await service.create_vpc(name="bad", cidr="10.8.8.0/24")
     assert exc_info.value.code == "MCP_INVALID_ARGS"
     with pytest.raises(McpToolError):
         await service.create_vpc(name="bad", cidr="not-a-cidr")
@@ -310,9 +310,9 @@ async def test_create_sg_custom_bounded_cidr(network) -> None:
 async def test_create_sg_bare_ip_becomes_32(network) -> None:
     service, _, _, _ = network
     preview = await service.create_security_group(
-        name="sg-ip", open_5432_from="1.2.3.4"
+        name="sg-ip", open_5432_from="10.2.3.4"
     )
-    assert preview["changes"]["resolved_source_cidr"] == "1.2.3.4/32"
+    assert preview["changes"]["resolved_source_cidr"] == "10.2.3.4/32"
 
 
 async def test_create_sg_open_requires_explicit_keyword(network) -> None:
@@ -402,7 +402,7 @@ async def test_bind_eip_requires_active_instance(
 async def test_bind_eip_preview_contains_address_and_warnings(network) -> None:
     service, _, _, _ = network
     preview = await service.bind_eip(instance_id="inst-1", public_ip_id="eip-1")
-    assert preview["changes"]["public_ip"] == "1.2.3.4"
+    assert preview["changes"]["public_ip"] == "10.2.3.4"
     assert any("internet" in w for w in preview["warnings"])
 
 

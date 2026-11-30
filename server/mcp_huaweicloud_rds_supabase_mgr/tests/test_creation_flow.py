@@ -222,7 +222,7 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
             network=self.network,
             koocli=self.koocli,
             plans=self.plans,
-            detector=lambda: "1.2.3.4/32",
+            detector=lambda: "10.2.3.4/32",
         )
 
     def push_subnets(self):
@@ -237,9 +237,9 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
     def test_default_detector_uses_network_discovery(self):
         with patch(
             "mcp_huaweicloud_rds_supabase_mgr.service.instance_catalog.NetworkDiscovery._detect_access_cidr",
-            return_value="9.9.9.9/32",
+            return_value="10.9.9.9/32",
         ):
-            self.assertEqual(self.flow._detect_egress(), "9.9.9.9/32")
+            self.assertEqual(self.flow._detect_egress(), "10.9.9.9/32")
 
     async def test_manage_type_mismatch_rejected_before_any_call(self):
         with self.assertRaises(McpToolError) as ctx:
@@ -283,7 +283,7 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
             network=self.network,
             koocli=self.koocli,
             plans=self.plans,
-            detector=lambda: "1.2.3.4/32",
+            detector=lambda: "10.2.3.4/32",
             obs=FakeObs(obs_result),
         )
 
@@ -350,7 +350,7 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
             network=self.network,
             koocli=self.koocli,
             plans=self.plans,
-            detector=lambda: "1.2.3.4/32",
+            detector=lambda: "10.2.3.4/32",
             obs=failing,
         )
         preview = await flow.with_new_instance("new-obs")
@@ -374,7 +374,7 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["scenario"], "newly_instance")
         self.assertEqual(
             result["security_group_plan"]["application_group"],
-            {"name": "supabase-app-sg", "ingress": {"port": 8443, "cidr": "1.2.3.4/32"}},
+            {"name": "supabase-app-sg", "ingress": {"port": 8443, "cidr": "10.2.3.4/32"}},
         )
         self.assertEqual(
             result["security_group_plan"]["database_group"],
@@ -452,7 +452,7 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
             [
                 {
                     "group_id": APP_GROUP,
-                    "source_cidr": "1.2.3.4/32",
+                    "source_cidr": "10.2.3.4/32",
                     "port": 8443,
                     "direction": "ingress",
                     "protocol": "tcp",
@@ -519,7 +519,7 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
             [
                 {
                     "group_id": APP_GROUP,
-                    "source_cidr": "1.2.3.4/32",
+                    "source_cidr": "10.2.3.4/32",
                     "port": 8443,
                     "direction": "ingress",
                     "protocol": "tcp",
@@ -567,9 +567,9 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(McpToolError) as ctx:
                 await self.flow._ingress_cidr(bad)
             self.assertEqual(ctx.exception.code, "MCP_INVALID_ARGS")
-        self.assertEqual(await self.flow._ingress_cidr("203.0.113.0/24"), "203.0.113.0/24")
+        self.assertEqual(await self.flow._ingress_cidr("10.0.113.0/24"), "10.0.113.0/24")
         self.assertEqual(await self.flow._ingress_cidr("open"), "0.0.0.0/0")
-        self.assertEqual(await self.flow._ingress_cidr("auto"), "1.2.3.4/32")
+        self.assertEqual(await self.flow._ingress_cidr("auto"), "10.2.3.4/32")
         self.assertEqual(self.koocli.calls, [])
 
     async def test_detector_failure_blocks_auto(self):
@@ -592,7 +592,7 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
         self.push_subnets()
         with self.assertRaises(McpToolError) as ctx:
             await self.flow.with_new_instance(
-                "new", public_access_cidr="203.0.113.0/24", confirm=True, plan_id=preview["plan_id"]
+                "new", public_access_cidr="10.0.113.0/24", confirm=True, plan_id=preview["plan_id"]
             )
         self.assertEqual(ctx.exception.code, "MCP_GUARDRAIL_BLOCKED")
         self.assertEqual(self.network.groups, [])
@@ -669,7 +669,7 @@ class NetworkNowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_add_rule_now_posts_native_rule_body(self):
         self.koocli.push({"security_group_rule": {"id": "r-1", "security_group_id": APP_GROUP}})
-        rule = await self.network.add_rule_now(APP_GROUP, "192.0.2.0/24", 8443)
+        rule = await self.network.add_rule_now(APP_GROUP, "10.0.2.0/24", 8443)
         self.assertEqual(rule["id"], "r-1")
         self.assertEqual(
             self.koocli.last(),
@@ -683,7 +683,7 @@ class NetworkNowTests(unittest.IsolatedAsyncioTestCase):
                         "ethertype": "IPv4",
                         "protocol": "tcp",
                         "multiport": "8443",
-                        "remote_ip_prefix": "192.0.2.0/24",
+                        "remote_ip_prefix": "10.0.2.0/24",
                         "action": "allow",
                         "priority": 1,
                     }
@@ -703,16 +703,16 @@ class NetworkNowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.koocli.last()[2]["security_group_rule"]["ethertype"], "IPv6")
 
     async def test_add_rule_now_rejects_world_and_bad_arguments(self):
-        for source in ("0.0.0.0/0", "::/0", "192.0.2.0/33", "invalid"):
+        for source in ("0.0.0.0/0", "::/0", "10.0.2.0/33", "invalid"):
             with self.assertRaises(McpToolError) as ctx:
                 await self.network.add_rule_now(APP_GROUP, source, 8443)
             self.assertEqual(ctx.exception.code, "MCP_INVALID_ARGS")
         for args in (
-            (APP_GROUP, "192.0.2.0/24", 8443, "in"),
-            (APP_GROUP, "192.0.2.0/24", 8443, "ingress", "icmp"),
-            ("not-a-uuid", "192.0.2.0/24", 8443),
-            (APP_GROUP, "192.0.2.0/24", "8443"),
-            (APP_GROUP, "192.0.2.0/24", 0),
+            (APP_GROUP, "10.0.2.0/24", 8443, "in"),
+            (APP_GROUP, "10.0.2.0/24", 8443, "ingress", "icmp"),
+            ("not-a-uuid", "10.0.2.0/24", 8443),
+            (APP_GROUP, "10.0.2.0/24", "8443"),
+            (APP_GROUP, "10.0.2.0/24", 0),
         ):
             with self.assertRaises(McpToolError) as ctx:
                 await self.network.add_rule_now(*args)
@@ -846,7 +846,7 @@ class PasswordComplexityTests(unittest.IsolatedAsyncioTestCase):
             network=self.network,
             koocli=self.koocli,
             plans=PlanStore(Path(self.tmp.name) / "plans.db"),
-            detector=lambda: "1.2.3.4/32",
+            detector=lambda: "10.2.3.4/32",
         )
         self.requests = Path(self.tmp.name) / "requests.json"
         self.requests.write_text(

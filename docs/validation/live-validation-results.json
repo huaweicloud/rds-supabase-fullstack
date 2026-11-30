@@ -1,6 +1,6 @@
 {
   "date": "2026-11-04",
-  "instance": "http://60.204.240.112:8443",
+  "instance": "http://127.0.0.1:8443",
   "transport": "stdio (both servers)",
   "ts_server": {
     "name": "rds-supabase-mcp",

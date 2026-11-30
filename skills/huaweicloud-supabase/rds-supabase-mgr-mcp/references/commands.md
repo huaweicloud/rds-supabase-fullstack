@@ -29,7 +29,7 @@
 |---|---|---|
 | `create_supabase_with_new_instance` | 新建实例场景创建（推荐） | DANGEROUS |
 | `create_supabase_link_exist_instance` | 挂载已有实例创建应用 | DANGEROUS |
-| `create_supabase_eip` | EIP 空闲优先采购（按需计费固定；计费方式 bandwidth/traffic 与带宽大小均由用户决策，收费项） | DANGEROUS |
+| `create_supabase_eip` | EIP 空闲优先购买（按需计费固定；计费方式 bandwidth/traffic 与带宽大小均由用户决策，收费项） | DANGEROUS |
 | `create_supabase_new_obs` | 新建私有 OBS 桶 | DANGEROUS |
 
 **绑定与变更（含安全组工具：`list_supabase_security_groups`、`show_supabase_security_group`、`create_supabase_security_group`、`add_supabase_security_group_rule`、`delete_supabase_security_group_rule`、`delete_supabase_security_group`、`change_supabase_security_group`）**

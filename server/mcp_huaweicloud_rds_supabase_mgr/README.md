@@ -8,7 +8,7 @@
 
 ## 概述
 
-该服务把华为云 RDS Supabase 应用的全生命周期管理能力封装为 MCP 工具，覆盖创建编排与场景化创建（托管实例两种来源）、网络与安全组规格、EIP 采购与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置、API Key 交付、包周期订单、应用启停与重启（应用与托管实例两层）、安全组绑定修改、SSL/密码/安全组规则等日常变更以及变更与删除，供 AgentArts 及其他 MCP 客户端调用；凭据一律经华为云 SDK Core 签名注入；stdio 与 Streamable HTTP 两种传输共用同一套工具、安全护栏与输出协议。写操作一律以预览/确认双段执行，敏感字段经本地请求文件承载，不进入对话；需要全局只读拦截时由客户经 `HUAWEICLOUD_MCP_READ_ONLY` 按安全场景自行开启（默认关闭）。发现与编排结果附图表化输出（visual），供直接查阅。本服务仅覆盖管理面（control plane），不执行 SQL 与数据操作；数据面由独立服务 `server/mcp_huaweicloud_rds_supabase` 承担，两者分开交付、互不替换。
+该服务把华为云 RDS Supabase 应用的全生命周期管理能力封装为 MCP 工具，覆盖创建编排与场景化创建（托管实例两种来源）、网络与安全组规格、EIP 购买与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置、API Key 交付、包周期订单、应用启停与重启（应用与托管实例两层）、安全组绑定修改、SSL/密码/安全组规则等日常变更以及变更与删除，供 AgentArts 及其他 MCP 客户端调用；凭据一律经华为云 SDK Core 签名注入；stdio 与 Streamable HTTP 两种传输共用同一套工具、安全护栏与输出协议。写操作一律以预览/确认双段执行，敏感字段经本地请求文件承载，不进入对话；需要全局只读拦截时由客户经 `HUAWEICLOUD_MCP_READ_ONLY` 按安全场景自行开启（默认关闭）。发现与编排结果附图表化输出（visual），供直接查阅。本服务仅覆盖管理面（control plane），不执行 SQL 与数据操作；数据面由独立服务 `server/mcp_huaweicloud_rds_supabase` 承担，两者分开交付、互不替换。
 
 
 ## 分类
@@ -28,7 +28,7 @@
   - VPC/子网选址：空闲 IP 优选、无网络给默认推荐
   - 专用组建组与规则、双标签防护（AUTO_CREATE/USE_FOR）、入方向来源三选一
   - 安全组换绑：应用/托管实例/待挂载实例三目标，多组全量替换
-- **EIP**：空闲优先采购（按需、全动态 BGP 独享带宽）；绑定三重校验（in32 应用 ID、归属、格式）
+- **EIP**：空闲优先购买（按需、全动态 BGP 独享带宽）；绑定三重校验（in32 应用 ID、归属、格式）
 - **SSL 证书**
   - 账号已有证书盘点（SCM 全局服务）
   - 两段式购买与申请：免费档 DV_SSL_CERT_BASIC 推荐；纯 EIP 公网 IP 证书仅文件验证
@@ -99,7 +99,7 @@
 | `plan_supabase_ssl` | SSL 切换前规划评估 | READ | - |
 | `list_ssl_certificates` | 盘点已有 SSL 证书 | READ | - |
 | `purchase_supabase_ssl_cert` | 两段式购买并申请证书 | DANGEROUS | - |
-| `create_supabase_eip` | EIP 空闲优先采购 | WRITE | [CreatePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=CreatePublicip) |
+| `create_supabase_eip` | EIP 空闲优先购买 | WRITE | [CreatePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=CreatePublicip) |
 | `bind_supabase_eip` | EIP 首次绑定（应用级 public-eip） | WRITE | [SwitchSupabaseApplicationEipBind](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationEipBind) |
 | `create_supabase_new_obs` | 新建私有 OBS 桶 | WRITE | `KooCLI OBS mb` |
 | `change_supabase_eip` | 绑定或解绑 EIP | WRITE | [SwitchSupabaseApplicationEipBind](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationEipBind) |
@@ -410,7 +410,7 @@ uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000
    参数交用户核对 → 相同参数 `confirm=true` + `plan_id` 提交。
 4. 用返回的工作流 ID 调用 `show_supabase_creation_progress`（或
    `show_operation_job_status` / `wait_operation_job_complete` 有界等待）到终态。
-5. 回查 `show_supabase_application`：公网未开通时按场景三执行 EIP 采购与绑定并
+5. 回查 `show_supabase_application`：公网未开通时按场景三执行 EIP 购买与绑定并
    同步 `api_external_url`，再以 `list_supabase_api_keys` +
    `deliver_supabase_api_key` 交付接入信息。
 
@@ -453,7 +453,7 @@ uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000
   请求一次提交。
 
 编排同时输出两个意图独立模块：**公网访问（EIP）** 给出购买基线（按需购买、全动态 BGP
-按需计费固定（不支持包周期）+全动态 BGP 独享带宽——**计费方式由用户按场景选择**（bandwidth 按带宽计费 / traffic 按流量计费，单 EIP 峰值上限 300Mbps）、**带宽大小由用户决策**，采购前展示收费标准：带宽费/流量费+IP 保有费，官方示例 6Mbps≈0.565 元/小时 / 0.64 元/GB / 0.02 元/小时保有，精确单价以官网价格详情为准）与绑定、`api_external_url` 同步步骤；**SSL 配置** 给出
+按需计费固定（不支持包周期）+全动态 BGP 独享带宽——**计费方式由用户按场景选择**（bandwidth 按带宽计费 / traffic 按流量计费，单 EIP 峰值上限 300Mbps）、**带宽大小由用户决策**，购买前展示收费标准：带宽费/流量费+IP 保有费，官方示例 6Mbps≈0.565 元/小时 / 0.64 元/GB / 0.02 元/小时保有，精确单价以官网价格详情为准）与绑定、`api_external_url` 同步步骤；**SSL 配置** 给出
 证书获取三路径——复用已有证书（`list_ssl_certificates` 盘点）、购买新证书
 （`purchase_supabase_ssl_cert`，推荐，免费档 DV_SSL_CERT_BASIC、付费档生成待支付订单）、
 导入自有证书。纯 EIP 公网 IP 证书仅支持文件验证。输出为步骤编号的创建流程与创建后动作
@@ -509,10 +509,10 @@ URL/JSON 转义与人工抄录错误——预览时若含字母/数字/`-`/`_` �
 
 ### 场景三：EIP 创建与绑定
 
-**采购**：`create_supabase_eip` 空闲优先（`prefer_idle=true`）——先列出未绑定 EIP
+**购买**：`create_supabase_eip` 空闲优先（`prefer_idle=true`）——先列出未绑定 EIP
 供用户选定，选定后直接用于绑定、不新建；无空闲时新建：按需计费固定（不支持
 包周期）、全动态 BGP（`publicip.type=5_bgp`）、独享带宽（`share_type=PER`）
-按需计费固定——计费方式（bandwidth 按带宽 / traffic 按流量，无默认由用户按场景选择）与带宽大小（bandwidth 5-1000 / traffic 5-300 峰值）均由用户决策；收费（带宽费/流量费+IP 保有费）在采购前展示并确认，并自动添加 USAGE_FOR 标签。提交响应丢失时先按基线差集+参数匹配实查核对——确认已创建直接返回实际结果（`reconciliation.verified`）、实查未发现报 `verified_absent`、多候选报 `ambiguous_candidates` 不自动归属、实查不可读才报 `submission_unknown`；标签写入失败降级为 `tag_warning` 不影响创建结果。
+按需计费固定——计费方式（bandwidth 按带宽 / traffic 按流量，无默认由用户按场景选择）与带宽大小（bandwidth 5-1000 / traffic 5-300 峰值）均由用户决策；收费（带宽费/流量费+IP 保有费）在购买前展示并确认，并自动添加 USAGE_FOR 标签。提交响应丢失时先按基线差集+参数匹配实查核对——确认已创建直接返回实际结果（`reconciliation.verified`）、实查未发现报 `verified_absent`、多候选报 `ambiguous_candidates` 不自动归属、实查不可读才报 `submission_unknown`；标签写入失败降级为 `tag_warning` 不影响创建结果。
 
 **绑定（首次）**：`bind_supabase_eip` 执行三重校验——`instance_id` 必须为 in32 结尾的
 Supabase 应用 ID 且真实存在（以应用详情接口核对）、`public_ip_id` 为规范 UUID、`public_ip`

@@ -142,11 +142,11 @@ SKILL.md 教链路；本文件存细节。每个场景给出"步骤/工具/参�
 
 基线输出结构：托管来源两决策 → 三必选模块（Supabase 基本信息/托管实例/网络控制，各注明所依赖的发现工具）→ OBS 关键可选模块（needs_storage 答复后给复用/新建两方案）→ SSL 配置与公网访问（EIP）两个独立模块（needs_ssl/needs_public_access 答复后输出：SSL 给证书获取三路径——复用 `list_ssl_certificates`/购买 `purchase_supabase_ssl_cert` 推荐/导入自有，免费档 DV_SSL_CERT_BASIC；公网给 EIP 购买基线：按需计费固定（不支持包周期）+全动态 BGP 独享带宽；计费方式（bandwidth 按带宽/traffic 按流量）与带宽大小均由用户决策（无默认），基线附收费标准（官方示例：bandwidth 6Mbps≈0.565 元/小时、traffic 0.64 元/GB、IP 保有费 0.02 元/小时；traffic 单 EIP 峰值上限 300Mbps））→ 步骤化 creation_flow → 创建后动作（SSL 分支 `list_ssl_certificates`→`purchase_supabase_ssl_cert`→`change_supabase_ssl`）→ decision_points → 秘密边界。实际创建 1:1 严格按 creation_flow 执行，不偏离目标与计划。
 
-## 场景四：公网开通（EIP 采购与绑定）
+## 场景四：公网开通（EIP 购买与绑定）
 
 | 步骤 | 工具 | 关键参数 | 校验点 |
 |---|---|---|---|
-| 1. 采购 | `create_supabase_eip` | prefer_idle=true、billing_method=<bandwidth/traffic 用户按场景选>、bandwidth_size_mbps=<用户决策：bandwidth 5-1000 计费尺寸 / traffic 5-300 峰值限速> | 空闲优先：列出未绑定 EIP 供用户选定；无空闲按需新建（**计费方式与大小先问用户并展示收费标准再执行**——bandwidth 带宽费=峰值×时长不限流量[官方示例 6Mbps≈0.565 元/小时]、traffic 流量费按出云 GB[官方示例 0.64 元/GB，单 EIP 峰值上限 300Mbps]，另含 IP 保有费[未绑定时官方示例 0.02 元/小时]；全动态 BGP+独享+自动添加 USAGE_FOR 标签） |
+| 1. 购买 | `create_supabase_eip` | prefer_idle=true、billing_method=<bandwidth/traffic 用户按场景选>、bandwidth_size_mbps=<用户决策：bandwidth 5-1000 计费尺寸 / traffic 5-300 峰值限速> | 空闲优先：列出未绑定 EIP 供用户选定；无空闲按需新建（**计费方式与大小先问用户并展示收费标准再执行**——bandwidth 带宽费=峰值×时长不限流量[官方示例 6Mbps≈0.565 元/小时]、traffic 流量费按出云 GB[官方示例 0.64 元/GB，单 EIP 峰值上限 300Mbps]，另含 IP 保有费[未绑定时官方示例 0.02 元/小时]；全动态 BGP+独享+自动添加 USAGE_FOR 标签） |
 | 2. 绑定 | `bind_supabase_eip` | instance_id、public_ip_id、public_ip | 三重校验全过：in32 结尾应用 ID 且真实存在（应用详情接口核对）、UUID 规范、IPv4 合法；仅未绑定应用的首次绑定，经应用级 public-eip 接口 |
 | 3. 同步 URL | `update_supabase_auth_config` | 请求文件别名只含 api_external_url | 拼装的公网访问地址；预览→确认→查任务→回查 |
 | 4. 探活 | 本地 curl | 访问地址 | 任何状态码都算网络可达；不通查安全组规则与 EIP |

@@ -1,7 +1,7 @@
 ---
 name: rds-supabase-mgr-mcp
 description: |
-  通过管理面 MCP（mcp-huaweicloud-rds-supabase-mgr，58 个工具）管理华为云 RDS Supabase 应用全生命周期：创建前置编排与参数基线、新建实例或挂载已有 PostgreSQL 实例创建应用、EIP 采购与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置（邮箱/GitHub）、API Key 查询与受控交付、包周期订单支付与取消、SSL/密码/安全组日常变更、安全组绑定修改（应用/托管实例/待挂载实例三目标，多组全量替换）、应用与托管实例启停与重启（托管实例详情查询，启停/重启目标强制解析自应用 managed_instance，不接受裸 instance_id）、应用删除与托管实例彻底收尾、删除后关联资源清理（EIP 释放、OBS 桶删除、应用数据目录清理）与资源清理保留场景（残留盘点、一键清理、资源记录全流程记录）。Use when：从零创建一个能公网访问的 RDS Supabase 应用；挂载已有 PG 实例创建应用；生成创建编排与参数基线；采购并绑定 EIP 开通公网；购买或复用 SSL 证书并开启 HTTPS；对接或轮换 OBS 存储桶；配置邮箱或 GitHub 登录；查询接入信息与交付 API Key；支付或取消包周期订单；修改应用密码、重置 Key、开关 SSL、调整安全组规则或换绑安全组；启动、停止或重启应用（低峰期执行，任务跟踪至终态）；查询托管实例状态、启停或重启托管实例（先启实例再启应用）；删除应用并清理托管实例与安全组；应用删除后清理关联 EIP、OBS 桶或应用数据目录（按需显式使用或随删除流程联动触发）；下线时盘点残留并一键/分项清理（资源记录圈定范围，含高危计费提醒与安全组保留约束）。NOT for: 库内 SQL 与数据操作（路由到数据面 MCP server/mcp_huaweicloud_rds_supabase）；不经本 MCP 的直接 hcloud/KooCLI 云运维（仅 0.0.0.0/0 全网入方向例外与安装期使用）；SQL 查询、表结构变更与数据迁移本技能不做。
+  通过管理面 MCP（mcp-huaweicloud-rds-supabase-mgr，58 个工具）管理华为云 RDS Supabase 应用全生命周期：创建前置编排与参数基线、新建实例或挂载已有 PostgreSQL 实例创建应用、EIP 购买与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置（邮箱/GitHub）、API Key 查询与受控交付、包周期订单支付与取消、SSL/密码/安全组日常变更、安全组绑定修改（应用/托管实例/待挂载实例三目标，多组全量替换）、应用与托管实例启停与重启（托管实例详情查询，启停/重启目标强制解析自应用 managed_instance，不接受裸 instance_id）、应用删除与托管实例彻底收尾、删除后关联资源清理（EIP 释放、OBS 桶删除、应用数据目录清理）与资源清理保留场景（残留盘点、一键清理、资源记录全流程记录）。Use when：从零创建一个能公网访问的 RDS Supabase 应用；挂载已有 PG 实例创建应用；生成创建编排与参数基线；购买并绑定 EIP 开通公网；购买或复用 SSL 证书并开启 HTTPS；对接或轮换 OBS 存储桶；配置邮箱或 GitHub 登录；查询接入信息与交付 API Key；支付或取消包周期订单；修改应用密码、重置 Key、开关 SSL、调整安全组规则或换绑安全组；启动、停止或重启应用（低峰期执行，任务跟踪至终态）；查询托管实例状态、启停或重启托管实例（先启实例再启应用）；删除应用并清理托管实例与安全组；应用删除后清理关联 EIP、OBS 桶或应用数据目录（按需显式使用或随删除流程联动触发）；下线时盘点残留并一键/分项清理（资源记录圈定范围，含高危计费提醒与安全组保留约束）。NOT for: 库内 SQL 与数据操作（路由到数据面 MCP server/mcp_huaweicloud_rds_supabase）；不经本 MCP 的直接 hcloud/KooCLI 云运维（仅 0.0.0.0/0 全网入方向例外与安装期使用）；SQL 查询、表结构变更与数据迁移本技能不做。
   Triggers: create supabase app, bind eip, ssl cert, obs bucket, api key delivery, supabase cleanup, 华为云 supabase 应用管理
 version: "2.18.0"
 tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
@@ -19,7 +19,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 
 - 创建前置编排：托管来源两种决策、三大必选参数模块与 OBS 桶存储对接（关键可选）实时固化、SSL 与公网 EIP 两个独立配置模块、步骤化创建流程；应用与实例规格分开单独询问——全部可售规格按规格类型（group_type 十大类）分组展示、实例默认推荐与应用同规格、磁盘类型带中文名与实时兼容清单。
 - 场景化创建：新建实例（推荐）或挂载已有 PostgreSQL 实例；专用安全组与 OBS 桶自动准备、参数回填注入、一次提交。
-- 公网开通：EIP 空闲优先采购、三重校验绑定、`api_external_url` 同步与探活验证。
+- 公网开通：EIP 空闲优先购买、三重校验绑定、`api_external_url` 同步与探活验证。
 - SSL 与 HTTPS：账号已有证书盘点（`list_ssl_certificates`）、两段式证书购买与申请（`purchase_supabase_ssl_cert`，免费档 DV_SSL_CERT_BASIC 推荐、付费档生成待支付订单、纯 EIP 公网 IP 证书仅文件验证）、SSL 开关变更。
 - OBS 存储对接：复用/新建两选择、临时凭证检测、桶与凭据变更轮换。
 - 认证与登录：注册开关、邮箱（SMTP）登录、GitHub OAuth 登录、确认邮件模板。
@@ -130,11 +130,11 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 
 **验证方式**：基线中存储、公网、HTTPS 等关键决策点均已明确；三大必选模块参数均来自实时发现而非写死。
 
-## 场景四：公网开通（EIP 采购与绑定）
+## 场景四：公网开通（EIP 购买与绑定）
 
 **触发**：应用已创建但 `public_ip` 为空（用户访问不了），或用户要求开通/变更公网访问。刚创建的应用没有公网地址，必须做完本场景才算可访问。
 
-1. **采购**：`create_supabase_eip(prefer_idle=true)` 空闲优先——先列出未绑定 EIP 供用户选定（选定后直接用于绑定、不新建）；无空闲时新建：**按需计费固定（不支持包周期）**、全动态 BGP（`type=5_bgp`）、独享带宽。**计费方式由用户按场景选择（无默认，缺失即拒）**：`bandwidth`（按带宽计费——带宽费=带宽峰值×时长、不限流量，流量大或访问量稳定场景更优；阶梯计费 0-5M 统一单价、超 5M 按 Mbps 计费，官方示例 6Mbps≈0.565 元/小时）/ `traffic`（按流量计费——流量费按出云流量 GB 计、入云不计，带宽仅作峰值限速，流量低或波动大场景更优；官方示例 0.64 元/GB；单 EIP 峰值上限 300Mbps、同账号区域峰值总和 ≤5Gbps）。**带宽大小由用户决策**（bandwidth 5-1000 计费尺寸 / traffic 5-300 峰值限速，无默认，缺失即拒）。两项均须采购前向用户**展示收费标准**并确认：费用 = 带宽费/流量费 + 弹性公网IP保有费（未绑定云资源且未释放时收取，官方示例 0.02 元/小时），精确单价以[官网价格详情](https://www.huaweicloud.com/pricing.html?tab=detail#/eip)为准（[场景](https://support.huaweicloud.com/price-eip/eip_billing_0005.html)/[收费标准](https://support.huaweicloud.com/price-eip/eip_billing_0007.html)）；自创建起持续计费直至释放。并自动添加 USAGE_FOR 标签标记来源与用途。提交响应丢失时工具会先按基线差集+参数匹配实查核对：确认已创建则直接返回实际结果（`reconciliation.verified`）；实查未发现报 `verified_absent`（可全新预览重试）；多候选报 `ambiguous_candidates`（不自动归属）；实查清单不可读才报 `submission_unknown`——标签写入失败仅降级为 `tag_warning` 不影响创建结果。
+1. **购买**：`create_supabase_eip(prefer_idle=true)` 空闲优先——先列出未绑定 EIP 供用户选定（选定后直接用于绑定、不新建）；无空闲时新建：**按需计费固定（不支持包周期）**、全动态 BGP（`type=5_bgp`）、独享带宽。**计费方式由用户按场景选择（无默认，缺失即拒）**：`bandwidth`（按带宽计费——带宽费=带宽峰值×时长、不限流量，流量大或访问量稳定场景更优；阶梯计费 0-5M 统一单价、超 5M 按 Mbps 计费，官方示例 6Mbps≈0.565 元/小时）/ `traffic`（按流量计费——流量费按出云流量 GB 计、入云不计，带宽仅作峰值限速，流量低或波动大场景更优；官方示例 0.64 元/GB；单 EIP 峰值上限 300Mbps、同账号区域峰值总和 ≤5Gbps）。**带宽大小由用户决策**（bandwidth 5-1000 计费尺寸 / traffic 5-300 峰值限速，无默认，缺失即拒）。两项均须购买前向用户**展示收费标准**并确认：费用 = 带宽费/流量费 + 弹性公网IP保有费（未绑定云资源且未释放时收取，官方示例 0.02 元/小时），精确单价以[官网价格详情](https://www.huaweicloud.com/pricing.html?tab=detail#/eip)为准（[场景](https://support.huaweicloud.com/price-eip/eip_billing_0005.html)/[收费标准](https://support.huaweicloud.com/price-eip/eip_billing_0007.html)）；自创建起持续计费直至释放。并自动添加 USAGE_FOR 标签标记来源与用途。提交响应丢失时工具会先按基线差集+参数匹配实查核对：确认已创建则直接返回实际结果（`reconciliation.verified`）；实查未发现报 `verified_absent`（可全新预览重试）；多候选报 `ambiguous_candidates`（不自动归属）；实查清单不可读才报 `submission_unknown`——标签写入失败仅降级为 `tag_warning` 不影响创建结果。
 2. **绑定（首次）**：`bind_supabase_eip(instance_id, public_ip_id, public_ip)` 三重校验——`instance_id` 必须为 in32 结尾的 Supabase 应用 ID 且真实存在（以应用详情接口核对，404 会明示核对源）、`public_ip_id` 为规范 UUID、`public_ip` 为合法 IPv4；仅运行中（normal）且无进行中操作、尚未绑定 EIP 的应用可首次绑定，经应用级 public-eip 接口提交（与 `change_supabase_eip` 同一后端契约）；已绑定应用更换或解绑须改用 `change_supabase_eip`。
 3. **同步 `api_external_url`**：公网地址变了，邮箱确认链接与 OAuth 回调都指向该 URL，不同步则登录链路是断的。把拼装的公网访问地址写入请求文件别名 → `update_supabase_auth_config` 预览 → 确认 → 查任务 → `show_supabase_auth_config` 回查不再是 localhost。
 4. **探活**：以 curl 探测访问地址（任何状态码都算网络可达）；不通回头查安全组规则与 EIP 绑定状态。
@@ -268,7 +268,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 | 契约 | 规则 |
 |---|---|
 | `charge_info`（实例计费） | 托管实例固定**按需计费**：仅 `{"charge_mode":"postPaid"}`（不支持包周期）；计费项=实例规格+存储空间（必选）+备份空间超出免费额度（存储容量 100%）部分，公网带宽/跨区域备份可选；按秒计费整点结算，自创建成功计费至删除——[计费规则](https://support.huaweicloud.com/price-rds-pg/rds_00_0005.html)，提交前展示给用户 |
-| EIP 带宽计费 | 新增 EIP 固定**按需计费**（不支持包周期）；**计费方式由用户按场景选择（无默认）**：`bandwidth` 按带宽计费（带宽费=峰值×时长、不限流量；阶梯计费，官方示例 6Mbps≈0.565 元/小时）/ `traffic` 按流量计费（出云流量按 GB、入云不计；官方示例 0.64 元/GB；单 EIP 峰值上限 300Mbps、区域峰值总和 ≤5Gbps）；费用另含 IP 保有费（未绑定且未释放时，官方示例 0.02 元/小时）；**带宽大小由用户决策**（bandwidth 5-1000 / traffic 5-300），采购前须展示收费标准——[场景](https://support.huaweicloud.com/price-eip/eip_billing_0005.html) [收费标准](https://support.huaweicloud.com/price-eip/eip_billing_0007.html)，精确单价以官网价格详情为准 |
+| EIP 带宽计费 | 新增 EIP 固定**按需计费**（不支持包周期）；**计费方式由用户按场景选择（无默认）**：`bandwidth` 按带宽计费（带宽费=峰值×时长、不限流量；阶梯计费，官方示例 6Mbps≈0.565 元/小时）/ `traffic` 按流量计费（出云流量按 GB、入云不计；官方示例 0.64 元/GB；单 EIP 峰值上限 300Mbps、区域峰值总和 ≤5Gbps）；费用另含 IP 保有费（未绑定且未释放时，官方示例 0.02 元/小时）；**带宽大小由用户决策**（bandwidth 5-1000 / traffic 5-300），购买前须展示收费标准——[场景](https://support.huaweicloud.com/price-eip/eip_billing_0005.html) [收费标准](https://support.huaweicloud.com/price-eip/eip_billing_0007.html)，精确单价以官网价格详情为准 |
 | `basic_config.time_zone` | 整段 `UTC-12:00`~`UTC+12:00`（25 个值，不支持半点与时区名），推荐 `UTC+08:00`（中国北京） |
 | `规格选择` | 应用与实例规格分开单独询问；实例按 group_type 十类分组展示全部可售规格，默认推荐与应用同规格；磁盘类型展示中文名与实时兼容规格类型（ESSD=极速型SSD、CLOUDSSD=SSD云盘、ULTRAHIGH=SSD、LOCALSSD=本地SSD） |
 | `enterprise_project_id` | 可选，仅企业项目账号填写：发现/编排实时返回企业项目列表（默认选中 default 项目）供选择；个人账号省略该字段，省略时归属由服务端决定 |

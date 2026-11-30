@@ -782,7 +782,7 @@ class RenderArrangementTests(unittest.TestCase):
             "share_type": "PER（独享带宽）",
             "type": "全动态 BGP（publicip.type=5_bgp）",
             "size_range_mbps": "5-1000",
-            "size_decision": "大小由用户决策（无默认推荐）——采购前向用户确认后填入 create_supabase_eip(bandwidth_size_mbps=<5-1000>)",
+            "size_decision": "大小由用户决策（无默认推荐）——购买前向用户确认后填入 create_supabase_eip(bandwidth_size_mbps=<5-1000>)",
         }
         out = visual.render_arrangement(result)
         self.assertIn("【EIP 购买基线】", out)

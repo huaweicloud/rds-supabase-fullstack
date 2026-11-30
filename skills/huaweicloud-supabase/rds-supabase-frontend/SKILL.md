@@ -1,6 +1,6 @@
 ---
 name: rds-supabase-frontend
-description: '触发场景：创建并部署、更新、回退和维护华为云 OBS 静态前端（入口域名直连桶或经 CDN 回源），接入已有华为云 RDS Supabase，或为这些任务准备构建环境。不用于其他托管平台、普通 UI/前端创建、通用 Node 环境准备、SSR 后端部署或数据库采购。
+description: '触发场景：创建并部署、更新、回退和维护华为云 OBS 静态前端（入口域名直连桶或经 CDN 回源），接入已有华为云 RDS Supabase，或为这些任务准备构建环境。不用于其他托管平台、普通 UI/前端创建、通用 Node 环境准备、SSR 后端部署或数据库购买。
   English triggers: deploy static site to obs, custom domain and cdn, https certificate, update rollback frontend release, supabase javascript backend integration, vite react build.'
 license: MIT
 version: "0.2.6"
@@ -54,7 +54,7 @@ endpoint 或 console 主机以 `.ulanqab.huawei.com` 结尾时读取 [内部云]
 
 ## 任务与工作流
 
-1. **确定范围。** 区分环境检查、安装/准备构建环境、创建并部署、只接入 Supabase、更新、回退及环境/服务维护。只接入后端不隐含采购资源；仅有访问 URL 而无源码/发布权限时完成只读诊断并列出缺项，不宣称已改造应用。
+1. **确定范围。** 区分环境检查、安装/准备构建环境、创建并部署、只接入 Supabase、更新、回退及环境/服务维护。只接入后端不隐含购买资源；仅有访问 URL 而无源码/发布权限时完成只读诊断并列出缺项，不宣称已改造应用。
 2. **识别应用与静态边界。** 创建/修改应用时读 [前端构建](references/frameworks.md)，先确认源码、框架、实际路由及产物能否独立静态服务。新项目未指定时使用 React＋Vite＋TypeScript；Vue、普通静态网站和已有静态导出沿用原方案。需要路径级改写、负向路径 4xx 或加速层缓存的站点必须选 `obs-cdn`；其余默认 `obs-domain`。SSR、服务端 API、运行时秘密需求单独说明；本 skill 不部署后端。
 3. **确定并核实构建环境。** 构建、工具缺失或维护时读 [构建环境](references/build-environment.md)，先确定产物来源或构建位置，再按项目约束检查该环境的 Node 与包管理器。优先复用已有构建产物或 CI；本地构建复用兼容的现有工具，版本不匹配时不自动安装、升级或切换本地 Node。OBS 仅接收静态产物。仅在查询/管理华为云资源时读 [认证](references/authentication.md) 和 [区域](references/regions.md)，核实账号归属、资源、部署权限、费用和已有记录。首次永久 AK/SK 默认通过已核实版本 DevKit 一次终端初始化；已有认证直接复用。OBS 项目已有 Supabase HTTPS URL/公开 Key，且本次仅检查后端接入时，不强制新增华为云 CLI 认证。
 4. **接入已有 Supabase。** 需要后端时读 [Supabase](references/supabase.md)，配置公开连接参数、真实 origin、回调、CORS 和 RLS。使用已核实的实际稳定入口配置回调；域名尚未就绪时先准备产物与本地预览，最终地址确定后更新配置并重新构建。没有安全可用的后端地址时，不扩张网络权限来掩盖缺项。

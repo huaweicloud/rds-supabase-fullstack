@@ -59,7 +59,10 @@ class ObsService:
         """Derive a DNS-safe bucket name: lowercase, [a-z0-9-] only, supabase- prefix, 3-63 chars."""
         slug = re.sub(r"[^a-z0-9-]+", "-", str(app_name).lower())
         slug = re.sub(r"-{2,}", "-", slug).strip("-")
-        name = ("supabase-" + slug)[:56].rstrip("-")
+        # Skip the prefix when the app name already carries it — a
+        # "supabase-" app name must not produce "supabase-supabase-...".
+        prefixed = slug if slug.startswith("supabase-") else "supabase-" + slug
+        name = prefixed[:56].rstrip("-")
         if len(name) < 3:
             name += "-obs"
         return name

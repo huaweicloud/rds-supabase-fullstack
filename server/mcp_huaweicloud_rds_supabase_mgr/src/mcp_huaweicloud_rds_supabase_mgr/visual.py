@@ -595,7 +595,7 @@ def _module_public_access(module):
         ]
     )
     if module.get("purchase") is not None:
-        rows.append(["采购", "", _clip(module.get("purchase"), 60)])
+        rows.append(["购买", "", _clip(module.get("purchase"), 60)])
     rows.append(["绑定", _clip(module.get("bind"), 60), _clip(module.get("post_bind"), 60)])
     return block("公网访问（EIP）", table(["项", "推荐", "说明"], rows))
 

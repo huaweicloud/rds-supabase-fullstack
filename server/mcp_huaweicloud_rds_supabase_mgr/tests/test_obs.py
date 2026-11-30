@@ -100,6 +100,8 @@ class ObsServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.service.bucket_name_for("My App!测试"), "supabase-my-app")
         self.assertEqual(self.service.bucket_name_for("ABC-def_1.2"), "supabase-abc-def-1-2")
         self.assertEqual(self.service.bucket_name_for("--My--App--"), "supabase-my-app")
+        # F-33: an app name that already carries the prefix must not double it.
+        self.assertEqual(self.service.bucket_name_for("supabase-app-1130"), "supabase-app-1130")
         for short in ("", "a", "!!"):
             name = self.service.bucket_name_for(short)
             self.assertRegex(name, r"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")
@@ -230,7 +232,7 @@ class ObsServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["mode"], "storage_options")
         self.assertEqual(result["reuse"]["buckets"], [])
         self.assertFalse(result["reuse"]["read_test"]["passed"])
-        self.assertEqual(result["new_bucket"]["spec"]["bucket_name"], "supabase-supabase-app")
+        self.assertEqual(result["new_bucket"]["spec"]["bucket_name"], "supabase-app")
 
     async def test_create_bucket_preview_makes_no_calls(self):
         result = await self.service.create_bucket("My App")

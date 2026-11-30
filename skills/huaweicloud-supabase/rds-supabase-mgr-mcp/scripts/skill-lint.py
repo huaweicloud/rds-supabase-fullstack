@@ -34,7 +34,7 @@ SCENARIOS = [
     "场景一：从零创建一个能访问的应用（新建实例，推荐）",
     "场景二：挂载已有 PG 实例创建应用",
     "场景三：创建前置编排与参数基线",
-    "场景四：公网开通（EIP 采购与绑定）",
+    "场景四：公网开通（EIP 购买与绑定）",
     "场景五：OBS 存储对接",
     "场景六：认证、登录与增强",
     "场景七：查询接入信息与密钥交付",
@@ -43,7 +43,7 @@ SCENARIOS = [
     "场景十：删除应用与彻底收尾",
     "排障与任务跟踪",
 ]
-JARGON_BLACKLIST = ("台账", "账本", "码道", "未决", "对账", "落盘", "兜底", "打标", "拉起",
+JARGON_BLACKLIST = ("台账", "账本", "码道", "未决", "对账", "落盘", "兜底", "打标", "拉起", "采购",
                     "硬试", "硬删", "话术", "顺带", "不许", "干净收尾", "闭环", "一句话")
 EXPECTED_REFERENCES = {"scenarios.md", "acceptance.md", "local-requests.md", "install.md", "commands.md"}
 VERSION_RE = re.compile(r"mcp_huaweicloud_rds_supabase_mgr\s*≥\s*(\d+)\.(\d+)\.(\d+)(?:a(\d+))?")

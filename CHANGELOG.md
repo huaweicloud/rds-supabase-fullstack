@@ -7,6 +7,12 @@ semantic versioning.
 
 ### Changed
 
+- Bucket-name derivation no longer double-prefixes: an application name that
+  already starts with `supabase-` keeps it as-is instead of producing
+  `supabase-supabase-...`, and the word 采购 (procurement-speak) is replaced
+  with 购买 across both servers' code, docs, and skills; the skill-lint
+  jargon blacklist now rejects 采购 to prevent recurrence.
+
 - Installation examples cover the portable mainstream MCP format, not just
   opencode: Method 1 now shows the `mcpServers` + `command`-string + `args` +
   `env` shape used by Claude Desktop, Claude Code, Cursor, Windsurf, Cline,

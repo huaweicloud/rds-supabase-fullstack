@@ -181,7 +181,7 @@ resolves it; with OpenCode as the example:
         "uvx",
         "mcp-huaweicloud-rds-supabase@latest"
       ],
-      "env": {
+      "environment": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
@@ -201,7 +201,7 @@ debugging, run from a checkout instead:
     "rds-supabase": {
       "command": ["uv", "--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase",
                   "run", "mcp-huaweicloud-rds-supabase"],
-      "env": {
+      "environment": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
@@ -225,6 +225,9 @@ For remote deployments or multiple clients sharing one server.
 git clone <repository URL>
 cd <repository>/server/mcp_huaweicloud_rds_supabase
 uv sync
+HUAWEICLOUD_MCP_RDS_SUPABASE_URL=<gateway-address> \
+HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY=<anon-key> \
+HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
 MCP_SERVER_HOST=0.0.0.0 MCP_SERVER_PORT=8000 \
 uv run mcp-huaweicloud-rds-supabase -t streamable-http
 ```
@@ -289,7 +292,7 @@ Fill the JSON configuration into the MCP client, add credentials, then use natur
     "rds-supabase": {
       "command": ["uv", "--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase",
                   "run", "mcp-huaweicloud-rds-supabase"],
-      "env": {
+      "environment": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"

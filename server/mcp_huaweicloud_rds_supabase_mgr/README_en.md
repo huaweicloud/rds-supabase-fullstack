@@ -355,7 +355,7 @@ published, or for local debugging, run from a checkout instead:
     "mcp_huaweicloud_rds_supabase_mgr": {
       "command": ["uv", "--directory", "<repo path>/server/mcp_huaweicloud_rds_supabase_mgr",
                   "run", "mcp-huaweicloud-rds-supabase-mgr"],
-      "env": {
+      "environment": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
         "HUAWEICLOUD_REGION": "<region>"
@@ -387,25 +387,22 @@ For remote deployments or multiple clients sharing one server.
 git clone <repository URL>
 cd <repository>/server/mcp_huaweicloud_rds_supabase_mgr
 uv sync
+HUAWEICLOUD_ACCESS_KEY=<AK> HUAWEICLOUD_SECRET_KEY=<SK> HUAWEICLOUD_REGION=<region> \
 uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # listens on port 8000 by default
 ```
 
 The MCP endpoint is http://127.0.0.1:8000/mcp (bound to `0.0.0.0:8000` by
 default; front it with HTTPS and client authentication in production).
 
-2. Configure the Agent (remote form)
+2. Configure the Agent (remote form; credentials ride the server process
+environment — see the launch command above)
 
 ```json
 {
   "mcpServers": {
     "mcp_huaweicloud_rds_supabase_mgr": {
       "type": "remote",
-      "url": "http://127.0.0.1:8000/mcp",
-      "env": [
-        "HUAWEICLOUD_ACCESS_KEY=xxxxx",
-        "HUAWEICLOUD_SECRET_KEY=xxxxx",
-        "HUAWEICLOUD_REGION=xxxxx"
-      ]
+      "url": "http://127.0.0.1:8000/mcp"
     }
   }
 }

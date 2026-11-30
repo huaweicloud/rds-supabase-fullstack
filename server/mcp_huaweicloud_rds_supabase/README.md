@@ -171,7 +171,7 @@ rules:
         "uvx",
         "mcp-huaweicloud-rds-supabase@latest"
       ],
-      "env": {
+      "environment": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
@@ -189,7 +189,7 @@ rules:
     "rds-supabase": {
       "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
                   "run", "mcp-huaweicloud-rds-supabase"],
-      "env": {
+      "environment": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
@@ -212,6 +212,9 @@ rules:
 git clone <源码仓库地址>
 cd <源码仓库>/server/mcp_huaweicloud_rds_supabase
 uv sync
+HUAWEICLOUD_MCP_RDS_SUPABASE_URL=<网关地址> \
+HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY=<anon-key> \
+HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
 MCP_SERVER_HOST=0.0.0.0 MCP_SERVER_PORT=8000 \
 uv run mcp-huaweicloud-rds-supabase -t streamable-http
 ```
@@ -272,7 +275,7 @@ uv run mcp-huaweicloud-rds-supabase -t streamable-http
     "rds-supabase": {
       "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
                   "run", "mcp-huaweicloud-rds-supabase"],
-      "env": {
+      "environment": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"

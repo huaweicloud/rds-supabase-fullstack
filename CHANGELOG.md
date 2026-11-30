@@ -7,6 +7,14 @@ semantic versioning.
 
 ### Changed
 
+- Client-configuration examples are corrected against the OpenCode schema
+  (verified live): local-server entries use `environment` — the `env` key is
+  silently dropped and every tool then fails on missing credentials; the
+  Streamable HTTP launch commands now inject credentials into the server
+  process environment, and the remote form no longer carries an env array
+  that OpenCode does not support; the bundled mgr example JSON is valid again
+  (trailing comma). Applies to both packages, zh and en.
+
 - Naming is unified on the package directory name: the MCP handshake
   `serverInfo.name` now reports `mcp_huaweicloud_rds_supabase_mgr`
   (`mcp_huaweicloud_rds_supabase` for the data plane), and every documented

@@ -284,7 +284,7 @@ rules:
     "mcp_huaweicloud_rds_supabase_mgr": {
       "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
                   "run", "mcp-huaweicloud-rds-supabase-mgr"],
-      "env": {
+      "environment": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
         "HUAWEICLOUD_REGION": "<区域>"
@@ -313,25 +313,21 @@ rules:
 git clone <源码仓库地址>
 cd <源码仓库>/server/mcp_huaweicloud_rds_supabase_mgr
 uv sync
+HUAWEICLOUD_ACCESS_KEY=<AK> HUAWEICLOUD_SECRET_KEY=<SK> HUAWEICLOUD_REGION=<区域> \
 uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000 端口
 ```
 
 服务启动后，MCP 端点地址为 http://127.0.0.1:8000/mcp（默认监听 `0.0.0.0:8000`；
 生产部署应在前置网关配置 HTTPS 与客户端鉴权）。
 
-2. 在 Agent 中配置 MCP（remote 形态）
+2. 在 Agent 中配置 MCP（remote 形态；凭据随服务进程环境注入，见上方启动命令）
 
 ```json
 {
   "mcpServers": {
     "mcp_huaweicloud_rds_supabase_mgr": {
       "type": "remote",
-      "url": "http://127.0.0.1:8000/mcp",
-      "env": [
-        "HUAWEICLOUD_ACCESS_KEY=xxxxx",
-        "HUAWEICLOUD_SECRET_KEY=xxxxx",
-        "HUAWEICLOUD_REGION=xxxxx"
-      ]
+      "url": "http://127.0.0.1:8000/mcp"
     }
   }
 }

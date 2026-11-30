@@ -91,8 +91,8 @@
 
 | 平面 | 服务 | 工具数 | 职责 | 参与时机 |
 |---|---|---|---|---|
-| 管理面（控制平面） | `mcp_server_rds_supabase_mgr` | 58 | 实例创建/选定、EIP/安全组/SSL 配置、API Key **受控交付**（值只写入受保护文件）、`update_supabase_auth_config` 回调配置、订单支付/取消、应用删除；两阶段确认 + 执行记录 | 步骤三动态启动；步骤八↻ 回调配置 |
-| 数据面（数据平面） | `mcp_server_rds_supabase` | 38 | `execute_sql` 单一事务（init.sql 五步部署的执行者）、结构/RLS/advisors 查询、认证用户管理、TypeScript 类型生成、存储配置；只读拦截/审计脱敏 | 步骤四动态安装（凭步骤三交付的网关 URL + 双钥） |
+| 管理面（控制平面） | `mcp_huaweicloud_rds_supabase_mgr` | 58 | 实例创建/选定、EIP/安全组/SSL 配置、API Key **受控交付**（值只写入受保护文件）、`update_supabase_auth_config` 回调配置、订单支付/取消、应用删除；两阶段确认 + 执行记录 | 步骤三动态启动；步骤八↻ 回调配置 |
+| 数据面（数据平面） | `mcp_huaweicloud_rds_supabase` | 38 | `execute_sql` 单一事务（init.sql 五步部署的执行者）、结构/RLS/advisors 查询、认证用户管理、TypeScript 类型生成、存储配置；只读拦截/审计脱敏 | 步骤四动态安装（凭步骤三交付的网关 URL + 双钥） |
 
 ### 技能（1 编排 + 6 专项）
 
@@ -121,7 +121,7 @@
 | ①环境检查与配置（environment_ready） | web-build | —（接入点缺失时经管理面 discover 解析） | 项目配置 + `secrets/`（0600、排除 Git） |
 | ②需求澄清与设计（requirements_confirmed） | web-build、function-graph（边界识别） | — | 需求摘要 · BaaS 能力清单 · 设计指标 · 费用预估 |
 | ③资源准备（instance_ready） | mgr-mcp（场景编排）、frontend（托管桶） | **管理面 MCP 动态启动**：应用创建/选定 · EIP · 安全组 · 双钥交付 | 网关 URL + 双钥（deliver → secrets/）· 桶就绪 |
-| ④数据面接入（mcp_connected） | rds-supabase-mcp（安装指南） | **数据面 MCP 动态安装**：get_project_url == 网关 · list_tables | 数据面连通（SUPABASE_URL/双钥注入） |
+| ④数据面接入（mcp_connected） | rds-supabase-mcp（安装指南） | **数据面 MCP 动态安装**：get_project_url == 网关 · list_tables | 数据面连通（HUAWEICLOUD_MCP_RDS_SUPABASE_URL/双钥注入） |
 | ⑤后端生成部署（backend_deployed） | **best-practices 强制门**、usage（消费视角）、rds-supabase-mcp（五步部署） | 数据面：execute_sql 单事务 → NOTIFY reload → advisors/REST 复核 | init.sql + teardown.sql 批次（sha256 留痕） |
 | ⑥前端生成（frontend_built） | **usage 强制门** | — | 源码 + 构建产物（仅 anon key 进产物） |
 | ⑦本地测试验证（local_verified） | web-build（L0 用例孵化） | 数据面（修复回路：增量批次重部署） | L0 测试报告（≥5 passed、零 failed） |

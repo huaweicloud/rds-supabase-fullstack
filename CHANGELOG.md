@@ -7,25 +7,103 @@ semantic versioning.
 
 ### Changed
 
+- Both MCP servers are realigned to the upstream `huaweicloud-mcp` development
+  specification (docs/development) as a preparation for contributing the two
+  packages upstream; PyPI publishing is discontinued and releases will be
+  handled by the upstream maintainers after the merge. Both packages reset to
+  **0.1.0** under the MIT license.
+  - Directory, module, distribution and entry names follow the upstream
+    convention: `server/mcp_huaweicloud_rds_supabase(_mgr)/` with
+    `src/mcp_huaweicloud_rds_supabase(_mgr)/` modules, distributions
+    `mcp-huaweicloud-rds-supabase(_mgr)`, single entry scripts of the same
+    name; the MCP server names become `huaweicloud-rds-supabase` and
+    `huaweicloud-rds-supabase-mgr`.
+  - pyproject files match the upstream template (dev group with
+    pytest/pytest-asyncio/pytest-cov/ruff/mypy, asyncio auto mode,
+    `--cov=src`, ruff with documented Chinese-text extensions, mypy strict
+    declared with the existing annotation backlog tracked for incremental
+    cleanup — the upstream RFS reference service carries the same gap).
+  - Management-plane internal state preservation: the tool modules moved from
+    `register(server)` closures to module-level `@mcp.tool()` decorators with
+    module-scoped service singletons, keeping the two-phase plan store alive
+    across calls; all 58 tool docstrings are rewritten in English
+    (Scenario/Args/Returns); `tests/conftest.py` adds the upstream `clean_env`
+    isolation fixture; SPDX headers added across both packages; two latent
+    bugs found by ruff (an undefined name in the instance catalog skip path
+    and loop-variable capture in batch workspace cleanup) are fixed.
+  - The product input-contract middleware stays ahead of the shared guardrail
+    pipeline — unknown argument names and values must never reach the
+    guardrails audit log — documented as a deliberate security extension for
+    upstream review.
+
+- The management-plane REST token transport is retired: the server always
+  signs requests through Huawei Cloud SDK Core (AK/SK, optional STS).
+  `client/rest.py` is removed (shared helpers moved to `client/endpoints.py`),
+  and with it the `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_TRANSPORT` switch and the
+  `HUAWEICLOUD_AUTH_TOKEN` credential become dead configuration and are
+  deleted everywhere (code, tests, docs, examples, skills).
+
+- Custom business environment variables are renamed to the upstream
+  `HUAWEICLOUD_MCP_<SERVICE>_` prefix: the management plane reads
+  `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_{ENDPOINT,ENABLE_WRITES,STATE_FILE,REQUESTS_FILE,ORDER_SERVICE_TYPE}`
+  and the data plane reads
+  `HUAWEICLOUD_MCP_RDS_SUPABASE_{URL,ANON_KEY,SERVICE_ROLE_KEY,AUTH_JWT_SECRET,WORKSPACE_PATH,TOOLS_CONFIG}`;
+  existing client configurations must switch to the new names.
+
+- `HUAWEICLOUD_MCP_READ_ONLY` defaults to `false` and is customer-controlled:
+  it is switched on by users for their own security scenarios, not prescribed
+  on first contact. All documentation and example configurations now reflect
+  this stance.
+
+- Installation channel for both servers is the repository checkout only
+  (`uv sync` + `uv run`, or `uv tool install ./server/...`); the
+  `publish-mcp-server-rds-supabase*.yml` workflows are removed and every
+  README / user guide / example config / skill reference is flipped from the
+  PyPI uvx channel to checkout-based runs. The data-plane READMEs are renamed
+  to the upstream bilingual convention (README.md Chinese + README_en.md
+  English), and the management-plane package no longer references the
+  companion skills anywhere (the skill-side documents keep referencing the
+  servers; the dependency direction is one-way).
+
+- Skill updates: `rds-supabase-mgr-mcp` **2.18.0**, `rds-supabase-mcp`
+  **2.8.0**, `rds-supabase-web-build` **0.12.6** — env-table and template
+  renames to the new variables, AK/SK-only credentials for the management
+  plane, checkout-based installation, and removal of the retired transport /
+  token guidance.
+
+### Removed
+
+- The two PyPI publish workflows (`publish-mcp-server-rds-supabase.yml`,
+  `publish-mcp-server-rds-supabase-mgr.yml`), the package-internal
+  `tests/test_skill_lint.py` (the skill ships its own lint), and the retired
+  REST-token example configuration.
+
+### Fixed
+
+- The management-plane MCP server name is corrected from
+  `huaweicloud-supabase` to `huaweicloud-rds-supabase-mgr`, and the
+  diagnostics self-version lookup now checks the canonical distribution name
+  first.
+
 - Management-plane MCP server published to PyPI as
   `mcp-server-huaweicloud-rds-supabase-mgr` **0.4.0** — the first public
   release (skill `rds-supabase-mgr-mcp` **2.17.0**). The distribution is
-  renamed from the local `mcp_server_supabase` name to the
+  renamed from the local `mcp_huaweicloud_rds_supabase_mgr` name to the
   huaweicloud-prefixed package, consistent with the data-plane naming; the
-  canonical entry `mcp-server-huaweicloud-rds-supabase-mgr` now matches the
-  package name for direct uvx runs, with the previous entry
-  `mcp-huaweicloud-rds-supabase-mgr` kept as an equivalent compatibility
-  alias. SDK constraint pins are removed in favor of the explicit
-  pyasn1>=0.6.4 supply-chain floor (mirrors the data-plane resolution); the
-  sdist is narrowed to the source tree and the two READMEs; the English
-  README becomes the PyPI landing page (repo-relative links absolutized);
-  the READMEs, example configs and the skill install reference are flipped
-  to the PyPI-first uvx channel with uv tool / pip / clone alternatives.
+  canonical entry `mcp-huaweicloud-rds-supabase-mgr` now matches the
+  package name for direct uvx runs, with the previous entry kept as an
+  equivalent compatibility alias. SDK constraint pins are removed in favor of
+  the explicit pyasn1>=0.6.4 supply-chain floor (mirrors the data-plane
+  resolution); the sdist is narrowed to the source tree and the two READMEs;
+  the English README becomes the PyPI landing page (repo-relative links
+  absolutized); the READMEs, example configs and the skill install reference
+  are flipped to the PyPI-first uvx channel with uv tool / pip / clone
+  alternatives.
 
 - The web-build skill and the mgr USER_GUIDE install sections now pull both
   servers from PyPI too (web-build **0.12.5**): management-plane
-  `uvx mcp-server-huaweicloud-rds-supabase-mgr`, data-plane
-  `uvx mcp-server-huaweicloud-rds-supabase`; near-named third-party packages
+  `uvx mcp-huaweicloud-rds-supabase-mgr`, data-plane
+  `uvx mcp-huaweicloud-rds-supabase`; near-named third-party packages
   remain prohibited and the clone / ZIP fallback stays as the escape hatch.
 
 ### Fixed
@@ -40,8 +118,8 @@ semantic versioning.
   the data-plane skill install.md parameter table (skill
   `rds-supabase-mcp` **2.7.7**).
 - The mgr diagnostics `check` resolves the self distribution under both the
-  PyPI name (`mcp-server-huaweicloud-rds-supabase-mgr`) and the legacy
-  `mcp_server_supabase` name: fresh installs only carry the new name, which
+  PyPI name (`mcp-huaweicloud-rds-supabase-mgr`) and the legacy
+  `mcp_huaweicloud_rds_supabase_mgr` name: fresh installs only carry the new name, which
   made `dependencies_present` false and failed two check tests on CI
   (CPython 3.14).
 
@@ -97,7 +175,7 @@ semantic versioning.
 - uvx-first installation everywhere for the data-plane MCP (server 0.4.2,
   skill `rds-supabase-mcp` 2.7.3), mirroring the upstream
   mcp_huaweicloud_gaussdb README pattern now that the package is live on
-  PyPI: `uvx mcp-server-huaweicloud-rds-supabase` with no --from/--subdirectory
+  PyPI: `uvx mcp-huaweicloud-rds-supabase` with no --from/--subdirectory
   git scaffolding. Replaced across server README.md/README_zh.md (plus a
   gaussdb-style Installation section: uvx / pip / source-workspace
   channels), examples/mcp-client-stdio.json, and the skill's
@@ -107,8 +185,8 @@ semantic versioning.
 
 ### Added
 
-- Data-plane MCP (`mcp_server_rds_supabase`) prepared for standalone PyPI
-  release as **mcp-server-huaweicloud-rds-supabase 0.4.1** (name verified
+- Data-plane MCP (`mcp_huaweicloud_rds_supabase`) prepared for standalone PyPI
+  release as **mcp-huaweicloud-rds-supabase 0.4.1** (name verified
   free; both mcp-server-* and mcp-huaweicloud-* spellings were unclaimed,
   the mcp-server prefix chosen for MCP-ecosystem discoverability, entry
   point identical to the package name):
@@ -197,7 +275,7 @@ semantic versioning.
   four cloud end-states into one opaque unknown: a lost transport response,
   an unparsable creation response, a failed USAGE_FOR tag write (EIP created,
   untagged), and a request that never reached the cloud. Fixed in
-  `mcp_server_rds_supabase_mgr` 0.4.0a66:
+  `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a66:
   - before every creation submission the service snapshots the visible EIP
     inventory (reconciliation baseline); on an ambiguous submission it
     reconciles by baseline set-difference plus attribute matching (alias /
@@ -225,7 +303,7 @@ semantic versioning.
   demanded `security_group_id` in the request file while the docs promised it was
   injected automatically, the error named neither the expected location nor the
   right field, and a hand-filled value was silently overwritten by the
-  auto-provisioned groups (issue #25). Fixed in `mcp_server_rds_supabase_mgr`
+  auto-provisioned groups (issue #25). Fixed in `mcp_huaweicloud_rds_supabase_mgr`
   0.4.0a65 by making absence the only valid state: `validate_creation` grows an
   orchestrated mode (used by both scenario tools) that REJECTS the request file
   when `security_group_id` appears at the top level or under `managed_instance` -
@@ -245,7 +323,7 @@ semantic versioning.
 
 - `bind_supabase_eip` rejected applications that `list_supabase_applications`
   returned, while `change_supabase_eip` accepted the same ID (issue #23).
-  Three stacked defects, all fixed in `mcp_server_rds_supabase_mgr` 0.4.0a64:
+  Three stacked defects, all fixed in `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a64:
   the ownership check consulted an ID-filtered inventory query and its
   catch-all swallowed every read failure (backend 4xx/5xx, contract mismatch)
   into a misleading "not managed by this environment" rejection - it now reads
@@ -270,7 +348,7 @@ semantic versioning.
 ### Added
 
 - Repo-wide wording rectification across all skills and the mgr server
-  (`mcp_server_rds_supabase_mgr` 0.4.0a63). Full-scan audit of every skill's
+  (`mcp_huaweicloud_rds_supabase_mgr` 0.4.0a63). Full-scan audit of every skill's
   SKILL.md, references, INSTALL.md, README, showcase and rendered SVG plus
   the server's user-facing strings, removing jargon, colloquial connectors
   and command-tone phrasing in favor of plain formal Chinese:
@@ -289,7 +367,7 @@ semantic versioning.
   2.7.1, `rds-supabase-web-build` 0.12.3, `rds-supabase-frontend` 0.2.5,
   `rds-supabase-usage` 0.2.4, `rds-supabase-function-graph` 0.1.2,
   `rds-supabase-postgres-best-practices` 0.3.1.
-- `mcp_server_rds_supabase_mgr` 0.4.0a62 - scenario 7 (resource cleanup and
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a62 - scenario 7 (resource cleanup and
   retention) plus dashboard-credential and workspace-folder hardening.
   Full-flow protection mechanism: every create/reuse/bind/modify step records
   into a local SQLite resource ledger (EIP auto-created vs reused, OBS bucket
@@ -332,7 +410,7 @@ semantic versioning.
   Tests: 588 passed + 168 subtests (new: ledger suite, residual inventory,
   batch cleanup full/blocked/replay, folder-marker deletion, password
   advisory and credential-note cases).
-- `mcp_server_rds_supabase_mgr` 0.4.0a61 - post-deletion resource cleanup
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a61 - post-deletion resource cleanup
   family: three DANGEROUS tools for business-driven explicit use or automatic
   linked triggering after a Supabase application is deleted.
   delete_supabase_eip (KooCLI EIP ShowPublicIp + DeletePublicip) reads the
@@ -359,7 +437,7 @@ semantic versioning.
   scenario-10 residual-disposal channel rewritten around the new tools,
   command table +3 rows, acceptance cases K33-K35, README zh/en updated
   (tool table, scenario-5 supplement). Tests: 566 passed + 168 subtests.
-- `mcp_server_rds_supabase_mgr` 0.4.0a60 - deletion relaxes its status gate
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a60 - deletion relaxes its status gate
   and instance billing follows the official on-demand contract.
   delete_supabase_application no longer requires the normal status: stopped
   and removed applications are deletable - only in-flight current_actions
@@ -391,7 +469,7 @@ semantic versioning.
   dynamic pricing stays a future enhancement. Skill
   `rds-supabase-mgr-mcp` 2.9.0 (server requirement >= 0.4.0a60). Tests:
   542 passed + 168 subtests.
-- `mcp_server_rds_supabase` 0.4.1 - execute_sql now documents its two
+- `mcp_huaweicloud_rds_supabase` 0.4.1 - execute_sql now documents its two
   typical batch uses in the tool description: deploying init.sql migration
   batches and executing their companion cleanup scripts for deletion
   scenarios (on user request, single transaction with automatic rollback).
@@ -405,7 +483,7 @@ semantic versioning.
   init-sql-guide section 7, a verification recipe in verification-method,
   and README/SKILL/related-tools touch-ups. Tests: 241 passed (93.92%
   coverage).
-- `mcp_server_rds_supabase_mgr` 0.4.0a59 - new-EIP billing follows the
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a59 - new-EIP billing follows the
   official on-demand contract. The purchase path is fixed to on-demand
   billing (prepaid periods are removed from create_supabase_eip along
   with its order flow), and the billing method becomes an explicit user
@@ -425,7 +503,7 @@ semantic versioning.
   automation note, EIP visual block and both READMEs carry the same
   contract. Skill `rds-supabase-mgr-mcp` 2.8.0 (server requirement
   >= 0.4.0a59). Tests: 534 passed + 168 subtests.
-- `mcp_server_rds_supabase_mgr` 0.4.0a58 - the EIP bandwidth charge becomes
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a58 - the EIP bandwidth charge becomes
   a forced, explicit notice. The missing-bandwidth guard now states the
   bandwidth is a chargeable item (fixed-bandwidth billing, continuous from
   creation until release) and carries the fee reference; the purchase
@@ -443,7 +521,7 @@ semantic versioning.
   discovery API - dynamic pricing stays a future enhancement; the official
   pricing calculator URL is referenced everywhere instead. Skill
   `rds-supabase-mgr-mcp` 2.7.1 (server requirement >= 0.4.0a58).
-- `mcp_server_rds_supabase_mgr` 0.4.0a57 - the new-EIP bandwidth is a user
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a57 - the new-EIP bandwidth is a user
   decision, not a default. `create_supabase_eip` drops the silent 300 Mbps
   default: `bandwidth_size_mbps` becomes optional-with-no-default and the
   new-purchase branch rejects the call when it is missing ("ask the user"),
@@ -457,7 +535,7 @@ semantic versioning.
   the skill guide (Scenario 1 step 2, Scenario 4, command table,
   scenarios.md) instruct asking the user before purchasing. Skill
   `rds-supabase-mgr-mcp` 2.7.0 (server requirement >= 0.4.0a57).
-- `mcp_server_rds_supabase_mgr` 0.4.0a56 - storage integration after
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a56 - storage integration after
   creation is supported, not forbidden - and it is proactive. The
   "cannot be enabled after creation" claim is corrected everywhere it
   appeared (arrangement decision points, storage-option notes,
@@ -512,7 +590,7 @@ semantic versioning.
   overlap-free against real font metrics (106 texts, zero overlaps,
   zero spills). Stale "29 tools" counts for the management-plane MCP
   are corrected to 53 across SKILL.md and INSTALL.md.
-- `mcp_server_rds_supabase_mgr` 0.4.0a55 - account-aware enterprise-project
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a55 - account-aware enterprise-project
   selection. `discover_db_instance_for_create` (newly-instance scenario only)
   now queries the live enterprise-project list via KooCLI
   `EPS ListEnterpriseProject` (pinned to the global-service region cn-north-4):
@@ -524,7 +602,7 @@ semantic versioning.
   enterprise-project placement. The hard-coded "0" default is gone from
   baselines, fixtures, new-bucket specs and docs; the arrangement baseline
   carries the field only when the discovery step actually returned one.
-- `mcp_server_rds_supabase_mgr` 0.4.0a54 - `npx skills add` becomes the
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a54 - `npx skills add` becomes the
   primary skill-installation channel, verified end to end: the Vercel
   open-source skills CLI (npm `skills`, 75+ agents including OpenCode
   and Claude Code) discovers all eight skills in this repository
@@ -547,7 +625,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` 0.4.0a53 - concise tool descriptions,
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a53 - concise tool descriptions,
   feature-overview restructure, and English READMEs for all seven skills:
   - All 53 MCP tool descriptions (the docstrings agents preview in
     tools/list) are rewritten to a uniform concise register: a one-line
@@ -577,7 +655,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` 0.4.0a52 - documentation correction:
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a52 - documentation correction:
   the feature lists and the skill's applicable-scenario list are
   restored to their detailed narrative form (they had been wrongly
   compressed in 0.4.0a51) and now integrate every capability added
@@ -596,7 +674,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` 0.4.0a51 - security-group set tool,
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a51 - security-group set tool,
   password scope guard and doc-wide operations consolidation
   (52 -> 53 tools, skill v2.5.0):
   - `change_supabase_security_group` (DANGEROUS, preview/confirm;
@@ -638,7 +716,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` 0.4.0a50 - managed-instance lifecycle
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a50 - managed-instance lifecycle
   tools (48 -> 52 tools, skill v2.4.0): four new tools for the managed
   PostgreSQL instance, all keyed by application_id - the target
   instance is always resolved from the application's managed_instance
@@ -668,7 +746,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` 0.4.0a49 - application lifecycle tools
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a49 - application lifecycle tools
   and a universal job-tracking discipline (45 -> 48 tools, skill v2.3.0):
   - Three new DANGEROUS tools with preview/confirm: `start_supabase_`
     `application` (async start; only a stopped application can start;
@@ -699,7 +777,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` 0.4.0a48 - SSL certificates in MCP and
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a48 - SSL certificates in MCP and
   independent SSL/EIP modules in the arrangement (43 -> 45 tools, skill
   v2.2.0):
   - Two new SCM SSL-certificate tools. KooCLI's SCM service (SSL
@@ -735,7 +813,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` 0.4.0a47 - full flavor catalog with
+- `mcp_huaweicloud_rds_supabase_mgr` 0.4.0a47 - full flavor catalog with
   group_type classification, split flavor interaction and labeled
   storage types (skill v2.1.0):
   - `discover_db_instance_for_create` no longer truncates the managed
@@ -769,7 +847,7 @@ semantic versioning.
 
 ### Added
 
-- `rds-supabase-mgr-mcp` skill v2.0.0 (server `mcp_server_rds_supabase_mgr` v0.4.0a46):
+- `rds-supabase-mgr-mcp` skill v2.0.0 (server `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a46):
   the skill is deeply rewritten - not patched - to match the systematically
   rewritten MCP (43 tools), studying the GaussDB MCP skill's structure,
   register and layout. The frontmatter description now carries the capability
@@ -821,7 +899,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a45: the creation timezone becomes a
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a45: the creation timezone becomes a
   first-class field option with its official value range, and the README
   business scenarios gain purchase modes plus elevate the OBS integration.
   discover_db_instance_for_create adds basic_config.time_zone: 25 whole-hour
@@ -846,7 +924,7 @@ semantic versioning.
   Verified live in cn-east-3: the field renders with UTC+08:00 recommended
   and the arrangement embeds it. Tool count unchanged (43); skill v0.9.16.
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a44: both READMEs are systematically
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a44: both READMEs are systematically
   rewritten, following the GaussDB MCP server README's layout, typography
   and register. The overview is one consolidated professional summary; the
   feature list is regrouped into terse capability statements; every
@@ -857,7 +935,7 @@ semantic versioning.
   binding, and application deletion with the managed PG instance.
   Skill v0.9.15.
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a43: the scenario creation tools
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a43: the scenario creation tools
   provision the OBS bucket too. create_supabase_with_new_instance and
   create_supabase_link_exist_instance ensure the storage_component bucket
   before submission (existing kept, missing created per the fixed private/
@@ -871,7 +949,7 @@ semantic versioning.
   tool. Verified live in cn-east-3 against a temporary VPC/subnet (cleaned
   up after). Skill v0.9.14.
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a42: OBS storage tooling, developed in
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a42: OBS storage tooling, developed in
   parallel by three agents (OBS service, storage visual renderer,
   documentation) plus integration fixes caught live.
   create_supabase_new_obs creates a brand-new private OBS bucket for the
@@ -903,7 +981,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a41: chart-rendered visualization for every
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a41: chart-rendered visualization for every
   discovery and arrangement response, plus two EIP tools developed in parallel
   by three agents (visual engine, EIP purchase service, EIP bind service).
   All discovery tools (discover_supabase_create_basic_options,
@@ -935,7 +1013,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a40: plan_supabase_creation is
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a40: plan_supabase_creation is
   thoroughly reworked into plan_supabase_creation_arrangement - a
   scenario-based, end-to-end creation orchestration design plus a fixed
   parameter baseline, assembled live from the three discovery tools.
@@ -970,7 +1048,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a39: the discovery tools' security-group
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a39: the discovery tools' security-group
   output is now an explicit, copy-ready specification contract. A code audit
   confirmed the discovery paths only ever call List/GET operations (RDS
   catalogs, VPC/subnet lists, attachable-candidate queries, the egress-IP
@@ -991,7 +1069,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a38: the two creation-scenario discovery
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a38: the two creation-scenario discovery
   tools are renamed and restructured around the managed-instance source, with
   the security-group planning consolidated into the network tool.
   `discover_db_instance_create_options` becomes `discover_db_instance_for_create
@@ -1021,7 +1099,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a37: both discovery tools now carry
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a37: both discovery tools now carry
   the security-group knowledge their scenarios need, closing the gap left
   when group discovery was removed in a35.
   `discover_db_instance_create_options` gains an optional `network` input
@@ -1047,7 +1125,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a36: the name and password fields
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a36: the name and password fields
   of `discover_supabase_create_basic_options` now carry their full
   contracts instead of one-line notes. name gains the complete rules
   (4-64 characters, at most 64 UTF-8 bytes when containing Chinese at 3
@@ -1066,7 +1144,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a29: `HUAWEICLOUD_PROJECT_ID`
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a29: `HUAWEICLOUD_PROJECT_ID`
   becomes optional, completing the GaussDB-style zero-config adoption.
   When absent, the regional project is discovered automatically via IAM
   `KeystoneListProjects(name=HUAWEICLOUD_REGION)` on first use - once,
@@ -1087,7 +1165,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a28: README (zh/en) security-group
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a28: README (zh/en) security-group
   section rewritten around the correct usage model: the six security-group
   tools already wrap the KooCLI capability and work out of the box - the
   agent uses the tools first and falls back to raw KooCLI commands only
@@ -1104,7 +1182,7 @@ semantic versioning.
 
 ### Fixed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a27: prepaid charge_info validation
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a27: prepaid charge_info validation
   matched an internal convention instead of the official CreateInstance
   contract, so prepaid creations with the documented values were rejected
   (or wrong values passed through) and live submissions failed. Per the
@@ -1123,7 +1201,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a26: the README tool table (zh/en)
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a26: the README tool table (zh/en)
   gains an API-doc column linking each tool to the corresponding
   operation in Huawei Cloud API Explorer. Mapping verified against the
   live KooCLI 7.3.12 RDS operation catalog: the Supabase application
@@ -1138,7 +1216,7 @@ semantic versioning.
   reference index and flags that newer Supabase APIs may not yet appear
   in the published catalog.
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a25: renamed
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a25: renamed
   `list_supabase_flavors` to `list_supabase_flavors_with_azs` - the name
   now says what the response carries: each flavor's supported
   availability-zone list. Per the analysis of Huawei Cloud's own
@@ -1150,7 +1228,7 @@ semantic versioning.
   prompts, SKILL.md, scenarios.md, TOOL_CONTRACTS, SIX_SCENARIO_MATRIX,
   and READMEs (zh/en) follow the rename. No behavior change.
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a24: endpoint resolution now follows
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a24: endpoint resolution now follows
   the GaussDB MCP convention. `SUPABASE_RDS_ENDPOINT` becomes an explicit
   override rather than a hard requirement: when absent, the standard
   regional RDS origin `https://rds.<region>.myhuaweicloud.com` is derived
@@ -1164,7 +1242,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a23: new tool
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a23: new tool
   `show_supabase_creation_progress` (READ) - one-call, scenario-aware
   analysis of application creation progress. Existing-instance scenario
   (application_id + application_job_id): reads the application
@@ -1190,7 +1268,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a22: `delete_supabase_application`
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a22: `delete_supabase_application`
   now supports deleting the managed PostgreSQL instance together with the
   application. A new mandatory `delete_managed_instance` boolean must be
   set explicitly - the preview is rejected until the user has chosen;
@@ -1209,7 +1287,7 @@ semantic versioning.
   `rds-supabase-mgr-mcp` v0.8.3 makes the instance question a mandatory
   pre-deletion check in the teardown scenario.
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a21: security-group origin
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a21: security-group origin
   tagging and a tag-gated whole-group deletion. `create_supabase_
   security_group` now stamps every group with AUTO_CREATE=true and
   USE_FOR=Supabase tags at creation (KooCLI CreateSecurityGroup/v3
@@ -1228,7 +1306,7 @@ semantic versioning.
   `数据库接入（自动创建）` (SKILL.md, scenarios.md, and planning.py
   guidance updated in lockstep).
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a20: tool-surface cleanup.
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a20: tool-surface cleanup.
   Removed `inspect_supabase_plan`, `cancel_supabase_plan`, and
   `reconcile_supabase_auth_plan` - the local-ledger operation trio added
   a category unrelated to cloud resource management while providing
@@ -1258,7 +1336,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a19: order lifecycle tools for prepaid
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a19: order lifecycle tools for prepaid
   managed PostgreSQL instances, ported from Huawei Cloud's own GaussDB MCP
   reference implementation (huaweicloud-gaussdb-mcp, gaussdb-integration
   branch) and adapted to this server's conventions. New tools:
@@ -1291,7 +1369,7 @@ semantic versioning.
   in the console. Skill `rds-supabase-mgr-mcp` v0.8.0 updates the billing
   guidance in SKILL.md and the scenario matrix; tool count 34.
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a18: new tool
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a18: new tool
   `delete_supabase_managed_instance` (DANGEROUS) - deletes the PostgreSQL
   instance managed by one Supabase application through the native RDS
   API `DELETE /v3/{project_id}/instances/{instance_id}` (the operation
@@ -1315,7 +1393,7 @@ semantic versioning.
   (database instance) through the new tool and bumps the tool count to
   31; server README (zh/en) updated in kind.
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a17: new tool
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a17: new tool
   `delete_supabase_security_group` (DANGEROUS) - removes an entire
   security group during teardown through the KooCLI channel, closing the
   gap where whole-group deletion required raw KooCLI or the console.
@@ -1331,7 +1409,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a15 security-group tool descriptions
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a15 security-group tool descriptions
   rewritten to lead with the RDS Supabase purpose instead of transport
   mechanics: each description now states what the tool does for an RDS
   Supabase application, with `add_supabase_security_group_rule`
@@ -1364,7 +1442,7 @@ semantic versioning.
 
 ### Changed
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a15: the five security-group tools
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a15: the five security-group tools
   (list/show/create group, add/delete rule) now execute through the KooCLI
   (hcloud) channel instead of calling the VPC API on the RDS origin - live
   testing proved the RDS origin does not serve the VPC API, so the old direct
@@ -1401,7 +1479,7 @@ semantic versioning.
   `full-tool-test-report.md`, `run_full_tool_test.py`, and their result JSON
   (a v0.3.0-era snapshot of 38 tools, superseded by the current server and
   its 0.4.0 test suites). The live server has been named
-  `mcp-server-huaweicloud-rds-supabase` for a long time; no remaining file
+  `mcp-huaweicloud-rds-supabase` for a long time; no remaining file
   references the old name. The other validation documents (e2e comparison,
   skill behavior eval) never used it and are retained.
 
@@ -1424,7 +1502,7 @@ semantic versioning.
   shell history), no session restart needed, CodeArts sandbox guidance
   included. SKILL.md adds a step-zero KooCLI recheck that points back at the
   INSTALL step.
-- `mcp_server_rds_supabase_mgr` v0.4.0a14: auto-created resources are now
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a14: auto-created resources are now
   marked for auditability. create_supabase_security_group accepts an optional
   description (VPC v3 contract: at most 255 characters, no angle brackets,
   validated locally); the skill prescribes the standard wording - the
@@ -1443,7 +1521,7 @@ semantic versioning.
   console, auditable cleanup); EIP creation via KooCLI requires the
   USAGE_FOR tag with the exact value and a ready-to-copy tags JSON snippet
   in the quick-reference table. Server floor raised to 0.4.0a14.
-- `mcp_server_rds_supabase_mgr` v0.4.0a13: three real-testing fixes.
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a13: three real-testing fixes.
   Application list/detail no longer fail with MCP_SDK_ERROR on rows without
   public_ip (absent until an EIP is bound) or private_ip (absent while the
   application is still creating): both now project as optional (None), with
@@ -1470,7 +1548,7 @@ semantic versioning.
   two distinct AZs for Ha (the request's availability_zone carries the
   primary); the checklist and request-body notes were updated to match.
   Server floor raised to 0.4.0a13.
-- `mcp_server_rds_supabase_mgr` v0.4.0a12: backend error codes and messages
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a12: backend error codes and messages
   are now passed through on both transports, fixing a real-test blind spot.
   In sdk_core mode the Huawei Cloud SDK raises ServiceResponseException for
   every non-2xx response (its response hook parses the body and raises
@@ -1544,7 +1622,7 @@ semantic versioning.
   natural-language MCP onboarding sentence pointing at
   references/install.md, with the stdio template, the three connection
   variables, and the project-level registration constraints.
-- `mcp_server_rds_supabase_mgr` v0.4.0a11: creation options opened to the
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a11: creation options opened to the
   full product surface, verified against the API Explorer
   CreateSupabaseApplication contract. Deployment mode now accepts Single
   and Ha (the ha object follows: mode Single/Ha, replication async/sync);
@@ -1581,7 +1659,7 @@ semantic versioning.
   supabase's password (also the Dashboard admin login). Wording
   de-jargonized throughout ("reference payload"/"copy verbatim" phrasing
   replaced with plain statements). Server floor raised to 0.4.0a11.
-- `mcp_server_rds_supabase_mgr` v0.4.0a10: creation contract aligned to a
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a10: creation contract aligned to a
   real backend-accepted route-A payload, plus end-to-end error
   transparency. Contract: managed_instance now accepts the `ha` object
   (mode must be Single, replication_mode async/sync - the captured
@@ -1622,7 +1700,7 @@ semantic versioning.
   field-level attribution, backend error pass-through, failed (fix and
   re-preview) vs unknown (never replay). Server floor raised to
   0.4.0a10.
-- `mcp_server_rds_supabase_mgr` v0.4.0a9: `plan_supabase_creation`
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a9: `plan_supabase_creation`
   rebuilt from a static checklist into an intent-driven phase planner,
   aligned with the skill's creation scenario. New optional tri-state
   intents (needs_storage / needs_public_access / needs_ssl /
@@ -1660,7 +1738,7 @@ semantic versioning.
   verification (api_external_url must no longer be localhost).
   local-requests.md documents the field's dependency on the public
   address; acceptance gains K21 covering the sync behavior.
-- `mcp_server_rds_supabase_mgr` v0.4.0a8: creation volume type is no
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a8: creation volume type is no
   longer pinned to CLOUDSSD - the disk type is environment-selected.
   creation.py now validates volume.type as a non-empty type code (the
   value comes from querying the environment's available storage types,
@@ -1701,7 +1779,7 @@ semantic versioning.
   dead pointer into a source-locked procedure. The management-plane server
   is not published to PyPI or npm (a same-named third-party package exists
   there); the only valid source is this repository's GitHub
-  server/mcp_server_rds_supabase_mgr directory. SKILL.md now instructs the
+  server/mcp_huaweicloud_rds_supabase_mgr directory. SKILL.md now instructs the
   agent to read that directory's README, then install via uvx-from-git
   (commit-pinning recommended) or a local clone, and explicitly bans bare
   `uvx <entry-name>`, pip/npm installs and third-party mirrors. New
@@ -1739,7 +1817,7 @@ semantic versioning.
   ceiling and reference integrity. Confirmed product decisions embedded:
   CLOUDSSD disk type, DB port omitted (backend default 5432), 8443
   full-open only via KooCLI after explicit user confirmation.
-- `mcp_server_rds_supabase_mgr` v0.4.0a7: `list_supabase_api_keys` aligned with
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a7: `list_supabase_api_keys` aligned with
   the real backend payload. The description now states the scope: id-bearing
   metadata records for service_role, anon, publishable and secret keys, with
   plaintext values never returned. The whitelist gains `remark` (a field the
@@ -1750,7 +1828,7 @@ semantic versioning.
   deliberately keep whitelist semantics, unlike the application projections'
   bounded passthrough. Tests lock the real four-key payload as the fixture
   contract.
-- `mcp_server_rds_supabase_mgr` v0.4.0a6: `show_supabase_auth_config` returns a
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a6: `show_supabase_auth_config` returns a
   normalized configuration object aligned with the real backend payload. The
   description now states its scope: user registration settings, access
   control, identity providers (email and GitHub) and email template
@@ -1765,7 +1843,7 @@ semantic versioning.
   The return no longer echoes limit/offset and its note declares the object
   the baseline for update_supabase_auth_config previews and accepted-plan
   reconciliation. Tests lock the real payload as the fixture contract.
-- `mcp_server_rds_supabase_mgr` v0.4.0a5: `show_supabase_application` now
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a5: `show_supabase_application` now
   returns a normalized detail object aligned with the real backend payload.
   The description states its purpose: querying RDS Supabase application
   details — status, SSL, IP addresses and other specifics — from which the
@@ -1783,7 +1861,7 @@ semantic versioning.
   one projector where alias keys are skipped from passthrough only when
   actually consumed. Tests lock the real detail payload as the fixture
   contract.
-- `mcp_server_rds_supabase_mgr` v0.4.0a4: `list_supabase_applications`
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a4: `list_supabase_applications`
   response handling corrected against the real backend payload. The list
   envelope is `{total_count, data}` (same family as the api-keys endpoint),
   not `{applications, ...}` — the previous key was inferred from a discovery
@@ -1799,7 +1877,7 @@ semantic versioning.
   Mandatory fields remain id/name/public_ip/port/flavor_ref/mode/
   created_time; missing mandatory fields and malformed envelopes still fail
   closed. Tests now lock the real payload as the fixture contract.
-- `mcp_server_rds_supabase_mgr` v0.4.0a3: `list_supabase_applications` is now a
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a3: `list_supabase_applications` is now a
   full inventory query — paginated listing of all RDS Supabase applications in
   the current project with sorting and filtering, used to locate a target or
   an available application. New optional parameters: `name` (fuzzy filter),
@@ -1815,7 +1893,7 @@ semantic versioning.
   capped at 100, strings at 2000, secret-marked keys dropped). The tool
   return now echoes `offset` alongside `limit`. 7 new tests; TOOL_CONTRACTS
   records the 0.4.0a3 contract increment.
-- `mcp_server_rds_supabase_mgr` v0.4.0a2: `get_supabase_capabilities` now
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a2: `get_supabase_capabilities` now
   describes its actual purpose — listing the available capability scope of
   the RDS Supabase management MCP (transport mode, execution policies,
   implemented operations, six scenario contracts) — instead of the
@@ -2367,7 +2445,7 @@ semantic versioning.
 
 ### Added
 
-- `mcp_server_rds_supabase_mgr` v0.4.0a1: `diagnostics discover` — credential-driven
+- `mcp_huaweicloud_rds_supabase_mgr` v0.4.0a1: `diagnostics discover` — credential-driven
   context discovery. With only a REST token or AK/SK configured, the new CLI mode
   queries IAM (token project-scope self-check in REST mode, project listing in
   sdk_core mode), derives the standard regional RDS origin per project
@@ -2586,16 +2664,16 @@ semantic versioning.
   the stdio / streamable-http templates, and verify; the skill description now
   also triggers on installation requests.
 - Integrated the rds-supabase capability into `huaweicloud/rds-supabase-fullstack`:
-  the MCP server now lives at `server/mcp_server_rds_supabase` consuming the
+  the MCP server now lives at `server/mcp_huaweicloud_rds_supabase` consuming the
   repository-shared core at `libs/huaweicloud_mcp_core` (path dependency,
   standalone `uv.lock`, server-local `Dockerfile`); the three skills, validation
   docs, examples and the skills contract validator moved with it, and install
   URLs now point at the new repository home
-  (`git+https://github.com/huaweicloud/rds-supabase-fullstack#subdirectory=server/mcp_server_rds_supabase`).
+  (`git+https://github.com/huaweicloud/rds-supabase-fullstack#subdirectory=server/mcp_huaweicloud_rds_supabase`).
 
 ### Fixed
 
-- `mcp_server_rds_supabase_mgr` `wait_supabase_job` timeout handling on Python
+- `mcp_huaweicloud_rds_supabase_mgr` `wait_supabase_job` timeout handling on Python
   3.10: `asyncio.TimeoutError` and the builtin `TimeoutError` are distinct
   classes before Python 3.11, so a transport-level builtin TimeoutError
   escaped the `except asyncio.TimeoutError` clause and the "retain
@@ -2614,9 +2692,9 @@ semantic versioning.
   uvx config, natural-language examples, docs index). The dense contract
   notes previously living in the README remain authoritative under docs/
   (TOOL_CONTRACTS, RECOVERY, LOCAL_REQUESTS, RECONCILIATION).
-- Aligned the control-plane server delivery (`server/mcp_server_rds_supabase_mgr`)
+- Aligned the control-plane server delivery (`server/mcp_huaweicloud_rds_supabase_mgr`)
   with the repository-wide uvx template: added the canonical console-script
-  alias `mcp-huaweicloud-rds-supabase-mgr` (`mcp_server_supabase` retained
+  alias `mcp-huaweicloud-rds-supabase-mgr` (`mcp_huaweicloud_rds_supabase_mgr` retained
   for transition), rewrote USER_GUIDE.md around the cross-platform uvx
   install path, converted the MCP config examples to uvx form, and archived
   the Windows offline-bundle workflow docs (WORKSTATION*,
@@ -2624,7 +2702,7 @@ semantic versioning.
   with an explanatory README. Personal-fork release download links were
   removed from organization docs; server README install/verification
   sections now use uv-based commands.
-- Switched `mcp_server_rds_supabase` from the vendored 1.2.0 core to the
+- Switched `mcp_huaweicloud_rds_supabase` from the vendored 1.2.0 core to the
   repository-shared `libs/huaweicloud_mcp_core` (1.0.0) and deleted the
   vendor tree: the path dependency now points at ../../libs, `build_server`
   is called without the 1.2.0-only `version` kwarg, and the read-only
@@ -2656,16 +2734,16 @@ semantic versioning.
   `rds-supabase-usage`; skill content is otherwise unchanged.
 - Renamed the control-plane skill `huaweicloud-supabase` to `rds-supabase-mgr-mcp`
   (directory and SKILL.md name) to align with the renamed mgr server
-  `mcp_server_rds_supabase_mgr`. Skill content is unchanged; README, the mgr
+  `mcp_huaweicloud_rds_supabase_mgr`. Skill content is unchanged; README, the mgr
   server docs (USER_GUIDE, MIGRATION, RELEASE_0.3.8a1), MCP config example
   labels and the validate_skills exemption entry were updated. The server's
   local state directory default (`~/.local/state/huaweicloud-supabase`) is
   intentionally retained to preserve existing execution ledgers.
 - Renamed the control-plane server directory `server/rds-supabase-mgr-mcp` to
-  `server/mcp_server_rds_supabase_mgr` to match the `mcp_server_*` convention
+  `server/mcp_huaweicloud_rds_supabase_mgr` to match the `mcp_server_*` convention
   (management plane: RDS Supabase instance lifecycle — creation, configuration,
   secure access, deletion). Directory-only rename: the Python
-  distribution/module/CLI (`mcp_server_supabase`) and its path dependency on
+  distribution/module/CLI (`mcp_huaweicloud_rds_supabase_mgr`) and its path dependency on
   `../../libs/huaweicloud_mcp_core` are unchanged; README and MIGRATION.md
   references updated.
 - Skills v2.6.0 (`rds-supabase-mcp`): SKILL.md repositioned for the Web

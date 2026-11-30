@@ -17,7 +17,7 @@ metadata:
 
 本平台是运行在华为云 RDS PostgreSQL 上的自建 Supabase 栈：应用端通过 Kong 网关访问 PostgREST 数据 API、GoTrue 认证、Storage 与 Realtime，后端逻辑以数据库层定义（表结构、授权、RLS 策略、函数）为主。开发纪律：**组件版本以部署内实测为准，改后必验证，先定位层再修复。**
 
-在技能族中的位置：本技能是应用开发与平台排错的用法层指导（只读知识，不含写操作流程）——数据面操作经 `mcp-server-huaweicloud-rds-supabase` MCP 执行（安装与工具清单不在本技能范围），SQL 质量规则对照 rds-supabase-postgres-best-practices 技能，云函数侧服务端逻辑见 rds-supabase-function-graph 技能。
+在技能族中的位置：本技能是应用开发与平台排错的用法层指导（只读知识，不含写操作流程）——数据面操作经 `mcp-huaweicloud-rds-supabase` MCP 执行（安装与工具清单不在本技能范围），SQL 质量规则对照 rds-supabase-postgres-best-practices 技能，云函数侧服务端逻辑见 rds-supabase-function-graph 技能。
 
 典型用例：
 
@@ -80,7 +80,7 @@ alter default privileges for role postgres in schema public
 
 ## 自研 MCP 服务器
 
-平台操作经 `mcp-server-huaweicloud-rds-supabase`（38 工具）。**以工具注册表为准，不凭记忆猜测工具名或参数。**
+平台操作经 `mcp-huaweicloud-rds-supabase`（38 工具）。**以工具注册表为准，不凭记忆猜测工具名或参数。**
 
 | 分组 | 代表工具 |
 |---|---|
@@ -92,7 +92,7 @@ alter default privileges for role postgres in schema public
 | 扩展 | list_extensions、list_available_extensions |
 | 存储与平台 | get_storage_config、update_storage_config、verify_jwt_secret |
 
-完整清单与安装配置见服务器文档：https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_server_rds_supabase/README.md
+完整清单与安装配置见服务器文档：https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/README.md
 
 **MCP 接入三要点**（实例就绪后，由用户或其流程接入，写入**项目级** MCP 配置）：环境变量 `SUPABASE_URL`（网关地址）+ `SUPABASE_ANON_KEY` + `SUPABASE_SERVICE_ROLE_KEY`（SQL 执行与用户管理必需，绕过 RLS，仅装在可信环境）；首次接入建议加 `HUAWEICLOUD_MCP_READ_ONLY=true` 只读验证；MCP 未接入时本技能的客户端集成、认证排查、文档查询等开发指导仍然可用，涉及平台查询与 SQL 执行的操作如实告知用户先接入数据面 MCP。
 

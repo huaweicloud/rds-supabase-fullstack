@@ -9,8 +9,8 @@
 | 位置 | 内容 | 约束 |
 |---|---|---|
 | `<项目根>/.hwsupabase/secrets/` | Key 交付文件、项目凭据 JSON | 属主本人、0600、排除 Git；agent 不读取内容 |
-| `<项目根>/.hwsupabase/requests.json` | `SUPABASE_REQUESTS_FILE` 注册表（alias → output_file 绝对路径） | 注册表本身无秘密值 |
-| MCP 进程 env | 三件套注入（`SUPABASE_URL` 等） | 作用域仅该 MCP 进程；不 `export` 到 shell、不写 shell profile |
+| `<项目根>/.hwsupabase/requests.json` | `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE` 注册表（alias → output_file 绝对路径） | 注册表本身无秘密值 |
+| MCP 进程 env | 三件套注入（`HUAWEICLOUD_MCP_RDS_SUPABASE_URL` 等） | 作用域仅该 MCP 进程；不 `export` 到 shell、不写 shell profile |
 | `HUAWEICLOUD_MCP_CREDENTIALS_FILE` / `HUAWEICLOUD_DEVKIT_CREDENTIALS_FILE` | 指向项目内 0600 凭据文件 | 项目级替代个人级 `~/.config/huaweicloud/credentials.json` |
 
 红线：禁止写入全局/系统环境变量与个人级配置（shell profile、`~/.config/huaweicloud/`、`~/.obsutilconfig`）——已有个人级文件属既有工具与其他项目，不迁移、不删除、不覆写；凭据轮换只更新本项目 secrets/ 与进程注入，其他项目无感知；`.hwsupabase/` 整目录必须列入项目 `.gitignore`。与 rds-supabase-frontend 技能的发布记录契约（`.hwsupabase/frontend/`）同根互补：**引用不复制**——前端版本/验收/回退记录以 frontend 契约为唯一权威。加载时机：首次读写 webapp.json 前。
@@ -80,7 +80,7 @@
 | source | string | `created`（本流程新建）或 `selected`（步骤三用户选定已有应用） |
 | gateway_url | string | Kong 网关地址 |
 | ssl_enabled | boolean | 实例是否启用 SSL——步骤三创建/选定实例后记录，`change_supabase_ssl` 变更后同步更新；`false` 时数据面经 **HTTP** 访问（非强制 HTTPS 交互），gate `--verify` 放行 http；`true` 时强制 HTTPS。**前端托管入口协议同源跟随**：`true` → stable_url 须 HTTPS，`false` → 须 HTTP（HTTPS 页面调用 HTTP 网关属混合内容，被浏览器拦截）；gate 自 hosting_published 起读 frontend record 的 stable_url 机器核验一致性 |
-| credential_env_names | string[] | 固定 `["SUPABASE_URL","SUPABASE_ANON_KEY","SUPABASE_SERVICE_ROLE_KEY"]` |
+| credential_env_names | string[] | 固定 `["HUAWEICLOUD_MCP_RDS_SUPABASE_URL","HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY","HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY"]` |
 | credential_source | string | `devkit` 或 `protected_file` |
 | region | string/null | 区域（如适用） |
 

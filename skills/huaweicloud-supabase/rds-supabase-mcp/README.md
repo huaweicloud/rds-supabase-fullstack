@@ -2,7 +2,7 @@
 
 华为云 RDS Supabase 的**数据面管理技能**：实例就绪后的平台操作全部经本技能完成——init.sql 迁移脚本（建表、授权、RLS 策略、函数）的编写与五步部署、数据库结构与数据查询、登录用户管理、存储配置、行级安全（RLS）与安全建议检查、连接与执行计划排查。
 
-技能的运行载体为配套的数据面 MCP 服务器 `mcp-server-huaweicloud-rds-supabase`（38 个工具，Apache-2.0，基于 HenkDz/selfhosted-supabase-mcp 的 Python 改进实现）。相对原版本的核心整改：`execute_sql` 采用数据库内加固函数（仅 service_role 可调用、只读白名单）；移除数据库直连通道，SQL 经 PostgREST RPC 执行、用户管理经 GoTrue 管理 API 完成；工具按风险分级并支持只读模式、操作拦截与二次确认规则、调用审计、敏感信息脱敏。
+技能的运行载体为配套的数据面 MCP 服务器 `mcp-huaweicloud-rds-supabase`（38 个工具，Apache-2.0，基于 HenkDz/selfhosted-supabase-mcp 的 Python 改进实现）。相对原版本的核心整改：`execute_sql` 采用数据库内加固函数（仅 service_role 可调用、只读白名单）；移除数据库直连通道，SQL 经 PostgREST RPC 执行、用户管理经 GoTrue 管理 API 完成；工具按风险分级并支持只读模式、操作拦截与二次确认规则、调用审计、敏感信息脱敏。
 
 后端开发模式中，后端代码以 init.sql 迁移脚本形式组织，经 `execute_sql` 部署为数据库层定义（表结构、授权、RLS 策略、函数），前端经 REST API 直接消费，应用端无需自建后端服务。
 
@@ -55,4 +55,4 @@
 
 ## 许可
 
-技能：MIT。配套服务器 `mcp-server-huaweicloud-rds-supabase`：Apache-2.0，衍生自 HenkDz/selfhosted-supabase-mcp（TypeScript，MIT 衍生链见仓库 NOTICE）。
+技能：MIT。配套服务器 `mcp-huaweicloud-rds-supabase`：Apache-2.0，衍生自 HenkDz/selfhosted-supabase-mcp（TypeScript，MIT 衍生链见仓库 NOTICE）。

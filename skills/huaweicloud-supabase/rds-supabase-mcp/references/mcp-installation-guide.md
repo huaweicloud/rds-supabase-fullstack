@@ -3,10 +3,10 @@
 ## 安装服务器
 
 ```bash
-uvx mcp-server-huaweicloud-rds-supabase
+uv run --directory server/mcp_huaweicloud_rds_supabase mcp-huaweicloud-rds-supabase
 ```
 
-或本地已克隆仓库时等价运行：`uv run --directory server/mcp_server_rds_supabase mcp-server-huaweicloud-rds-supabase`（虚拟环境只生成于仓内目录；生产建议 pin `@<commit>`）。禁止 `pip install` / `uv tool install` 装入用户级或系统级环境——入口与包将跨项目可见，违反项目级隔离约束。
+或本地已克隆仓库时等价运行：`uv run --directory server/mcp_huaweicloud_rds_supabase mcp-huaweicloud-rds-supabase`（虚拟环境只生成于仓内目录；生产建议 pin `@<commit>`）。禁止 `pip install` / `uv tool install` 装入用户级或系统级环境——入口与包将跨项目可见，违反项目级隔离约束。
 
 ## 客户端配置（stdio）
 
@@ -14,14 +14,14 @@ uvx mcp-server-huaweicloud-rds-supabase
 {
   "mcpServers": {
     "rds-supabase": {
-      "command": "uvx",
+      "command": "uv",
       "args": [
-        "mcp-server-huaweicloud-rds-supabase"
+        "mcp-huaweicloud-rds-supabase"
       ],
       "env": {
-        "SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
-        "SUPABASE_ANON_KEY": "<anon-key>",
-        "SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
       }
     }
   }
@@ -32,9 +32,9 @@ uvx mcp-server-huaweicloud-rds-supabase
 
 | 变量 | 必需 | 说明 |
 |---|---|---|
-| SUPABASE_URL | 是 | 网关基础 URL |
-| SUPABASE_ANON_KEY | 是 | 匿名密钥 |
-| SUPABASE_SERVICE_ROLE_KEY | 否 | 启用 RPC SQL 通道 |
+| HUAWEICLOUD_MCP_RDS_SUPABASE_URL | 是 | 网关基础 URL |
+| HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY | 是 | 匿名密钥 |
+| HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY | 否 | 启用 RPC SQL 通道 |
 | SUPABASE_AUTH_JWT_SECRET | 否 | verify_jwt_secret 检查 |
 | RDS_SUPABASE_WORKSPACE_PATH | 否 | 文件输出工作区根 |
 | RDS_SUPABASE_TOOLS_CONFIG | 否 | enabledTools JSON 白名单 |
@@ -46,4 +46,4 @@ uvx mcp-server-huaweicloud-rds-supabase
 
 ## execute_sql 函数部署
 
-[`sql/mcp-execute-sql.sql`](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_server_rds_supabase/sql/mcp-execute-sql.sql) 为加固版定义（仅 service_role、read_only 语句白名单），位于仓库 `server/mcp_server_rds_supabase/sql/` 下（技能包内不含 `server/` 目录，以上述 URL 为准）。经 psql 或管理通道部署一次即可；未部署时仅 execute_sql 不可用，其余工具不受影响。
+[`sql/mcp-execute-sql.sql`](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/sql/mcp-execute-sql.sql) 为加固版定义（仅 service_role、read_only 语句白名单），位于仓库 `server/mcp_huaweicloud_rds_supabase/sql/` 下（技能包内不含 `server/` 目录，以上述 URL 为准）。经 psql 或管理通道部署一次即可；未部署时仅 execute_sql 不可用，其余工具不受影响。

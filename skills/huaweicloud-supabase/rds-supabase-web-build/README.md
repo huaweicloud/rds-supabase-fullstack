@@ -30,17 +30,17 @@ npx skills add huaweicloud/rds-supabase-fullstack \
 
 | MCP | 入口脚本 | README（完整 URL） |
 |---|---|---|
-| 管理面（步骤三启动） | `mcp-server-huaweicloud-rds-supabase-mgr` | https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_server_rds_supabase_mgr/README.md |
-| 数据面（步骤四动态安装） | `mcp-server-huaweicloud-rds-supabase` | https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_server_rds_supabase/README.md |
+| 管理面（步骤三启动） | `mcp-huaweicloud-rds-supabase-mgr` | https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/README.md |
+| 数据面（步骤四动态安装） | `mcp-huaweicloud-rds-supabase` | https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/README.md |
 
 ```bash
 # 管理面（步骤三启动）
-uvx mcp-server-huaweicloud-rds-supabase-mgr
+uv run --directory server/mcp_huaweicloud_rds_supabase_mgr mcp-huaweicloud-rds-supabase-mgr
 # 数据面（步骤四动态安装，实例凭据就绪后）
-uvx mcp-server-huaweicloud-rds-supabase
+uv run --directory server/mcp_huaweicloud_rds_supabase mcp-huaweicloud-rds-supabase
 ```
 
-本地已克隆仓库时可用 `uv run --directory server/<目录> <入口脚本>` 等价替代；PyPI 安装可按需 pin 版本（如 `uvx mcp-server-huaweicloud-rds-supabase-mgr@0.4.0`）。**技能目录里没有 `server/` 子目录属预期行为**——服务器不在技能包内，所有仓内路径引用均应以上表 URL 为准；两个规范包全名之外的近名第三方包禁止安装。
+本地已克隆仓库时可用 `uv run --directory server/<目录> <入口脚本>` 等价替代；PyPI 安装可按需 pin 版本（如 `uv run --directory server/mcp_huaweicloud_rds_supabase_mgr mcp-huaweicloud-rds-supabase-mgr@0.4.0`）。**技能目录里没有 `server/` 子目录属预期行为**——服务器不在技能包内，所有仓内路径引用均应以上表 URL 为准；两个规范包全名之外的近名第三方包禁止安装。
 
 ## 价值对比
 

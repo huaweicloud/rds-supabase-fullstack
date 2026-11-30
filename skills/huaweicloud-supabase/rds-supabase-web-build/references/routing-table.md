@@ -7,7 +7,7 @@ web-build 是编排者：仅执行路由，不复制内容。命中左列任务�
 | 任务 | 路由目标 | 锚点 |
 |---|---|---|
 | 环境检查与配置（步骤一：Region / RDS·OBS 接入点 / PROJECT_ID / 凭据） | web-build 自身 + 管理面 `diagnostics discover` | SKILL.md 步骤一；workflow-stages 步骤一 |
-| 管理面 MCP 启动（devkit 检测 → 动态启动） | mgr 服务器 uvx 模板 | https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_server_rds_supabase_mgr/README.md |
+| 管理面 MCP 启动（devkit 检测 → 动态启动） | mgr 服务器本仓检出运行 | https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/README.md |
 | 实例创建/选定/配置（EIP/安全组/SSL）/密钥交付/删除 | rds-supabase-mgr-mcp 技能 + 管理面 MCP | SKILL.md 六场景工作流；工具两阶段确认 |
 | 数据面 MCP 动态安装 | rds-supabase-mcp 技能 | `references/install.md` |
 | init.sql 生成质量（步骤五强制门） | rds-supabase-postgres-best-practices 技能 | SKILL.md 症状/任务索引 → 对应规则文件 |
@@ -30,4 +30,4 @@ web-build 是编排者：仅执行路由，不复制内容。命中左列任务�
 | 文件上传（Storage） | v1 默认不含：步骤二识别并说明（可选扩展：管理面 `update_supabase_storage` 配 OBS 凭据，数据桶与前端托管桶分离） |
 | 绕过强制门直接生成代码 | 禁止：步骤五、步骤六生成前必读对应技能 |
 | agent 读取密钥交付文件 | 禁止：凭据只经 devkit 注入或用户在可信客户端复制 |
-| 从 PyPI/第三方仓库搜索安装 MCP | 禁止：只从本仓安装（uvx git 模板或本地 `uv run --directory`）；PyPI 存在同名第三方包，装上即错误服务器 |
+| 从 PyPI/第三方仓库搜索安装 MCP | 禁止：只从本仓检出运行（本地检出 / ZIP 逃生通道）；PyPI 存在同名第三方包，装上即错误服务器 |

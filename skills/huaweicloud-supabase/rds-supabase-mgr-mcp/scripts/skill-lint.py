@@ -8,7 +8,7 @@ Guards the v2.0.0 scenario-based restructure against regressions:
   2. jargon blacklist (terms banned by the terminology policy) never
      reappears anywhere under SKILL.md or references/ (recursive)
   3. the server version declared in SKILL.md is not newer than the actual
-     mcp_server_rds_supabase_mgr pyproject version; stable (0.4.0) and
+     mcp_huaweicloud_rds_supabase_mgr pyproject version; stable (0.4.0) and
      pre-release (0.4.0a8) forms both supported, stable sorts newer
   4. every relative markdown link in every skill file resolves on disk,
      and the references directory holds exactly the expected five files
@@ -28,7 +28,7 @@ from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = SKILL_DIR.parent.parent.parent
-PYPROJECT = REPO_ROOT / "server" / "mcp_server_rds_supabase_mgr" / "pyproject.toml"
+PYPROJECT = REPO_ROOT / "server" / "mcp_huaweicloud_rds_supabase_mgr" / "pyproject.toml"
 
 SCENARIOS = [
     "场景一：从零创建一个能访问的应用（新建实例，推荐）",
@@ -46,7 +46,7 @@ SCENARIOS = [
 JARGON_BLACKLIST = ("台账", "账本", "码道", "未决", "对账", "落盘", "兜底", "打标", "拉起",
                     "硬试", "硬删", "话术", "顺带", "不许", "干净收尾", "闭环", "一句话")
 EXPECTED_REFERENCES = {"scenarios.md", "acceptance.md", "local-requests.md", "install.md", "commands.md"}
-VERSION_RE = re.compile(r"mcp_server_supabase\s*≥\s*(\d+)\.(\d+)\.(\d+)(?:a(\d+))?")
+VERSION_RE = re.compile(r"mcp_huaweicloud_rds_supabase_mgr\s*≥\s*(\d+)\.(\d+)\.(\d+)(?:a(\d+))?")
 PYPROJECT_RE = re.compile(r'^version\s*=\s*"(\d+)\.(\d+)\.(\d+)(?:a(\d+))?"', re.MULTILINE)
 FRONT_VERSION_RE = re.compile(r'^version:\s*"(\d+\.\d+\.\d+)"\s*$', re.MULTILINE)
 PROSE_VERSION_RE = re.compile(r'^版本\s+(\d+\.\d+\.\d+)；', re.MULTILINE)
@@ -98,7 +98,7 @@ def main():
     if actual is None:
         missing.append("cannot parse server pyproject version")
     elif declared is None:
-        missing.append("SKILL.md missing 'mcp_server_supabase ≥ x.y.z[aN]' declaration")
+        missing.append("SKILL.md missing 'mcp_huaweicloud_rds_supabase_mgr ≥ x.y.z[aN]' declaration")
     elif declared > actual:
         missing.append(f"SKILL.md declares server {declared} newer than actual {actual}")
 

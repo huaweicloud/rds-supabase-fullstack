@@ -9,12 +9,12 @@ Usage:
   python webapp-gate.py <project_dir> check-contract
   python webapp-gate.py <project_dir> check-stage --stage instance_ready
   python webapp-gate.py <project_dir> check-stage --stage backend_deployed \
-      --verify [--mcp-command "uv run --directory server/mcp_server_rds_supabase mcp-server-huaweicloud-rds-supabase"]
+      --verify [--mcp-command "uv run --directory server/mcp_huaweicloud_rds_supabase mcp-huaweicloud-rds-supabase"]
   python webapp-gate.py <project_dir> check-gate --number 3
   python webapp-gate.py <project_dir> check-trace
 
 --verify performs machine verification against the live instance:
-REST layer (always, via gateway REST API using SUPABASE_URL / ANON /
+REST layer (always, via gateway REST API using HUAWEICLOUD_MCP_RDS_SUPABASE_URL / ANON /
 SERVICE_ROLE keys from the process environment) checks deployed-table
 visibility and reachability; the optional MCP layer (--mcp-command) spawns
 the data-plane MCP read-only to check table inventory, RLS status and
@@ -40,7 +40,7 @@ SHA = re.compile(r"^[0-9a-f]{64}$")
 CRED = re.compile(r"eyJ[A-Za-z0-9_-]{10,}|BEGIN (RSA|EC|OPENSSH) PRIVATE|AKID[A-Za-z0-9]{10,}")
 BUCKET = re.compile(r"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")
 GATE_FILES = {3: "3-rules-checklist.md", 4: "4-sdk-contract-checklist.md", 5: "5-local-test-report.md"}
-CRED_ENV_NAMES = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"]
+CRED_ENV_NAMES = ["HUAWEICLOUD_MCP_RDS_SUPABASE_URL", "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY", "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY"]
 # Stages whose completion requires at least one ok trace record (tool activity
 # is mandatory there); conversation-only steps are exempt.
 TRACE_REQUIRED = {"environment_ready", "instance_ready", "mcp_connected", "backend_deployed",
@@ -521,11 +521,11 @@ def http_get(url, headers, timeout=15, allow_http=False):
 
 
 def verify_rest(data, missing, summary):
-    base = os.getenv("SUPABASE_URL", "").rstrip("/")
-    anon = os.getenv("SUPABASE_ANON_KEY", "")
-    service = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
-    for name, value in (("SUPABASE_URL", base), ("SUPABASE_ANON_KEY", anon),
-                        ("SUPABASE_SERVICE_ROLE_KEY", service)):
+    base = os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_URL", "").rstrip("/")
+    anon = os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY", "")
+    service = os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY", "")
+    for name, value in (("HUAWEICLOUD_MCP_RDS_SUPABASE_URL", base), ("HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY", anon),
+                        ("HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY", service)):
         if not value:
             missing.append(f"--verify requires environment variable {name}")
     if missing:
@@ -716,7 +716,7 @@ def main():
                         help="machine-verify live facts (REST layer; add --mcp-command for RLS/advisors)")
     parser.add_argument("--mcp-command",
                         help="data-plane MCP launch command, e.g. "
-                             "'uv run --directory server/mcp_server_rds_supabase mcp-server-huaweicloud-rds-supabase'")
+                             "'uv run --directory server/mcp_huaweicloud_rds_supabase mcp-huaweicloud-rds-supabase'")
     args = parser.parse_args()
     summary = {}
     if args.mode in ("check-trace", "check-whitelist"):

@@ -1,19 +1,19 @@
 ---
 name: rds-supabase-mgr-mcp
 description: |
-  通过管理面 MCP（mcp-server-huaweicloud-rds-supabase-mgr，58 个工具）管理华为云 RDS Supabase 应用全生命周期：创建前置编排与参数基线、新建实例或挂载已有 PostgreSQL 实例创建应用、EIP 采购与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置（邮箱/GitHub）、API Key 查询与受控交付、包周期订单支付与取消、SSL/密码/安全组日常变更、安全组绑定修改（应用/托管实例/待挂载实例三目标，多组全量替换）、应用与托管实例启停与重启（托管实例详情查询，启停/重启目标强制解析自应用 managed_instance，不接受裸 instance_id）、应用删除与托管实例彻底收尾、删除后关联资源清理（EIP 释放、OBS 桶删除、应用数据目录清理）与资源清理保留场景（残留盘点、一键清理、资源记录全流程记录）。Use when：从零创建一个能公网访问的 RDS Supabase 应用；挂载已有 PG 实例创建应用；生成创建编排与参数基线；采购并绑定 EIP 开通公网；购买或复用 SSL 证书并开启 HTTPS；对接或轮换 OBS 存储桶；配置邮箱或 GitHub 登录；查询接入信息与交付 API Key；支付或取消包周期订单；修改应用密码、重置 Key、开关 SSL、调整安全组规则或换绑安全组；启动、停止或重启应用（低峰期执行，任务跟踪至终态）；查询托管实例状态、启停或重启托管实例（先启实例再启应用）；删除应用并清理托管实例与安全组；应用删除后清理关联 EIP、OBS 桶或应用数据目录（按需显式使用或随删除流程联动触发）；下线时盘点残留并一键/分项清理（资源记录圈定范围，含高危计费提醒与安全组保留约束）。NOT for: 库内 SQL 与数据操作（路由到数据面 MCP server/mcp_server_rds_supabase）；不经本 MCP 的直接 hcloud/KooCLI 云运维（仅 0.0.0.0/0 全网入方向例外与安装期使用）；SQL 查询、表结构变更与数据迁移本技能不做。
+  通过管理面 MCP（mcp-huaweicloud-rds-supabase-mgr，58 个工具）管理华为云 RDS Supabase 应用全生命周期：创建前置编排与参数基线、新建实例或挂载已有 PostgreSQL 实例创建应用、EIP 采购与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置（邮箱/GitHub）、API Key 查询与受控交付、包周期订单支付与取消、SSL/密码/安全组日常变更、安全组绑定修改（应用/托管实例/待挂载实例三目标，多组全量替换）、应用与托管实例启停与重启（托管实例详情查询，启停/重启目标强制解析自应用 managed_instance，不接受裸 instance_id）、应用删除与托管实例彻底收尾、删除后关联资源清理（EIP 释放、OBS 桶删除、应用数据目录清理）与资源清理保留场景（残留盘点、一键清理、资源记录全流程记录）。Use when：从零创建一个能公网访问的 RDS Supabase 应用；挂载已有 PG 实例创建应用；生成创建编排与参数基线；采购并绑定 EIP 开通公网；购买或复用 SSL 证书并开启 HTTPS；对接或轮换 OBS 存储桶；配置邮箱或 GitHub 登录；查询接入信息与交付 API Key；支付或取消包周期订单；修改应用密码、重置 Key、开关 SSL、调整安全组规则或换绑安全组；启动、停止或重启应用（低峰期执行，任务跟踪至终态）；查询托管实例状态、启停或重启托管实例（先启实例再启应用）；删除应用并清理托管实例与安全组；应用删除后清理关联 EIP、OBS 桶或应用数据目录（按需显式使用或随删除流程联动触发）；下线时盘点残留并一键/分项清理（资源记录圈定范围，含高危计费提醒与安全组保留约束）。NOT for: 库内 SQL 与数据操作（路由到数据面 MCP server/mcp_huaweicloud_rds_supabase）；不经本 MCP 的直接 hcloud/KooCLI 云运维（仅 0.0.0.0/0 全网入方向例外与安装期使用）；SQL 查询、表结构变更与数据迁移本技能不做。
   Triggers: create supabase app, bind eip, ssl cert, obs bucket, api key delivery, supabase cleanup, 华为云 supabase 应用管理
-version: "2.17.0"
+version: "2.18.0"
 tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 ---
 
 # 华为云 RDS Supabase 应用管理（管理面）
 
-版本 2.17.0；配套服务端 `mcp-server-huaweicloud-rds-supabase-mgr ≥ 0.4.0`（PyPI 包，uvx 直接运行；兼容别名入口 `mcp-huaweicloud-rds-supabase-mgr`，58 个工具）。工具存在不代表服务端已在真实环境联调；工具数量与能力以运行时 `tools/list` 与 `get_supabase_capabilities` 返回为准。
+版本 2.18.0；配套服务端 `mcp-huaweicloud-rds-supabase-mgr ≥ 0.1.0`（本仓 `server/mcp_huaweicloud_rds_supabase_mgr/` 检出运行，唯一入口 `mcp-huaweicloud-rds-supabase-mgr`，58 个工具）。工具存在不代表服务端已在真实环境联调；工具数量与能力以运行时 `tools/list` 与 `get_supabase_capabilities` 返回为准。
 
 ## 概述
 
-调用链为：用户 → Agent/MCP 客户端 → 管理面 MCP Server → 安全护栏与本地执行记录 → RDS、EIP、VPC（经本机 KooCLI）、BSS 与 OBS OpenAPI。本技能只覆盖管理面（control plane）；数据面由独立服务 `server/mcp_server_rds_supabase` 承担，两者分开交付、互不替换。技能不保存会话状态；区域、应用 ID、任务 ID 与本次选择的配置都必须从当前上下文或实时工具响应中显式取得。
+调用链为：用户 → Agent/MCP 客户端 → 管理面 MCP Server → 安全护栏与本地执行记录 → RDS、EIP、VPC（经本机 KooCLI）、BSS 与 OBS OpenAPI。本技能只覆盖管理面（control plane）；数据面由独立服务 `server/mcp_huaweicloud_rds_supabase` 承担，两者分开交付、互不替换。技能不保存会话状态；区域、应用 ID、任务 ID 与本次选择的配置都必须从当前上下文或实时工具响应中显式取得。
 
 适用场景：
 
@@ -55,7 +55,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 | 用户意图 | 路由 |
 |---|---|
 | MCP 方式管理 RDS Supabase 应用全生命周期（编排、创建、网络、存储、认证、订单、变更、删除） | 本技能 |
-| 库内 SQL、数据读写、表结构变更、RLS、向量检索 | 数据面 MCP `server/mcp_server_rds_supabase`（独立交付） |
+| 库内 SQL、数据读写、表结构变更、RLS、向量检索 | 数据面 MCP `server/mcp_huaweicloud_rds_supabase`（独立交付） |
 | 直接使用 hcloud/KooCLI 运维云资源 | KooCLI 直用；本技能仅 0.0.0.0/0 全网入方向例外与安装期经 KooCLI 协同 |
 | Supabase 应用构建与前端集成 | 对应应用构建类技能 |
 | 通用运维手册、SQL 审计、数据迁移 | 不做，如实说明能力缺口 |
@@ -64,7 +64,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 
 ## 安全硬约束与责任边界
 
-- **只读默认**：`HUAWEICLOUD_MCP_READ_ONLY` 与 `SUPABASE_ENABLE_WRITES` 独立生效，均不可由 Agent 自行修改；被拦截时交操作员处理，不绕过。
+- **只读默认**：`HUAWEICLOUD_MCP_READ_ONLY` 与 `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES` 独立生效，均不可由 Agent 自行修改；被拦截时交操作员处理，不绕过。
 - **写操作两段式**：先预览（`confirm=false`）返回 `plan_id`（10 分钟有效、单次使用、参数变更即失效），把目标、参数、影响、费用展示给用户；用户明确确认后才以相同参数 `confirm=true` + `plan_id` 提交。
 - **敏感字段只经本地请求文件**：应用密码、数据库密码、存储 AK/SK、SMTP 密码、GitHub client secret 一律由操作方预先写入本地请求文件，工具仅凭 `request_ref` 别名引用；预览自动脱敏为“已在本地配置”，明文不进对话、不回显。
 - **Key 值只入受保护本地文件**：`deliver_supabase_api_key` 将密钥值写入操作员预置的新文件（独占创建 0600），永不进入对话。
@@ -76,11 +76,11 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 
 ## 前置条件
 
-1. Python 3.10+ 与 `uv` 已安装；管理面 MCP 服务端 `mcp_server_supabase ≥ 0.4.0a52`，以运行时 `tools/list` 返回的清单为准，不把文档中的工具数量当作固定上限。
-2. MCP 客户端已注册本服务。安装、宿主注册模板、凭据模式与会话内使能见[安装手册](references/install.md)（安装异常或注册不确定时先读）。来源锁定：服务端未发布 PyPI，uvx 一律从本仓 GitHub 拉取；PyPI 同名第三方包不是本服务，禁止安装。
-3. 凭据模式二选一：AK/SK（含临时密钥）必须设 `SUPABASE_TRANSPORT=sdk_core`，否则服务端按 REST 模式启动并忽略 AK/SK；服务 Token 使用 REST 模式（`HUAWEICLOUD_AUTH_TOKEN`）。`HUAWEICLOUD_REGION` 驱动 RDS 端点推导、项目 IAM 自动发现与安全组工具；子项目账号显式配置 `HUAWEICLOUD_PROJECT_ID`。
+1. Python 3.10+ 与 `uv` 已安装；管理面 MCP 服务端 `mcp_huaweicloud_rds_supabase_mgr ≥ 0.1.0`，以运行时 `tools/list` 返回的清单为准，不把文档中的工具数量当作固定上限。
+2. MCP 客户端已注册本服务。安装、宿主注册模板、凭据模式与会话内使能见[安装手册](references/install.md)（安装异常或注册不确定时先读）。来源锁定：服务端从本仓检出运行（合入上游后的发布由专人负责）；PyPI 同名第三方包不是本服务，禁止安装。
+3. 凭据一律经华为云 SDK Core 签名：`HUAWEICLOUD_ACCESS_KEY`/`HUAWEICLOUD_SECRET_KEY`（临时密钥另加 `HUAWEICLOUD_SECURITY_TOKEN`）。`HUAWEICLOUD_REGION` 驱动 RDS 端点推导、项目 IAM 自动发现与安全组工具；子项目账号显式配置 `HUAWEICLOUD_PROJECT_ID`。
 4. 安全组 VPC 六个工具（查列表/查详情、建组、增删规则、删组）依赖本机 KooCLI（`hcloud`）并已接受首次运行隐私协议；换绑安全组的 `change_supabase_security_group` 经 RDS 接口，无 KooCLI 依赖。探测与安装方法见技能根目录 `INSTALL.md` 第四节。
-5. 首次接入保持只读：`HUAWEICLOUD_MCP_READ_ONLY=true`、`SUPABASE_ENABLE_WRITES=false`；只读验证通过后由操作员按需放开——两个变量一起改并重启 MCP，Agent 不得自行修改。
+5. 首次接入保持只读：`HUAWEICLOUD_MCP_READ_ONLY=true`、`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES=false`；只读验证通过后由操作员按需放开——两个变量一起改并重启 MCP，Agent 不得自行修改。
 6. 不要求用户在对话中粘贴 AK/SK、密码或任何凭据；敏感字段一律经本地请求文件别名引用（组装请求文件前读[本地请求与字段契约](references/local-requests.md)）。
 
 ## 工作流通用纪律
@@ -248,8 +248,8 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 | 错误码 | 含义 | 处置 |
 |---|---|---|
 | MCP_INVALID_ARGS | 参数不对——本地校验指明具体字段（如 `ha.mode`、`volume.size`、`password`、`period_type`）；后端 400 拒绝时附后端 error_code/error_msg | 按指明内容修正后重新预览提交；后端拒绝如实转述 |
-| MCP_PERMISSION_DENIED | 凭据缺失/无效（401/403）或凭据模式配错 | 核对模式：AK/SK 须 `SUPABASE_TRANSPORT=sdk_core`，Token 须 `HUAWEICLOUD_AUTH_TOKEN`；凭据问题交操作员，不在对话收凭据 |
-| MCP_READ_ONLY | 写开关未开或只读拦截开着 | 操作员同时核对 `SUPABASE_ENABLE_WRITES=true` 且 `HUAWEICLOUD_MCP_READ_ONLY=false`，改完重启 MCP |
+| MCP_PERMISSION_DENIED | 凭据缺失/无效（401/403） | 核对 `HUAWEICLOUD_ACCESS_KEY`/`HUAWEICLOUD_SECRET_KEY` 是否注入且有效；凭据问题交操作员，不在对话收凭据 |
+| MCP_READ_ONLY | 写开关未开或只读拦截开着 | 操作员同时核对 `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES=true` 且 `HUAWEICLOUD_MCP_READ_ONLY=false`，改完重启 MCP |
 | MCP_GUARDRAIL_BLOCKED | 护栏拒绝（状态不对/重复提交/保护名单/目标不符） | 按提示核对，不绕过 |
 | MCP_SDK_ERROR | 传输/超时/5xx——结果不明 | 查任务与资源核对，**禁止重新提交**；修正参数后重新预览提交不算重放 |
 | MCP_NOT_FOUND | 计划不存在（本地）或云端目标不存在（404） | 计划问题核对 `plan_id`；云端 404 不等于删除成功，回查资源再下结论 |
@@ -345,12 +345,12 @@ Key 值：已按别名交付到本地受保护文件，向操作员索取，不�
 - [工具全表](references/commands.md)：58 个工具按六组分列的用途与风险名册——核对工具与风险分级时读。
 - [本地请求与字段契约](references/local-requests.md)：请求文件机制与各工具敏感字段级契约。
 - [验收手册](references/acceptance.md)：验收清单与单轮/多轮异常对话用例。
-- 服务端权威文档：本仓 `server/mcp_server_rds_supabase_mgr/README.md`（58 工具表与六大业务场景）。
+- 服务端权威文档：本仓 `server/mcp_huaweicloud_rds_supabase_mgr/README.md`（58 工具表与六大业务场景）。
 
 ## 注意事项
 
-- 本技能只覆盖管理面；库内 SQL 与数据操作路由到数据面 MCP `server/mcp_server_rds_supabase`，两者分开交付、互不替换。
-- 服务端未发布 PyPI；uvx 一律从本仓 GitHub 拉取，PyPI 同名第三方包禁止安装。
+- 本技能只覆盖管理面；库内 SQL 与数据操作路由到数据面 MCP `server/mcp_huaweicloud_rds_supabase`，两者分开交付、互不替换。
+- 服务端从本仓检出运行；PyPI 同名第三方包禁止安装。
 - RDS Supabase 应用公测期间免费，费用仅产生于托管实例；按需强烈推荐，包周期须先授权再支付。
 - 包周期退订、实例级联删除、Key 重置、改密属危险操作：核对精确资源、展示全部影响并显式确认；`confirm=true` 本身不证明已获得用户授权。
 - 不在技能文件、示例、日志或回复中保存真实 AK/SK、SecurityToken、密码或 Key 值。

@@ -142,11 +142,11 @@ SKILL.md 教链路；本文件存细节。每个场景给出"步骤/工具/参�
 
 基线输出结构：托管来源两决策 → 三必选模块（Supabase 基本信息/托管实例/网络控制，各注明所依赖的发现工具）→ OBS 关键可选模块（needs_storage 答复后给复用/新建两方案）→ SSL 配置与公网访问（EIP）两个独立模块（needs_ssl/needs_public_access 答复后输出：SSL 给证书获取三路径——复用 `list_ssl_certificates`/购买 `purchase_supabase_ssl_cert` 推荐/导入自有，免费档 DV_SSL_CERT_BASIC；公网给 EIP 购买基线：按需计费固定（不支持包周期）+全动态 BGP 独享带宽；计费方式（bandwidth 按带宽/traffic 按流量）与带宽大小均由用户决策（无默认），基线附收费标准（官方示例：bandwidth 6Mbps≈0.565 元/小时、traffic 0.64 元/GB、IP 保有费 0.02 元/小时；traffic 单 EIP 峰值上限 300Mbps））→ 步骤化 creation_flow → 创建后动作（SSL 分支 `list_ssl_certificates`→`purchase_supabase_ssl_cert`→`change_supabase_ssl`）→ decision_points → 秘密边界。实际创建 1:1 严格按 creation_flow 执行，不偏离目标与计划。
 
-## 场景四：公网开通（EIP 采购与绑定）
+## 场景四：公网开通（EIP 购买与绑定）
 
 | 步骤 | 工具 | 关键参数 | 校验点 |
 |---|---|---|---|
-| 1. 采购 | `create_supabase_eip` | prefer_idle=true、billing_method=<bandwidth/traffic 用户按场景选>、bandwidth_size_mbps=<用户决策：bandwidth 5-1000 计费尺寸 / traffic 5-300 峰值限速> | 空闲优先：列出未绑定 EIP 供用户选定；无空闲按需新建（**计费方式与大小先问用户并展示收费标准再执行**——bandwidth 带宽费=峰值×时长不限流量[官方示例 6Mbps≈0.565 元/小时]、traffic 流量费按出云 GB[官方示例 0.64 元/GB，单 EIP 峰值上限 300Mbps]，另含 IP 保有费[未绑定时官方示例 0.02 元/小时]；全动态 BGP+独享+自动添加 USAGE_FOR 标签） |
+| 1. 购买 | `create_supabase_eip` | prefer_idle=true、billing_method=<bandwidth/traffic 用户按场景选>、bandwidth_size_mbps=<用户决策：bandwidth 5-1000 计费尺寸 / traffic 5-300 峰值限速> | 空闲优先：列出未绑定 EIP 供用户选定；无空闲按需新建（**计费方式与大小先问用户并展示收费标准再执行**——bandwidth 带宽费=峰值×时长不限流量[官方示例 6Mbps≈0.565 元/小时]、traffic 流量费按出云 GB[官方示例 0.64 元/GB，单 EIP 峰值上限 300Mbps]，另含 IP 保有费[未绑定时官方示例 0.02 元/小时]；全动态 BGP+独享+自动添加 USAGE_FOR 标签） |
 | 2. 绑定 | `bind_supabase_eip` | instance_id、public_ip_id、public_ip | 三重校验全过：in32 结尾应用 ID 且真实存在（应用详情接口核对）、UUID 规范、IPv4 合法；仅未绑定应用的首次绑定，经应用级 public-eip 接口 |
 | 3. 同步 URL | `update_supabase_auth_config` | 请求文件别名只含 api_external_url | 拼装的公网访问地址；预览→确认→查任务→回查 |
 | 4. 探活 | 本地 curl | 访问地址 | 任何状态码都算网络可达；不通查安全组规则与 EIP |
@@ -277,6 +277,6 @@ SKILL.md 教链路；本文件存细节。每个场景给出"步骤/工具/参�
 ## 排障补充
 
 - **KooCLI 协同**：安全组 VPC 六个工具（查列表/详情、建组、增删规则、删组）内置 KooCLI（hcloud）能力，开箱即用；原生 RDS 入口不代理 VPC API。换绑安全组使用 `change_supabase_security_group`（RDS SetSecurityGroup，不经 KooCLI）。二进制定位：`HCLOUD_BIN` → 固定安装目录 → PATH，每次调用重新定位。凭据注入：AK/SK 环境变量同时存在时按命令注入，否则回落 hcloud profile；REST Token 模式须本机 `hcloud configure init`。区域取 `HUAWEICLOUD_REGION`；子项目账号在 profile 配 `--cli-project-id`。VPC 后端 error_code/error_msg/request_id 原样透传。
-- **诊断 CLI**（克隆方式）：`uv run python -m mcp_server_supabase.diagnostics check`（配置与依赖）/ `offline`（stdio 自检）/ `discover`（从凭据发现项目与候选入口，`--probe` 追加只读探测）/ `readonly --allow-cloud-read`（授权环境真实只读检查）。诊断不提交云写操作，摘要不含资源值与凭据。
-- **模式配错症状**：只填 AK/SK 不设 `SUPABASE_TRANSPORT=sdk_core`，服务端按 REST 模式启动并完全忽略 AK/SK，每次调用报 MCP_PERMISSION_DENIED；REST 模式缺 `HUAWEICLOUD_AUTH_TOKEN` 同样报错。
+- **诊断 CLI**（克隆方式）：`uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics check`（配置与依赖）/ `offline`（stdio 自检）/ `discover`（从凭据发现项目与候选入口，`--probe` 追加只读探测）/ `readonly --allow-cloud-read`（授权环境真实只读检查）。诊断不提交云写操作，摘要不含资源值与凭据。
+- **凭据缺失症状**：AK/SK 未注入进程时每次调用报 MCP_PERMISSION_DENIED；核对 env 中 `HUAWEICLOUD_ACCESS_KEY`/`HUAWEICLOUD_SECRET_KEY` 是否就位。
 - **术语表**：plan_id——预览凭证，10 分钟有效、单次使用；request_ref——本地请求文件里含秘密配置的别名；job_id——云端异步任务编号；本地执行记录——每笔写操作在本机留下的结果记录（成功/失败/结果不明），出问题时核对用，永不删除；受理——服务端收到请求，不代表做完。

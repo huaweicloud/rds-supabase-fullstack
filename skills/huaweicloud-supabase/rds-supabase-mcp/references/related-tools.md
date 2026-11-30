@@ -1,13 +1,13 @@
 # 工具参考
 
-完整清单与风险分级见 [server README](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_server_rds_supabase/README_zh.md)（技能包内不含 `server/` 目录，仓内路径一律以此 URL 为准）。
+完整清单与风险分级见 [server README](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/README_zh.md)（技能包内不含 `server/` 目录，仓内路径一律以此 URL 为准）。
 
 ## 通道矩阵（v0.4.0，直连已移除）
 
 | 通道 | 条件 | 覆盖工具 |
 |---|---|---|
-| RPC（execute_sql 函数） | SUPABASE_SERVICE_ROLE_KEY | 全部 SQL 类工具（**唯一 SQL 通道**） |
-| auth admin API | SUPABASE_SERVICE_ROLE_KEY | auth 用户五件套 |
+| RPC（execute_sql 函数） | HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY | 全部 SQL 类工具（**唯一 SQL 通道**） |
+| auth admin API | HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY | auth 用户五件套 |
 | （无 service key） | — | 仅 get_project_url / verify_jwt_secret 等本地工具；SQL 类返回 MCP_CONFIG_ERROR |
 
 ## 工具分组

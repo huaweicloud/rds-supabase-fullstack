@@ -6,22 +6,22 @@
 
 | 环境变量 | 含义 | 形态 |
 |---|---|---|
-| SUPABASE_URL | 实例网关基础 URL（Kong 统一入口） | `http(s)://<rds_supabase_eip>:<rds_supabase_port>`——<rds_supabase_eip> 为应用绑定 EIP（应用详情 public_ip）；<rds_supabase_port> 为网关端口，固定 8443；http(s) 跟随 SSL 开关 |
-| SUPABASE_ANON_KEY | 匿名 API Key（anon 角色 JWT） | eyJ 开头的 JWT 字符串 |
-| SUPABASE_SERVICE_ROLE_KEY | service_role API Key | eyJ 开头的 JWT 字符串；SQL 执行与用户管理必需；绕过 RLS 仅入可信环境 |
+| HUAWEICLOUD_MCP_RDS_SUPABASE_URL | 实例网关基础 URL（Kong 统一入口） | `http(s)://<rds_supabase_eip>:<rds_supabase_port>`——<rds_supabase_eip> 为应用绑定 EIP（应用详情 public_ip）；<rds_supabase_port> 为网关端口，固定 8443；http(s) 跟随 SSL 开关 |
+| HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY | 匿名 API Key（anon 角色 JWT） | eyJ 开头的 JWT 字符串 |
+| HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY | service_role API Key | eyJ 开头的 JWT 字符串；SQL 执行与用户管理必需；绕过 RLS 仅入可信环境 |
 
 要点：
 
 - 三项信息由 Web 全栈开发流程注入或由用户提供，逐字核对，不做推断
-- SUPABASE_URL 是网关地址，不是数据库直连地址；形态为 `http(s)://<rds_supabase_eip>:<rds_supabase_port>`：`<rds_supabase_eip>` 即应用绑定 EIP（应用详情 `public_ip`），`<rds_supabase_port>` 为网关端口固定 8443，`http(s)` 跟随 SSL 开关
+- HUAWEICLOUD_MCP_RDS_SUPABASE_URL 是网关地址，不是数据库直连地址；形态为 `http(s)://<rds_supabase_eip>:<rds_supabase_port>`：`<rds_supabase_eip>` 即应用绑定 EIP（应用详情 `public_ip`），`<rds_supabase_port>` 为网关端口固定 8443，`http(s)` 跟随 SSL 开关
 - service_role key 绕过 RLS：仅安装到可信环境；首次接入可在 env 中叠加 `"HUAWEICLOUD_MCP_READ_ONLY": "true"` 先行只读验证
 - 密钥只写入**项目级**客户端配置（该文件必须列入项目 `.gitignore`，见「注册位置强约束」），不得提交到仓库或出现在日志中
 
 ## 前置条件
 
-- 服务端已发布 PyPI（`mcp-server-huaweicloud-rds-supabase`，认准该名；uvx 直接从 PyPI 解析安装，无需克隆仓库）；开发调试需从源码运行时见 mcp-installation-guide.md 的源码通道
-- 客户端环境已安装 uv（含 uvx）：`curl -LsSf https://astral.sh/uv/install.sh | sh`
-- 数据库侧已部署加固函数 [`sql/mcp-execute-sql.sql`](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_server_rds_supabase/sql/mcp-execute-sql.sql)（仓库 `server/mcp_server_rds_supabase/sql/` 下，技能包内不含 `server/` 目录）；未部署时仅 execute_sql 不可用，不影响其余工具（见 mcp-installation-guide.md）
+- 服务端从本仓 `server/mcp_huaweicloud_rds_supabase/` 检出运行（合入上游后的发布由专人负责）；uv/uvx 通道与源码运行细节见 mcp-installation-guide.md
+- 客户端环境已安装 uv：`curl -LsSf https://astral.sh/uv/install.sh | sh`
+- 数据库侧已部署加固函数 [`sql/mcp-execute-sql.sql`](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/sql/mcp-execute-sql.sql)（仓库 `server/mcp_huaweicloud_rds_supabase/sql/` 下，技能包内不含 `server/` 目录）；未部署时仅 execute_sql 不可用，不影响其余工具（见 mcp-installation-guide.md）
 
 ## 配置模板（stdio，本地推荐）
 
@@ -29,14 +29,15 @@
 {
   "mcpServers": {
     "rds-supabase": {
-      "command": "uvx",
+      "command": "uv",
       "args": [
-        "mcp-server-huaweicloud-rds-supabase"
+        "--directory", "<仓库检出路径>/server/mcp_huaweicloud_rds_supabase",
+        "run", "mcp-huaweicloud-rds-supabase"
       ],
       "env": {
-        "SUPABASE_URL": "<SUPABASE_URL>",
-        "SUPABASE_ANON_KEY": "<SUPABASE_ANON_KEY>",
-        "SUPABASE_SERVICE_ROLE_KEY": "<SUPABASE_SERVICE_ROLE_KEY>"
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "<HUAWEICLOUD_MCP_RDS_SUPABASE_URL>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY>"
       }
     }
   }
@@ -49,14 +50,15 @@
 {
   "mcpServers": {
     "rds-supabase": {
-      "command": "uvx",
+      "command": "uv",
       "args": [
-        "mcp-server-huaweicloud-rds-supabase"
+        "--directory", "<仓库检出路径>/server/mcp_huaweicloud_rds_supabase",
+        "run", "mcp-huaweicloud-rds-supabase"
       ],
       "env": {
-        "SUPABASE_URL": "http://123.60.101.251:8443",
-        "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<anon 载荷>.<anon 签名>",
-        "SUPABASE_SERVICE_ROLE_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<service_role 载荷>.<service_role 签名>"
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<anon 载荷>.<anon 签名>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<service_role 载荷>.<service_role 签名>"
       }
     }
   }
@@ -85,7 +87,7 @@
 
 ## 远程部署接入（streamable-http）
 
-服务器经 Docker 部署（Dockerfile 见 `server/mcp_server_rds_supabase/`）后，客户端仅需（远程接入的注册位置约束与上文相同：仅项目级配置，禁止用户级/系统级）：
+服务器经 Docker 部署（Dockerfile 见 `server/mcp_huaweicloud_rds_supabase/`）后，客户端仅需（远程接入的注册位置约束与上文相同：仅项目级配置，禁止用户级/系统级）：
 
 ```json
 {
@@ -102,9 +104,9 @@
 
 1. 向用户收集三项信息（上表），逐字核对
 2. 将模板中的 `<...>` 占位符替换为实际值，写入**当前项目的项目级 MCP 配置**（唯一允许位置与条目结构见「注册位置强约束」——Claude Code `.mcp.json`、CodeArts `.codeartsdoer/`、OfficeAce 项目级配置、opencode `opencode.json`；**禁止** `~/.claude.json`、Claude Desktop `claude_desktop_config.json`、`~/.config/opencode/` 等一切用户级/系统级位置）
-3. 注册后核验落位（条目在项目级配置内、未触碰任何用户级/系统级位置）→ 重启客户端或重载 MCP 配置（注册于项目级配置，重载后仅本项目生效；其他项目不受影响、不可见）；首次启动 uvx 需拉取依赖，稍候
+3. 注册后核验落位（条目在项目级配置内、未触碰任何用户级/系统级位置）→ 重启客户端或重载 MCP 配置（注册于项目级配置，重载后仅本项目生效；其他项目不受影响、不可见）；首次启动需装依赖，稍候
 4. 验证：
-   - `get_project_url` 返回值应与 SUPABASE_URL 一致
+   - `get_project_url` 返回值应与 HUAWEICLOUD_MCP_RDS_SUPABASE_URL 一致
    - `list_tables` 返回表清单（或明确的错误说明）
    - 完整验证清单见 verification-method.md
 5. 安装完成后向用户报告：接入方式（stdio / streamable-http）、只读模式状态、execute_sql 可用性
@@ -113,5 +115,5 @@
 
 - 依赖拉取失败：检查网络；私有仓库需配置 Git 凭证
 - 401 / 403：核对密钥与 URL（应为网关地址，非数据库地址）
-- execute_sql 报函数缺失：部署[加固函数 SQL](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_server_rds_supabase/sql/mcp-execute-sql.sql)（见 mcp-installation-guide.md）
+- execute_sql 报函数缺失：部署[加固函数 SQL](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/sql/mcp-execute-sql.sql)（见 mcp-installation-guide.md）
 - 其余错误码与含义见 related-tools.md

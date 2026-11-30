@@ -4,7 +4,7 @@ English | [中文](README.md)
 
 The **data plane management skill** for Huawei Cloud RDS Supabase: once the instance is ready, all platform operations go through this skill — writing and five-step deployment of init.sql migration scripts (table creation, grants, RLS policies, functions), database structure and data queries, login-user management, storage configuration, row-level security (RLS) and security advisor checks, and connection and execution-plan troubleshooting.
 
-The skill runs on the companion data plane MCP server `mcp-server-huaweicloud-rds-supabase` (38 tools, Apache-2.0, an improved Python implementation based on HenkDz/selfhosted-supabase-mcp). Core changes over the original: `execute_sql` uses an in-database hardened function (callable only by service_role, with a read-only statement whitelist); the direct database connection channel is removed — SQL runs via PostgREST RPC and user management goes through the GoTrue admin API; tools are risk-classified and support read-only mode, interception and secondary-confirmation rules, call auditing, and sensitive-value masking.
+The skill runs on the companion data plane MCP server `mcp-huaweicloud-rds-supabase` (38 tools, Apache-2.0, an improved Python implementation based on HenkDz/selfhosted-supabase-mcp). Core changes over the original: `execute_sql` uses an in-database hardened function (callable only by service_role, with a read-only statement whitelist); the direct database connection channel is removed — SQL runs via PostgREST RPC and user management goes through the GoTrue admin API; tools are risk-classified and support read-only mode, interception and secondary-confirmation rules, call auditing, and sensitive-value masking.
 
 In the backend development mode, backend code is organized as init.sql migration scripts and deployed via `execute_sql` as database-layer definitions (table structures, grants, RLS policies, functions); the frontend consumes them directly through REST APIs, so the application side needs no self-built backend service.
 
@@ -60,4 +60,4 @@ After installation, simply develop in normal conversation — the Agent loads th
 
 ## License
 
-Skill: MIT. Companion server `mcp-server-huaweicloud-rds-supabase`: Apache-2.0, derived from HenkDz/selfhosted-supabase-mcp (TypeScript; for the MIT derivation chain see the repository NOTICE).
+Skill: MIT. Companion server `mcp-huaweicloud-rds-supabase`: Apache-2.0, derived from HenkDz/selfhosted-supabase-mcp (TypeScript; for the MIT derivation chain see the repository NOTICE).

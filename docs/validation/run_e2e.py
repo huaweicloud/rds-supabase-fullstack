@@ -318,8 +318,8 @@ async def main() -> int:
          "--service-key", service], {})
     py = await spawn(
         ["uv", "run", "--directory", args.py_package_dir,
-         "--package", "mcp-server-huaweicloud-rds-supabase",
-         "mcp-server-huaweicloud-rds-supabase"],
+         "--package", "mcp-huaweicloud-rds-supabase",
+         "mcp-huaweicloud-rds-supabase"],
         {"SUPABASE_URL": url, "SUPABASE_ANON_KEY": anon,
          "SUPABASE_SERVICE_ROLE_KEY": service},
     )
@@ -347,8 +347,8 @@ async def main() -> int:
     print("== python guardrails ==")
     readonly = await spawn(
         ["uv", "run", "--directory", args.py_package_dir,
-         "--package", "mcp-server-huaweicloud-rds-supabase",
-         "mcp-server-huaweicloud-rds-supabase"],
+         "--package", "mcp-huaweicloud-rds-supabase",
+         "mcp-huaweicloud-rds-supabase"],
         {"SUPABASE_URL": url, "SUPABASE_ANON_KEY": anon,
          "SUPABASE_SERVICE_ROLE_KEY": service,
          "HUAWEICLOUD_MCP_READ_ONLY": "true"},

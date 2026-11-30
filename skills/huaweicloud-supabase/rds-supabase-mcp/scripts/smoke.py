@@ -147,11 +147,11 @@ async def main() -> int:
         parser.error("provide the server command after --")
 
     if args.skip_cloud:
-        # The server validates SUPABASE_URL / SUPABASE_ANON_KEY at startup;
+        # The server validates HUAWEICLOUD_MCP_RDS_SUPABASE_URL / HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY at startup;
         # dummy values let the handshake run without a live instance (the
         # gateway probe fails silently, mirroring upstream behavior).
-        os.environ.setdefault("SUPABASE_URL", "http://127.0.0.1:9")
-        os.environ.setdefault("SUPABASE_ANON_KEY", "smoke-dummy-anon-key")
+        os.environ.setdefault("HUAWEICLOUD_MCP_RDS_SUPABASE_URL", "http://127.0.0.1:9")
+        os.environ.setdefault("HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY", "smoke-dummy-anon-key")
 
     client = await spawn(command)
     info = await client.initialize()

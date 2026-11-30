@@ -81,7 +81,7 @@ def make_project(tables=("public.posts", "public.users"), exposed=("public.posts
                                             "complexity": "medium", "ui_notes": None}},
         "instance": {"supabase_application_id": "app-1", "source": "selected",
                      "gateway_url": "http://127.0.0.1:9", "credential_env_names":
-                     ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"],
+                     ["HUAWEICLOUD_MCP_RDS_SUPABASE_URL", "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY", "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY"],
                      "credential_source": "protected_file", "region": "cn-north-4"},
         "obs": {"bucket_name": "demo", "source": "created", "naming_basis": "app_name_slug"},
         "mcp": {"registration_scope": "project",
@@ -725,9 +725,9 @@ class VerifyTests(unittest.TestCase):
         cls.thread.join()
 
     def env(self):
-        return {"SUPABASE_URL": f"http://127.0.0.1:{self.port}",
-                "SUPABASE_ANON_KEY": "test-anon",
-                "SUPABASE_SERVICE_ROLE_KEY": "test-service"}
+        return {"HUAWEICLOUD_MCP_RDS_SUPABASE_URL": f"http://127.0.0.1:{self.port}",
+                "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "test-anon",
+                "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "test-service"}
 
     def test_verify_pass_rest_and_mcp(self):
         project = make_project()
@@ -741,9 +741,9 @@ class VerifyTests(unittest.TestCase):
     def test_verify_fail_missing_env(self):
         project = make_project()
         result = run_gate(project, "check-stage", "--stage", "backend_deployed", "--verify",
-                          env_extra={"SUPABASE_URL": "", "SUPABASE_ANON_KEY": "", "SUPABASE_SERVICE_ROLE_KEY": ""})
+                          env_extra={"HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "", "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "", "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": ""})
         self.assertEqual(result.returncode, 1)
-        self.assertIn("SUPABASE_URL", result.stdout)
+        self.assertIn("HUAWEICLOUD_MCP_RDS_SUPABASE_URL", result.stdout)
 
     def test_verify_fail_table_absent_from_rest(self):
         project = make_project(tables=("public.posts", "public.secrets"))
@@ -784,9 +784,9 @@ class VerifyTests(unittest.TestCase):
         project = make_project()
         self._set_ssl(project, False)
         result = run_gate(project, "check-stage", "--stage", "backend_deployed", "--verify",
-                          env_extra={"SUPABASE_URL": "http://example.invalid:8443",
-                                     "SUPABASE_ANON_KEY": "test-anon",
-                                     "SUPABASE_SERVICE_ROLE_KEY": "test-service"})
+                          env_extra={"HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://example.invalid:8443",
+                                     "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "test-anon",
+                                     "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "test-service"})
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("must be HTTPS", result.stdout)  # http is the intended mode here
         self.assertIn("REST verification failed", result.stdout)  # fails on reachability, not scheme
@@ -794,9 +794,9 @@ class VerifyTests(unittest.TestCase):
     def test_verify_http_rejected_when_ssl_unknown(self):
         project = make_project()  # ssl_enabled absent -> HTTPS enforced (safe default)
         result = run_gate(project, "check-stage", "--stage", "backend_deployed", "--verify",
-                          env_extra={"SUPABASE_URL": "http://example.invalid:8443",
-                                     "SUPABASE_ANON_KEY": "test-anon",
-                                     "SUPABASE_SERVICE_ROLE_KEY": "test-service"})
+                          env_extra={"HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://example.invalid:8443",
+                                     "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "test-anon",
+                                     "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "test-service"})
         self.assertEqual(result.returncode, 1)
         self.assertIn("must be HTTPS", result.stdout)
 

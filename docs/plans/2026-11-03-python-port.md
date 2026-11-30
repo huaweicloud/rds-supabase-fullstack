@@ -4,7 +4,7 @@
 
 **Goal:** 把 TypeScript 版 `rds-supabase-mcp`（43 工具，云托管自建 Supabase MCP）以 Python 1:1 重建到 `huaweicloud-rds-supabase-mcp` 空仓中，格式与规范严格对齐 `huaweicloud-gaussdb-mcp` 标准案例（uv workspace + huaweicloud_mcp_core + 三层架构 + 三级风险护栏 + 90% 覆盖率门禁 + 双语文档 + CI/Docker/skill），全部 43 个工具能力零差异保留，并以双服务器端到端对比验证。
 
-**Architecture:** 独立仓 uv workspace：`libs/huaweicloud_mcp_core`（从 gaussdb 案例逐字节 vendored，Apache-2.0）+ `server/mcp_server_rds_supabase`（本仓新建）。服务包三层：tools（`@mcp.tool()` + `@guard(risk=...)` 极薄注册，6 个模块按 TS 注册顺序分组）→ service（6 个 Service 类承接 TS 工具 `execute()` 体逻辑 1:1，错误以 `McpToolError` 抛出、消息原文保留）→ client（httpx 封装 PostgREST RPC + psycopg 封装 pg 直连 + fallback 链 + 启动期 RPC 探测/自动建函数）。
+**Architecture:** 独立仓 uv workspace：`libs/huaweicloud_mcp_core`（从 gaussdb 案例逐字节 vendored，Apache-2.0）+ `server/mcp_huaweicloud_rds_supabase`（本仓新建）。服务包三层：tools（`@mcp.tool()` + `@guard(risk=...)` 极薄注册，6 个模块按 TS 注册顺序分组）→ service（6 个 Service 类承接 TS 工具 `execute()` 体逻辑 1:1，错误以 `McpToolError` 抛出、消息原文保留）→ client（httpx 封装 PostgREST RPC + psycopg 封装 pg 直连 + fallback 链 + 启动期 RPC 探测/自动建函数）。
 
 **Tech Stack:** Python ≥3.10 · uv workspace · `mcp` 2.x（core 的 build_server/run_standard）· httpx（PostgREST）· psycopg[binary]（pg 直连）· ruff + mypy strict + pytest（cov ≥90%）· hatchling。
 
@@ -17,7 +17,7 @@
 ## Global Constraints
 
 1. **工具能力零差异**：43 个工具的注册名、description（英文原文逐字）、输入参数（名/类型/可选性/默认值）、SQL 原文、返回结构、错误消息英文原文，全部与 TS 版一致；注册顺序与 TS 一致（模块分组拼接后等于 TS 顺序）。
-2. **格式对齐 gaussdb 案例**：根 pyproject 仅 workspace 声明（`package = false`）；发行名 `mcp-server-huaweicloud-rds-supabase`、包名 `mcp_server_rds_supabase`、入口脚本 `mcp-server-huaweicloud-rds-supabase = "mcp_server_rds_supabase.main:main"`；每工具 `@mcp.tool()` 上、`@guard(risk=...)` 下；docstring 五段式（一行祈使句 → `Scenario:` → `Args:` → `Returns:`）；三层单向依赖；ruff（line-length 100, select E/F/W/I/UP/B/SIM/RUF）+ mypy strict + pytest `--cov=src --cov-fail-under=90`；服务名 `rds-supabase`（服务器名 `huaweicloud-rds-supabase`）。
+2. **格式对齐 gaussdb 案例**：根 pyproject 仅 workspace 声明（`package = false`）；发行名 `mcp-huaweicloud-rds-supabase`、包名 `mcp_huaweicloud_rds_supabase`、入口脚本 `mcp-huaweicloud-rds-supabase = "mcp_huaweicloud_rds_supabase.main:main"`；每工具 `@mcp.tool()` 上、`@guard(risk=...)` 下；docstring 五段式（一行祈使句 → `Scenario:` → `Args:` → `Returns:`）；三层单向依赖；ruff（line-length 100, select E/F/W/I/UP/B/SIM/RUF）+ mypy strict + pytest `--cov=src --cov-fail-under=90`；服务名 `rds-supabase`（服务器名 `huaweicloud-rds-supabase`）。
 3. **风险分级保 parity**：34 个 READ、9 个 WRITE（apply_migration、execute_sql、generate_typescript_types、rebuild_hooks、delete/create/update_auth_user、update_storage_config）；**不引入 DANGEROUS+confirm 参数**（会改变默认行为，违反零差异）；需 confirm 的用户经 guardrails YAML confirm 规则获得（README 说明）。
 4. **环境变量沿用 TS 名**：`SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY / DATABASE_URL / SUPABASE_AUTH_JWT_SECRET`；新增 `RDS_SUPABASE_WORKSPACE_PATH`（默认 cwd）、`RDS_SUPABASE_TOOLS_CONFIG`（对齐 TS `--tools-config` 能力）。guardrails 沿用 core 的 `HUAWEICLOUD_MCP_*`。
 5. **自动建函数 DDL 采用 v4.1 加固版**（`sql/mcp-execute-sql.sql`，非 TS 内嵌 v1）——函数接口 `execute_sql(query text, read_only boolean) returns jsonb` 与 v1 相同，工具行为不变；read_only 门禁生效是本仓既定安全加固（CHANGELOG/README 声明）。
@@ -47,15 +47,15 @@
 
 **Steps:**
 - [x] 从 `huaweicloud-gaussdb-mcp` 复制 `libs/huaweicloud_mcp_core`（`rsync -a --exclude .venv`）与根 `.gitignore`、`LICENSE`
-- [x] 写根 `pyproject.toml`（workspace members 换成 `server/mcp_server_rds_supabase`）
+- [x] 写根 `pyproject.toml`（workspace members 换成 `server/mcp_huaweicloud_rds_supabase`）
 - [x] 写 `NOTICE`（Apache-2.0 主体 + MIT 衍生声明：基于 rds-supabase-mcp（HenkDz/selfhosted-supabase-mcp 及贡献者 nightness/calclavia/dalisys/moatus + 华为云开源开发者，MIT）；huaweicloud_mcp_core vendored 自 huaweicloud-gaussdb-mcp（Apache-2.0））
 - [x] `git add -A && git commit -m "chore: scaffold workspace, vendor huaweicloud_mcp_core, add license and research docs"`
 
 ### Task 2: 环境与包骨架
 
 **Files:**
-- Create: `server/mcp_server_rds_supabase/pyproject.toml`（gaussdb 服务包 pyproject 结构；dependencies = huaweicloud-mcp-core + httpx + psycopg[binary]；无华为云 SDK 行与 mypy overrides）
-- Create: `src/mcp_server_rds_supabase/{__init__.py,main.py,server.py,settings.py}`、`client/__init__.py`、`service/__init__.py`、`tools/__init__.py`（1 行 docstring）
+- Create: `server/mcp_huaweicloud_rds_supabase/pyproject.toml`（gaussdb 服务包 pyproject 结构；dependencies = huaweicloud-mcp-core + httpx + psycopg[binary]；无华为云 SDK 行与 mypy overrides）
+- Create: `src/mcp_huaweicloud_rds_supabase/{__init__.py,main.py,server.py,settings.py}`、`client/__init__.py`、`service/__init__.py`、`tools/__init__.py`（1 行 docstring）
 - Create: `sql/mcp-execute-sql.sql`（从 rds-supabase-mcp 复制 v4.1）
 - Create: `tests/{__init__.py,conftest.py}`
 
@@ -67,13 +67,13 @@
 **Steps:**
 - [x] 安装 uv：`curl -LsSf https://astral.sh/uv/install.sh | sh`（`~/.local/bin/uv`）
 - [x] 写 pyproject + 骨架 + sql 资产 + 空 conftest（先只含 `clean_env` autouse fixture：删 `SUPABASE_*/DATABASE_URL/RDS_SUPABASE_*/HUAWEICLOUD_*`）
-- [x] `uv sync --all-packages --all-groups` 成功；`uv run --package mcp-server-huaweicloud-rds-supabase python -c "import mcp_server_rds_supabase"` 成功
+- [x] `uv sync --all-packages --all-groups` 成功；`uv run --package mcp-huaweicloud-rds-supabase python -c "import mcp_huaweicloud_rds_supabase"` 成功
 - [x] commit
 
 ### Task 3: Client 层（parity 核心）
 
 **Files:**
-- Create: `src/mcp_server_rds_supabase/client/rds_supabase_client.py`
+- Create: `src/mcp_huaweicloud_rds_supabase/client/rds_supabase_client.py`
 - Test: `tests/test_client.py`
 
 **Interfaces (Produces):** `RdsSupabaseClient`（`__init__(settings: RdsSupabaseSettings | None = None, http_client: httpx.AsyncClient | None = None, pg_factory=None)` —— 后两者为测试注入点）：
@@ -93,7 +93,7 @@
 ### Task 4: Exemplar 模块 database（7 工具）
 
 **Files:**
-- Create: `src/mcp_server_rds_supabase/service/database_service.py`、`src/mcp_server_rds_supabase/tools/database.py`
+- Create: `src/mcp_huaweicloud_rds_supabase/service/database_service.py`、`src/mcp_huaweicloud_rds_supabase/tools/database.py`
 - Test: `tests/test_database.py`、`tests/test_tools.py`（EXPECTED 风险注册表，先 7 项）
 - Modify: `server.py` 尾部加 `from .tools import database`
 
@@ -164,7 +164,7 @@ class DatabaseService:
 **Files:**
 - Modify: `server.py`（六个模块 import 按序：database, project, auth_users, storage, platform, inspection —— 拼接注册序 == TS 43 序）
 - Create/Modify: `tests/test_tools.py`（EXPECTED 43 项全量风险注册表；middleware 行为：READ_ONLY 拦 9 WRITE/放 34 READ、confirm 规则、未声明 @guard 拒绝；白名单：RDS_SUPABASE_TOOLS_CONFIG JSON → 禁用/未知名 warn）、`tests/test_main.py`
-- Create: `src/mcp_server_rds_supabase/tools_config.py`（读 JSON enabledTools；实现方式：优先 FastMCP `remove_tool`，不可用则启动期过滤注册）
+- Create: `src/mcp_huaweicloud_rds_supabase/tools_config.py`（读 JSON enabledTools；实现方式：优先 FastMCP `remove_tool`，不可用则启动期过滤注册）
 
 **Steps:**
 - [x] 43 项注册表断言 + middleware 测试 + 白名单测试
@@ -173,7 +173,7 @@ class DatabaseService:
 
 ### Task 11: 文档与仓配套（对齐 gaussdb 案例全家桶）
 
-- [x] `server/mcp_server_rds_supabase/README.md` + `README_zh.md`（章节抄 gaussdb：Version/Overview/Quick start/Category/Features/Available Tools（`| Tool | Purpose | Risk |` 43 行）/Usage Guide/Configuration（环境变量表：SUPABASE_* + HUAWEICLOUD_MCP_* + 说明 v4.1 预部署步骤与 sql 文件）/Run with UVX/Examples/Client compatibility/Permissions/Development/License；中文版含 18+ 变量全表与护栏小节）
+- [x] `server/mcp_huaweicloud_rds_supabase/README.md` + `README_zh.md`（章节抄 gaussdb：Version/Overview/Quick start/Category/Features/Available Tools（`| Tool | Purpose | Risk |` 43 行）/Usage Guide/Configuration（环境变量表：SUPABASE_* + HUAWEICLOUD_MCP_* + 说明 v4.1 预部署步骤与 sql 文件）/Run with UVX/Examples/Client compatibility/Permissions/Development/License；中文版含 18+ 变量全表与护栏小节）
 - [x] 根 `README.md`/`README_zh.md`（Highlights/Quick start/Security basics/Repository layout/Development/Documentation/Scope/Contributing/License）
 - [x] `CHANGELOG.md`（0.1.0 - 2026-11-03，Added + **Validation** 节）、`CONTRIBUTING.md`、`SECURITY.md`（适配 Supabase 凭证暴露处置）、`Dockerfile` + `.dockerignore`（gaussdb 同构，包名替换）
 - [x] `.github/workflows/ci.yml`（uv sync → ruff×3 → skill validate + smoke --skip-cloud → core mypy+pytest → server mypy+pytest → build×2）
@@ -184,7 +184,7 @@ class DatabaseService:
 ### Task 12: 锁定与构建
 
 - [x] `uv lock`（uv.lock 入库，revision/members 对齐）
-- [x] `uv build --package huaweicloud-mcp-core && uv build --package mcp-server-huaweicloud-rds-supabase` 成功
+- [x] `uv build --package huaweicloud-mcp-core && uv build --package mcp-huaweicloud-rds-supabase` 成功
 - [x] 本地全量跑 CI 等价命令序列；commit
 
 ### Task 13: 端到端双服务器验证 + 留痕 + 推送

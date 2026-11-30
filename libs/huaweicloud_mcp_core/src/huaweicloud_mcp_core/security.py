@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import logging
 import functools
 import inspect
 from collections.abc import Awaitable, Callable
@@ -23,6 +24,9 @@ class ToolRisk(Enum):
 _TOOL_RISK_REGISTRY: dict[str, ToolRisk] = {}
 _TOOLS_WITH_CONFIRM: set[str] = set()
 
+_LOGGER = logging.getLogger(__name__)
+
+
 F = TypeVar("F", bound=Callable[..., Awaitable[Any]])
 
 
@@ -40,6 +44,18 @@ def guard(*, risk: ToolRisk) -> Callable[[F], F]:
                 return await fn(*args, **kwargs)
             except McpToolError as exc:
                 return exc.to_dict()
+            except Exception as exc:
+                # Unexpected crashes must never leak the SDK's bare
+                # "Error executing tool" string: convert to the structured
+                # envelope (root-cause type and message included) and keep
+                # the full traceback on stderr for diagnosis.
+                _LOGGER.exception("unexpected tool failure in %s", fn.__name__)
+                return McpToolError(
+                    "MCP_INTERNAL_ERROR",
+                    f"Unexpected server error: {type(exc).__name__}: {str(exc)[:200]}",
+                    hint="Retry once; if it persists, report the issue with the"
+                    " server-side stderr traceback.",
+                ).to_dict()
 
         _TOOL_RISK_REGISTRY[fn.__name__] = risk
         wrapper.__tool_risk__ = risk  # type: ignore[attr-defined]

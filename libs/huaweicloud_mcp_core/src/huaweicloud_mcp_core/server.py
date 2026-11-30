@@ -15,7 +15,7 @@ from huaweicloud_mcp_core.guardrails.middleware import GuardrailsMiddleware
 from huaweicloud_mcp_core.guardrails.rules import load_rules
 
 
-def build_server(service_name: str, settings: McpSettings | None = None) -> MCPServer:
+def build_server(service_name: str, settings: McpSettings | None = None, version: str = "") -> MCPServer:
     """Create the MCPServer instance and auto-install the guardrails middleware."""
     resolved = settings or McpSettings.from_env(require_credentials=False)
     rules = load_rules(resolved)
@@ -26,14 +26,15 @@ def build_server(service_name: str, settings: McpSettings | None = None) -> MCPS
         audit=audit,
     )
     return MCPServer(
-        f"huaweicloud-{service_name}",
+        service_name,
+        version=version,
         middleware=[middleware],
     )
 
 
 def run_standard(server: MCPServer, service_name: str) -> None:
     """Unified entrypoint: parse -t/--transport and run the server."""
-    parser = argparse.ArgumentParser(description=f"Run the huaweicloud-{service_name} MCP Server")
+    parser = argparse.ArgumentParser(description=f"Run the {service_name} MCP Server")
     parser.add_argument(
         "--transport",
         "-t",

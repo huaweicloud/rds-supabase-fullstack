@@ -4,7 +4,7 @@ rds-supabase capability NOTICE
 This repository is licensed under the MIT License (see LICENSE), except for
 the components listed below, which carry their own licenses.
 
-1. server/mcp_server_rds_supabase
+1. server/mcp_huaweicloud_rds_supabase
    Python re-implementation of rds-supabase-mcp
    (https://github.com/huaweicloud/rds-supabase-mcp), which is a secondary
    development of selfhosted-supabase-mcp. This component is licensed under
@@ -33,7 +33,7 @@ the components listed below, which carry their own licenses.
    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    SOFTWARE.
 
-2. server/mcp_server_rds_supabase
+2. server/mcp_huaweicloud_rds_supabase
    The server derives its layered architecture and shared-core integration
    patterns from the huaweicloud-gaussdb-mcp repository
    (https://github.com/jarrenL/huaweicloud-gaussdb-mcp), Apache License 2.0,

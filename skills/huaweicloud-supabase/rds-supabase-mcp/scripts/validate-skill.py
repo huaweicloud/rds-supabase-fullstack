@@ -28,7 +28,7 @@ REQUIRED_SECTIONS = [
 ]
 
 SECRET_PATTERN = re.compile(
-    r"(ey[A-Za-z0-9_-]{20,}|[A-Fa-f0-9]{32,}|SUPABASE_SERVICE_ROLE_KEY\s*=\s*\S+)"
+    r"(ey[A-Za-z0-9_-]{20,}|[A-Fa-f0-9]{32,}|HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY\s*=\s*\S+)"
 )
 
 

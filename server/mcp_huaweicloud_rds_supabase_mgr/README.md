@@ -115,10 +115,6 @@
 | `show_supabase_creation_progress` | 跟踪应用创建全阶段 | READ | - |
 | `wait_operation_job_complete` | 有界轮询任务至终态 | READ | [ListJobInfo](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListJobInfo) |
 
-完整 API 参考见[华为云 RDS API 文档](https://support.huaweicloud.com/api-rds/rds_01_0002.html)；
-部分 Supabase 接口晚于已发布目录——当 API Explorer 缺少某接口时，以本服务实际行为为准。
-
-
 ## 使用指引
 
 应用的启动、停止与重启均为异步操作：受理返回 `job_id` 后用 `show_operation_job_status` 跟踪至终态再回查应用；停止不会停止托管实例（实例继续计费），启动不自动拉起实例；重启短暂中断，建议低峰期执行。

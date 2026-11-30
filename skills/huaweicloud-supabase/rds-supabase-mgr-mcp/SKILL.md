@@ -354,4 +354,4 @@ Key 值：已按别名交付到本地受保护文件，向操作员索取，不�
 - RDS Supabase 应用公测期间免费，费用仅产生于托管实例；按需强烈推荐，包周期须先授权再支付。
 - 包周期退订、实例级联删除、Key 重置、改密属危险操作：核对精确资源、展示全部影响并显式确认；`confirm=true` 本身不证明已获得用户授权。
 - 不在技能文件、示例、日志或回复中保存真实 AK/SK、SecurityToken、密码或 Key 值。
-- 工具数量与能力以运行时 `tools/list` 与 `get_supabase_capabilities` 为准；部分 Supabase 接口晚于已发布目录，API Explorer 缺少某接口时以服务端实际行为为准。
+- 工具数量与能力以运行时 `tools/list` 与 `get_supabase_capabilities` 为准。

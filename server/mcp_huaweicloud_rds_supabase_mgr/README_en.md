@@ -135,11 +135,6 @@ pre-provisioned into a local request file and referenced by alias.
 | `show_supabase_creation_progress` | Track creation phases | READ | - |
 | `wait_operation_job_complete` | Bounded wait to terminal state | READ | [ListJobInfo](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListJobInfo) |
 
-The full API reference is at the
-[Huawei Cloud RDS API docs](https://support.huaweicloud.com/api-rds/rds_01_0002.html);
-some Supabase APIs are newer than the published catalog — when API Explorer
-lacks one, this server's actual behavior is authoritative.
-
 
 ## Usage Guide
 

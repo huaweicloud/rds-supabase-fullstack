@@ -276,9 +276,31 @@ uv run mcp-huaweicloud-rds-pg -t streamable-http   # binds 127.0.0.1:8000 by def
 | `MCP_SERVER_PORT` | no | streamable-http port | `8000` |
 | `MCP_SERVER_HOST` | no | streamable-http bind address (this service narrows the default to `127.0.0.1`; set `0.0.0.0` explicitly for container deployments) | `127.0.0.1` |
 
-### Run with uvx
+### Local install (recommended)
 
-From the git repository:
+After cloning the repo (see Quick Start), point the client at the local
+path (no network dependency, warmest connection path):
+
+```json
+{
+    "mcpServers": {
+        "huaweicloud-rds-pg": {
+            "command": "uv",
+            "args": ["run", "--directory", "/absolute/path/to/huaweicloud-mcp/server/mcp_huaweicloud_rds_pg", "mcp-huaweicloud-rds-pg"],
+            "env": {
+                "HUAWEICLOUD_ACCESS_KEY": "<YOUR_AK>",
+                "HUAWEICLOUD_SECRET_KEY": "<YOUR_SK>",
+                "HUAWEICLOUD_REGION": "cn-north-4"
+            }
+        }
+    }
+}
+```
+
+### Run with uvx (clone-free alternative)
+
+Without cloning the source, pull directly from git via uvx (slower cold
+starts):
 
 ```json
 {
@@ -291,17 +313,17 @@ From the git repository:
                 "mcp-huaweicloud-rds-pg"
             ],
             "env": {
-                "HUAWEICLOUD_ACCESS_KEY": "",
-                "HUAWEICLOUD_SECRET_KEY": "",
-                "HUAWEICLOUD_REGION": ""
+                "HUAWEICLOUD_ACCESS_KEY": "<YOUR_AK>",
+                "HUAWEICLOUD_SECRET_KEY": "<YOUR_SK>",
+                "HUAWEICLOUD_REGION": "cn-north-4"
             }
         }
     }
 }
 ```
 
-PyPI version (once published): keep `"command": "uvx"` and change `args` to
-`["mcp-huaweicloud-rds-pg"]` (**pending publication**).
+PyPI version (once published): change `args` to `["mcp-huaweicloud-rds-pg"]`
+(**pending publication**).
 
 ## Guardrails and the Protection List
 

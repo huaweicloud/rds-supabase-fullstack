@@ -253,9 +253,30 @@ uv run mcp-huaweicloud-rds-pg -t streamable-http   # 默认绑定 127.0.0.1:8000
 | `MCP_SERVER_PORT` | 否 | streamable-http 端口 | `8000` |
 | `MCP_SERVER_HOST` | 否 | streamable-http 绑定地址（本服务默认收窄为 `127.0.0.1`，容器部署时显式设 `0.0.0.0`） | `127.0.0.1` |
 
-### uvx 运行
+### 本地安装运行（推荐）
 
-git 仓库版本：
+按「快速开始」克隆仓库后，客户端直接指向本地路径（无网络依赖、
+连接池热路径最优）：
+
+```json
+{
+    "mcpServers": {
+        "huaweicloud-rds-pg": {
+            "command": "uv",
+            "args": ["run", "--directory", "/absolute/path/to/huaweicloud-mcp/server/mcp_huaweicloud_rds_pg", "mcp-huaweicloud-rds-pg"],
+            "env": {
+                "HUAWEICLOUD_ACCESS_KEY": "<你的AK>",
+                "HUAWEICLOUD_SECRET_KEY": "<你的SK>",
+                "HUAWEICLOUD_REGION": "cn-north-4"
+            }
+        }
+    }
+}
+```
+
+### uvx 运行（免克隆备选）
+
+不想克隆源码时，用 uvx 直接从 git 拉取（每次冷启动较慢）：
 
 ```json
 {
@@ -268,17 +289,16 @@ git 仓库版本：
                 "mcp-huaweicloud-rds-pg"
             ],
             "env": {
-                "HUAWEICLOUD_ACCESS_KEY": "",
-                "HUAWEICLOUD_SECRET_KEY": "",
-                "HUAWEICLOUD_REGION": ""
+                "HUAWEICLOUD_ACCESS_KEY": "<你的AK>",
+                "HUAWEICLOUD_SECRET_KEY": "<你的SK>",
+                "HUAWEICLOUD_REGION": "cn-north-4"
             }
         }
     }
 }
 ```
 
-PyPI 版（发布后）：把 `command` 保持 `uvx`、`args` 改为
-`["mcp-huaweicloud-rds-pg"]` 即可（**待发布**）。
+PyPI 版（发布后）：`args` 改为 `["mcp-huaweicloud-rds-pg"]` 即可（**待发布**）。
 
 ## 护栏与保护名单
 

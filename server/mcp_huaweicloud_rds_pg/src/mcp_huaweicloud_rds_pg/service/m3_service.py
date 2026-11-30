@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any
 
 from huaweicloud_mcp_core.errors import McpToolError
@@ -19,6 +20,97 @@ from mcp_huaweicloud_rds_pg.service.mutate import run_mutation
 from mcp_huaweicloud_rds_pg.service.plans import PlanStore
 
 _RDS_METRIC_NAMESPACE = "SYS.RDS"
+
+# --- parameter update safety chain (P0-B1) -----------------------------------
+#
+# Three signals feed the sensitivity classification; any hit promotes the
+# change to high-risk and forces the risk reasons into the preview envelope
+# so the confirming user cannot miss them:
+#   1. restart_required=true (takes effect only after a reboot)
+#   2. sensitive parameter family name (connection/memory/durability knobs
+#      where a bad value risks data loss or an unusable instance)
+#   3. description keywords (cloud docs describe the risk themselves)
+_SENSITIVE_PARAM_PATTERN = re.compile(
+    r"^(max_connections|shared_preload_libraries|wal_level|fsync"
+    r"|synchronous_commit|full_page_writes|archive_mode"
+    r"|log_min_duration_statement|autovacuum_\w+|work_mem"
+    r"|maintenance_work_mem)$"
+)
+_HIGH_RISK_DESCRIPTION_MARKERS = (
+    "data loss",
+    "data is lost",
+    "instance unavailable",
+    "cautious",
+    "carefully",
+    "security risk",
+    "break down",
+    "restart",
+)
+_BOOL_RANGE_PATTERN = re.compile(r"^(on|off)\|?(on|off)?$", re.IGNORECASE)
+_ENUM_RANGE_PATTERN = re.compile(r"^[a-z0-9_]+(\|[a-z0-9_]+)+$", re.IGNORECASE)
+_INT_RANGE_PATTERN = re.compile(r"^(\d+)\s*-\s*(\d+)$")
+
+
+def _is_sensitive_param(
+    name: str, restart_required: bool | None, description: str
+) -> list[str]:
+    """Return the list of risk reasons (empty = normal-risk change)."""
+    reasons: list[str] = []
+    if restart_required:
+        reasons.append(
+            "restart_required: the new value only takes effect after an"
+            " instance reboot"
+        )
+    if _SENSITIVE_PARAM_PATTERN.match(name):
+        reasons.append(
+            f"'{name}' belongs to the sensitive parameter family - a wrong"
+            " value can degrade performance or make the instance unusable"
+        )
+    lowered = (description or "").lower()
+    if any(marker in lowered for marker in _HIGH_RISK_DESCRIPTION_MARKERS):
+        reasons.append(
+            "the cloud parameter description flags this change as risky"
+            f" ({description[:120]})"
+        )
+    return reasons
+
+
+def _validate_value_range(value: str, value_range: str | None) -> str | None:
+    """Local value-range check; None = passes (or unverifiable locally).
+
+    Understands the formats the RDS parameter metadata uses: integer ranges
+    ("20-4000"), enum pipes ("md5|sha256"), boolean ("on|off"). Anything we
+    cannot parse is left to the cloud-side validation.
+    """
+    if not value_range:
+        return None
+    text = value_range.strip()
+    if not text:
+        return None
+    if _BOOL_RANGE_PATTERN.match(text) or text.lower() in ("on", "off"):
+        allowed = {"on", "off"}
+        if value.lower() not in allowed:
+            return f"boolean parameter accepts on/off, got '{value}'"
+        return None
+    range_match = _INT_RANGE_PATTERN.match(text)
+    if range_match:
+        try:
+            number = int(value)
+        except ValueError:
+            return f"integer parameter accepts {text}, got '{value}'"
+        low, high = int(range_match.group(1)), int(range_match.group(2))
+        if not low <= number <= high:
+            return f"value {number} outside the allowed range {text}"
+        return None
+    if _ENUM_RANGE_PATTERN.match(text):
+        allowed = {part.strip().lower() for part in text.split("|")}
+        if value.lower() not in allowed:
+            return f"'{value}' is not one of the allowed values ({text})"
+        return None
+    # Unrecognizable range format (e.g. a string hint like "0-100 ms or 'x'")
+    # - skip local validation and let the cloud decide.
+    return None
+
 
 
 class ResizeService:
@@ -283,6 +375,87 @@ class LogService:
         logs = response.get("audit_logs") or []
         return page_result(logs, total=response.get("total") or len(logs))
 
+    async def analyze_slow_sql(
+        self, *, instance_id: str, start_date: str, end_date: str, top_n: int
+    ) -> dict[str, Any]:
+        """Aggregate the slow-SQL events into a normalized-text Top-N report.
+
+        Reuses list_slow_logs' raw list, groups events by SQL text with
+        whitespace-normalized keys, and ranks groups by total time so the
+        agent sees which statement shapes dominate response time rather than
+        page through raw events.
+        """
+        top_n = max(1, min(top_n, 100))
+        response = await self._client.list_slow_logs(
+            instance_id=instance_id,
+            start_date=self._normalize_log_date(start_date),
+            end_date=self._normalize_log_date(end_date),
+            offset=0,
+            limit=100,
+        )
+        logs = response.get("slow_log_list") or []
+
+        groups: dict[str, dict[str, Any]] = {}
+        for log in logs:
+            sql = (log.get("query_sample") or log.get("query") or "").strip()
+            key = " ".join(sql.split())
+            if not key:
+                key = "<empty statement>"
+            try:
+                duration_ms = float(log.get("time") or 0.0) * 1000.0
+            except (TypeError, ValueError):
+                duration_ms = 0.0
+            try:
+                occurrences = int(log.get("count") or 1)
+            except (TypeError, ValueError):
+                occurrences = 1
+            bucket = groups.setdefault(
+                key,
+                {"count": 0, "total_ms": 0.0, "max_ms": 0.0, "samples": 0},
+            )
+            bucket["count"] += occurrences
+            bucket["samples"] += 1
+            bucket["total_ms"] += duration_ms * occurrences
+            bucket["max_ms"] = max(bucket["max_ms"], duration_ms)
+            for field in ("database", "type", "start_time"):
+                bucket.setdefault(field, log.get(field))
+
+        ranked = [
+            {
+                "sql": key,
+                "count": stats["count"],
+                "avg_ms": round(stats["total_ms"] / stats["count"], 3),
+                "max_ms": round(stats["max_ms"], 3),
+                "total_ms": round(stats["total_ms"], 3),
+                "database": stats.get("database"),
+                "type": stats.get("type"),
+            }
+            for key, stats in sorted(
+                groups.items(), key=lambda kv: kv[1]["total_ms"], reverse=True
+            )[:top_n]
+        ]
+        return single_result(
+            {
+                "instance_id": instance_id,
+                "time_range": {
+                    "start_date": start_date,
+                    "end_date": end_date,
+                },
+                "summary": {
+                    "total_events": len(logs),
+                    "distinct_statements": len(groups),
+                    "top_n": top_n,
+                },
+                "top_slow_sql": ranked,
+            },
+            hints=[
+                "Groups are ranked by total_ms (aggregate time, not per-run);"
+                " optimize the top entries first.",
+                "avg_ms derives from the event's average execution time x its"
+                " occurrence count as reported by RDS.",
+            ],
+        )
+
 
 class ParamService:
     """P1-9: parameters and configuration templates."""
@@ -306,18 +479,68 @@ class ParamService:
         self, *, instance_id: str, name: str, value: str, confirm: bool,
         plan_id: str | None,
     ) -> dict[str, Any]:
+        # Safety chain (P0-B1): fetch live metadata for the target parameter
+        # before any write, then readonly / range / no-op / risk gates.
+        metadata = await self._load_parameter_metadata(instance_id, name)
+        readonly = metadata.get("readonly")
+        if readonly is None:
+            # Unknown readonly status (parameter not found in the live
+            # 325-entry catalogue) - fail closed rather than guessing.
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                f"Parameter '{name}' is not present in the instance's live"
+                " parameter catalogue",
+                hint="Call show_pg_parameters to confirm the exact parameter"
+                " name on this instance.",
+            )
+        if readonly:
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                f"Parameter '{name}' is readonly and cannot be modified",
+                hint="Readonly parameters are managed by the cloud platform;"
+                " pick a tunable parameter (show_pg_parameters).",
+            )
+        range_error = _validate_value_range(value, metadata.get("value_range"))
+        if range_error:
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                f"Invalid value for parameter '{name}': {range_error}",
+                hint="The value must stay inside the parameter's value_range"
+                " (see show_pg_parameters).",
+            )
+        current = metadata.get("value")
+        if current is not None and str(current) == str(value):
+            return single_result(
+                {
+                    "status": "no_op",
+                    "instance_id": instance_id,
+                    "name": name,
+                    "value": value,
+                    "message": f"Parameter '{name}' is already set to this"
+                    " value; no write request was sent.",
+                }
+            )
+        risk_reasons = _is_sensitive_param(
+            name, metadata.get("restart_required"), metadata.get("description") or ""
+        )
+        warnings = [
+            "Invalid values can degrade or break the database - the value"
+            " passed the local range check but the cloud makes the final call.",
+        ]
+        if risk_reasons:
+            warnings = [
+                "HIGH RISK parameter change - review every risk reason below"
+                " before confirming. First-time submission requires"
+                " confirm=true AND the user's explicit acknowledgment of"
+                " these risks.",
+                *risk_reasons,
+            ]
         return await run_mutation(
             tool_name="update_pg_parameter",
             instance_id=instance_id,
             operation="update_parameter",
             body={"instance_id": instance_id, "name": name, "value": value},
-            notices={
-                "warnings": [
-                    "Parameters flagged restart-required only take effect after a "
-                    "reboot (show_pg_parameters shows which).",
-                    "Invalid values can degrade or break the database.",
-                ]
-            },
+            notices={"warnings": warnings},
             recheck=True,
             execute=lambda: self._client.update_pg_parameter(
                 instance_id=instance_id, name=name, value=value
@@ -327,6 +550,24 @@ class ParamService:
             confirm=confirm,
             plan_id=plan_id,
         )
+
+    async def _load_parameter_metadata(
+        self, instance_id: str, name: str
+    ) -> dict[str, Any]:
+        """Live pre-write lookup of one parameter's metadata (325-entry catalogue).
+
+        Reuses show_pg_parameters (same channel as the READ tool), so the
+        readonly flag, value_range, current value and description are the
+        cloud's current truth - not a possibly-stale local copy.
+        """
+        response = await self._client.show_pg_parameters(
+            instance_id=instance_id, name=name
+        )
+        params: list[dict[str, Any]] = response.get("configurations") or []
+        for param in params:
+            if param.get("name") == name:
+                return dict(param)
+        return {}
 
     async def list_configurations(self) -> dict[str, Any]:
         response = await self._client.list_configurations(engine=None)

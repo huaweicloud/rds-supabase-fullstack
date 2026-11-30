@@ -64,6 +64,71 @@ async def test_show_job_not_found(service: InstanceService) -> None:
     assert excinfo.value.code == "MCP_NOT_FOUND"
 
 
+async def test_show_job_timeout_zero_returns_immediately(
+    service: InstanceService, fake_client: FakeSdkRdsClient
+) -> None:
+    """Default behavior unchanged: one fetch, no waiting, no `waited` flag."""
+    fake_client.jobs["job-1"] = {
+        "id": "job-1", "name": "RestartDBInstance", "status": "Running",
+    }
+    result = await service.show_job(job_id="job-1", timeout_seconds=0)
+    assert result["status"] == "Running"
+    assert "waited" not in result
+    assert len([c for c in fake_client.calls if c[0] == "list_job_info"]) == 1
+
+
+async def test_show_job_waits_until_completed(
+    service: InstanceService, fake_client: FakeSdkRdsClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """timeout_seconds>0 polls until a terminal state (fake advances to Completed)."""
+    monkeypatch.setattr(
+        "mcp_huaweicloud_rds_pg.service.instance_service.asyncio.sleep",
+        _fast_sleep,
+    )
+    fake_client.jobs["job-1"] = {
+        "id": "job-1", "name": "RestartDBInstance", "status": "Running",
+        "advance": ["Completed"],
+    }
+    result = await service.show_job(job_id="job-1", timeout_seconds=30)
+    assert result["status"] == "Completed"
+    assert result["waited"] is True
+    polls = [c for c in fake_client.calls if c[0] == "list_job_info"]
+    assert len(polls) == 2
+
+
+async def test_show_job_wait_timeout_returns_running(
+    service: InstanceService, fake_client: FakeSdkRdsClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "mcp_huaweicloud_rds_pg.service.instance_service.asyncio.sleep",
+        _fast_sleep,
+    )
+    fake_client.jobs["job-1"] = {
+        "id": "job-1", "name": "RestartDBInstance", "status": "Running",
+    }
+    result = await service.show_job(job_id="job-1", timeout_seconds=1)
+    assert result["status"] == "Running"
+    assert result["waited"] is True
+    assert any("do NOT resubmit" in h for h in result["hints"])
+
+
+async def test_show_job_rejects_negative_timeout(service: InstanceService) -> None:
+    with pytest.raises(McpToolError) as excinfo:
+        await service.show_job(job_id="job-1", timeout_seconds=-5)
+    assert excinfo.value.code == "MCP_INVALID_ARGS"
+
+
+async def _fast_sleep(seconds: float) -> None:
+    """Skip the real poll interval so wait-job tests stay fast.
+
+    The sleep duration is bounded by min(10, timeout), so we only advance
+    a tiny step of fake time by returning immediately.
+    """
+    return None
+
+
 async def test_reboot_two_stage(
     service: InstanceService, monkeypatch: pytest.MonkeyPatch
 ) -> None:

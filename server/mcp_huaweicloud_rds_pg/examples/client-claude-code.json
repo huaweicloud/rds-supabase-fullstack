@@ -1,0 +1,18 @@
+{
+    "mcpServers": {
+        "huaweicloud-rds-pg": {
+            "command": "uv",
+            "args": [
+                "run",
+                "--directory",
+                "/absolute/path/to/rds-supabase-fullstack/server/mcp_huaweicloud_rds_pg",
+                "mcp-huaweicloud-rds-pg"
+            ],
+            "env": {
+                "HUAWEICLOUD_ACCESS_KEY": "REPLACE_WITH_ACCESS_KEY",
+                "HUAWEICLOUD_SECRET_KEY": "REPLACE_WITH_SECRET_KEY",
+                "HUAWEICLOUD_REGION": "cn-north-4"
+            }
+        }
+    }
+}

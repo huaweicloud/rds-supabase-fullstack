@@ -1226,12 +1226,12 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "huaweicloud-mcp-core", directory = "../../libs/huaweicloud_mcp_core" },
-    { name = "huaweicloudsdkces", specifier = ">=3.1.223" },
-    { name = "huaweicloudsdkcore", specifier = ">=3.1" },
-    { name = "huaweicloudsdkeip", specifier = ">=3.1.223" },
-    { name = "huaweicloudsdkeps", specifier = ">=3.1.223" },
-    { name = "huaweicloudsdkrds", specifier = ">=3.1" },
-    { name = "huaweicloudsdkvpc", specifier = ">=3.1.223" },
+    { name = "huaweicloudsdkces", specifier = ">=3.1.223,<4" },
+    { name = "huaweicloudsdkcore", specifier = ">=3.1,<4" },
+    { name = "huaweicloudsdkeip", specifier = ">=3.1.223,<4" },
+    { name = "huaweicloudsdkeps", specifier = ">=3.1.223,<4" },
+    { name = "huaweicloudsdkrds", specifier = ">=3.1,<4" },
+    { name = "huaweicloudsdkvpc", specifier = ">=3.1.223,<4" },
     { name = "mcp", specifier = ">=2.0" },
 ]
 

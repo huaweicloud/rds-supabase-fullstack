@@ -55,6 +55,8 @@ class FakeSdkRdsClient:
         self.instances: dict[str, dict[str, Any]] = {}
         self.jobs: dict[str, dict[str, Any]] = {}
         self.dns: dict[str, dict[str, Any]] = {}
+        self.parameters: list[dict[str, Any]] = []
+        self.slow_logs: list[dict[str, Any]] = []
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.reboot_result: dict[str, Any] = {"job_id": "job-reboot-1"}
 
@@ -97,6 +99,17 @@ class FakeSdkRdsClient:
         job = self.jobs.get(job_id)
         if not job:
             return {"job": {}}
+        # Optional status transition hook for wait-job polling tests: set
+        # the job's "advance" list to the statuses each poll AFTER the
+        # first should observe (the first poll returns the initial status).
+        transitions = job.get("advance")
+        if isinstance(transitions, list):
+            job.setdefault("advance_first_seen", False)
+            if job["advance_first_seen"]:
+                if transitions:
+                    job["status"] = transitions.pop(0)
+            else:
+                job["advance_first_seen"] = True
         return {"job": dict(job)}
 
     async def show_task_detail(self, *, job_id: str) -> dict[str, Any]:
@@ -106,6 +119,45 @@ class FakeSdkRdsClient:
     async def list_ai_applications(self, *, limit: int = 100) -> dict[str, Any]:
         self.calls.append(("list_ai_applications", {"limit": limit}))
         return {"ai_applications": []}
+
+    async def show_pg_parameters(
+        self, *, instance_id: str, name: str | None
+    ) -> dict[str, Any]:
+        self.calls.append(
+            ("show_pg_parameters", {"instance_id": instance_id, "name": name})
+        )
+        params = [
+            p for p in self.parameters if name is None or p.get("name") == name
+        ]
+        return {"configurations": params, "total_count": len(params)}
+
+    async def update_pg_parameter(
+        self, *, instance_id: str, name: str, value: str
+    ) -> dict[str, Any]:
+        self.calls.append(
+            ("update_pg_parameter", {
+                "instance_id": instance_id, "name": name, "value": value
+            })
+        )
+        for param in self.parameters:
+            if param.get("name") == name:
+                param["value"] = value
+        return {"job_id": "job-param-1", "restart_required": False}
+
+    async def list_slow_logs(
+        self, *, instance_id: str, start_date: str, end_date: str,
+        offset: int, limit: int,
+    ) -> dict[str, Any]:
+        self.calls.append(
+            ("list_slow_logs", {
+                "instance_id": instance_id, "start_date": start_date,
+                "end_date": end_date, "offset": offset, "limit": limit,
+            })
+        )
+        return {
+            "slow_log_list": list(self.slow_logs),
+            "total_record": len(self.slow_logs),
+        }
 
     async def reboot_instance(self, *, instance_id: str) -> dict[str, Any]:
         self.calls.append(("reboot_instance", {"instance_id": instance_id}))

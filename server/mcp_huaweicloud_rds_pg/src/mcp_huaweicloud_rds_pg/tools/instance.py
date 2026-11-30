@@ -59,19 +59,32 @@ async def show_pg_instance(instance_id: str) -> dict[str, Any]:
 
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
-async def show_pg_instance_job(job_id: str) -> dict[str, Any]:
-    """Show the status of an async RDS job (create/reboot/resize...).
+async def show_pg_instance_job(
+    job_id: str, timeout_seconds: int = 0
+) -> dict[str, Any]:
+    """Show the status of an async RDS job; optionally wait for completion.
 
     Scenario: a write tool returned a job_id; poll this until terminal state.
     Completed/Failed are terminal; anything else means still running.
 
+    With timeout_seconds=0 (default) this returns the current status
+    immediately. With timeout_seconds>0 the server polls the job (10s
+    interval, throttled) until it reaches Completed/Failed or the timeout
+    elapses; the response then carries a `waited` field and, on timeout, a
+    hint to keep polling instead of resubmitting.
+
     Args:
         job_id: job id returned by create/mutate results.
+        timeout_seconds: 0 = return current status now (default); >0 = poll
+            server-side until terminal state or this many seconds elapsed.
 
     Returns:
-        Job detail: status, create/end time, fail_reason, entities.
+        Job detail: status, create/end time, fail_reason, entities (+ waited
+        when server-side waiting was requested).
     """
-    return await InstanceService().show_job(job_id=job_id)
+    return await InstanceService().show_job(
+        job_id=job_id, timeout_seconds=timeout_seconds
+    )
 
 
 @mcp.tool()

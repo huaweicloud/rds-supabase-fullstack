@@ -272,3 +272,191 @@ async def test_apply_configuration_over_100_rejected(
         )
     assert excinfo.value.code == "MCP_INVALID_ARGS"
     assert "100" in excinfo.value.message
+
+
+# ---------------------------------------------------------------------------
+# P0-B1: update_pg_parameter safety chain (readonly / range / no-op / risk)
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def param_service(
+    fake_client: FakeSdkRdsClient, plans: PlanStore
+):
+    from mcp_huaweicloud_rds_pg.service.m3_service import ParamService
+
+    fake_client.parameters = [
+        {
+            "name": "max_connections",
+            "value": "100",
+            "readonly": False,
+            "restart_required": True,
+            "value_range": "20-4000",
+            "description": "Maximum number of connections.",
+        },
+        {
+            "name": "autovacuum",
+            "value": "on",
+            "readonly": False,
+            "restart_required": False,
+            "value_range": "on|off",
+            "description": "Enables autovacuum.",
+        },
+        {
+            "name": "data_directory",
+            "value": "/var/lib",
+            "readonly": True,
+            "restart_required": True,
+            "value_range": "",
+            "description": "Data directory (managed).",
+        },
+        {
+            "name": "work_mem",
+            "value": "4096",
+            "readonly": False,
+            "restart_required": False,
+            "value_range": "unrecognized free-text",
+            "description": "Tuning knob.",
+        },
+    ]
+    return ParamService(client=fake_client, plans=plans)
+
+
+async def test_update_parameter_readonly_rejected(
+    param_service, fake_client: FakeSdkRdsClient
+) -> None:
+    with pytest.raises(McpToolError) as excinfo:
+        await param_service.update_parameter(
+            instance_id="inst-1", name="data_directory", value="/elsewhere",
+            confirm=False, plan_id=None,
+        )
+    assert excinfo.value.code == "MCP_INVALID_ARGS"
+    assert "readonly" in excinfo.value.message
+    # No write call left the process.
+    assert all(c[0] != "update_pg_parameter" for c in fake_client.calls)
+
+
+async def test_update_parameter_unknown_name_fails_closed(
+    param_service, fake_client: FakeSdkRdsClient
+) -> None:
+    with pytest.raises(McpToolError) as excinfo:
+        await param_service.update_parameter(
+            instance_id="inst-1", name="no_such_param", value="1",
+            confirm=False, plan_id=None,
+        )
+    assert excinfo.value.code == "MCP_INVALID_ARGS"
+    assert "live parameter catalogue" in excinfo.value.message
+
+
+async def test_update_parameter_range_violation_rejected(
+    param_service, fake_client: FakeSdkRdsClient
+) -> None:
+    with pytest.raises(McpToolError) as excinfo:
+        await param_service.update_parameter(
+            instance_id="inst-1", name="max_connections", value="99999",
+            confirm=False, plan_id=None,
+        )
+    assert excinfo.value.code == "MCP_INVALID_ARGS"
+    assert "range" in excinfo.value.message
+    assert all(c[0] != "update_pg_parameter" for c in fake_client.calls)
+
+
+async def test_update_parameter_boolean_range_rejected(
+    param_service, fake_client: FakeSdkRdsClient
+) -> None:
+    with pytest.raises(McpToolError) as excinfo:
+        await param_service.update_parameter(
+            instance_id="inst-1", name="autovacuum", value="maybe",
+            confirm=False, plan_id=None,
+        )
+    assert excinfo.value.code == "MCP_INVALID_ARGS"
+    assert "on/off" in excinfo.value.message
+
+
+async def test_update_parameter_sensitive_high_risk_preview(
+    param_service, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HUAWEICLOUD_MCP_RDS_PG_ENABLE_WRITES", "true")
+    preview = await param_service.update_parameter(
+        instance_id="inst-1", name="max_connections", value="200",
+        confirm=False, plan_id=None,
+    )
+    assert preview["status"] == "confirmation_required"
+    warnings = " ".join(preview["warnings"]).lower()
+    assert "high risk" in warnings
+    assert "restart" in warnings
+    assert "max_connections" in warnings
+    assert preview["changes"]["value"] == "200"
+
+
+async def test_update_parameter_no_op_when_unchanged(
+    param_service, fake_client: FakeSdkRdsClient
+) -> None:
+    result = await param_service.update_parameter(
+        instance_id="inst-1", name="max_connections", value="100",
+        confirm=False, plan_id=None,
+    )
+    assert result["status"] == "no_op"
+    assert "no write request" in result["message"]
+    assert all(c[0] != "update_pg_parameter" for c in fake_client.calls)
+
+
+async def test_update_parameter_unparseable_range_defers_to_cloud(
+    param_service, monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSdkRdsClient,
+) -> None:
+    monkeypatch.setenv("HUAWEICLOUD_MCP_RDS_PG_ENABLE_WRITES", "true")
+    preview = await param_service.update_parameter(
+        instance_id="inst-1", name="work_mem", value="8192",
+        confirm=False, plan_id=None,
+    )
+    assert preview["status"] == "confirmation_required"
+
+
+# ---------------------------------------------------------------------------
+# P1-A7: analyze_pg_slow_sql aggregation
+# ---------------------------------------------------------------------------
+
+
+async def test_analyze_slow_sql_aggregates_by_normalized_text(
+    fake_client: FakeSdkRdsClient, plans: PlanStore
+) -> None:
+    from mcp_huaweicloud_rds_pg.service.m3_service import LogService
+
+    fake_client.slow_logs = [
+        {
+            "query_sample": "SELECT * FROM   orders WHERE id = 1",
+            "time": "2.0", "count": "10",
+            "database": "db1", "type": "SELECT", "start_time": "t1",
+        },
+        {
+            "query_sample": "SELECT  * FROM orders WHERE  id = 1",
+            "time": "1.0", "count": "5",
+            "database": "db1", "type": "SELECT", "start_time": "t2",
+        },
+        {
+            "query_sample": "UPDATE users SET flag = true",
+            "time": "3.0", "count": "2",
+            "database": "db1", "type": "UPDATE", "start_time": "t3",
+        },
+    ]
+    service = LogService(client=fake_client, plans=plans)
+    result = await service.analyze_slow_sql(
+        instance_id="inst-1",
+        start_date="2026-12-01T00:00:00Z",
+        end_date="2026-12-02T00:00:00Z",
+        top_n=10,
+    )
+    summary = result["summary"]
+    assert summary["total_events"] == 3
+    assert summary["distinct_statements"] == 2
+    ranked = result["top_slow_sql"]
+    # SELECT group: 2.0s*10 + 1.0s*5 = 25000ms total -> ranks first.
+    assert ranked[0]["sql"] == "SELECT * FROM orders WHERE id = 1"
+    assert ranked[0]["count"] == 15
+    assert ranked[0]["total_ms"] == 25000.0
+    assert ranked[0]["avg_ms"] == round(25000.0 / 15, 3)
+    assert ranked[0]["max_ms"] == 2000.0
+    # UPDATE group: 3.0s*2 = 6000ms.
+    assert ranked[1]["sql"] == "UPDATE users SET flag = true"
+    assert ranked[1]["total_ms"] == 6000.0
+    assert ranked[1]["max_ms"] == 3000.0

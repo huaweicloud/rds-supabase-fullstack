@@ -7,6 +7,9 @@
 1. `list_pg_slow_logs(instance_id, start_date, end_date, limit)` 
    - 日期格式：ISO（工具自动归一化为 RDS 要求的 +0800 格式，直接传 UTC 的 "2026-11-23T08:00:00Z" 即可）
    - 返回执行超阈值的语句明细（时间/语句/耗时/行数）
+1. `analyze_pg_slow_sql(instance_id, start_date, end_date, top_n=10)`
+   - 聚合分析：按归一化 SQL 文本分组，返回 Top N 重语句（count/avg/max/total 毫秒）
+   - 「哪些语句最重」优先用这个，不用翻原始明细
 2. 定位最重语句后：优化索引/改写 SQL（SQL 质量规则不在本技能）
 3. 取全量文件：`download_pg_slow_log(instance_id)` → 临时下载链接
 

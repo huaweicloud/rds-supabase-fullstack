@@ -16,6 +16,8 @@
 1. 先 `show_pg_parameters(name=...)` 看该参数的 restart_required
 2. `true` 的参数改后需重启才生效——预览时必须向用户说明「生效需要重启窗口」
 3. value_range 之外的值云端会拒绝；readonly 参数不可改
+   - 工具写前已内建安全校验链：readonly/未知参数拒绝、区间本地校验、无变化直接 no-op、
+     敏感参数（restart_required/敏感族/描述关键词）高风险警告必进预览信封
 
 常见调优项：
 

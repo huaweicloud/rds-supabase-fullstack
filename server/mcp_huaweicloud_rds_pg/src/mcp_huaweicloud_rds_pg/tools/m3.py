@@ -346,6 +346,35 @@ async def list_pg_slow_logs(
 
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
+async def analyze_pg_slow_sql(
+    instance_id: str, start_date: str, end_date: str, top_n: int = 10
+) -> dict[str, Any]:
+    """
+    Aggregate slow SQL into a per-statement Top-N report (READ).
+
+    Scenario: "which statements dominate response time" - group the raw
+    slow-log events by normalized SQL text, rank by total time, return the
+    heaviest shapes with count/avg/max/total milliseconds.
+
+    Args:
+        instance_id: exact instance id.
+        start_date/end_date: "YYYY-MM-DDTHH:MM:SSZ" (UTC).
+        top_n: report top N statement groups (1-100, default 10).
+
+    Returns:
+        Summary (event count, distinct statements, window) + ranked
+        per-statement aggregates.
+    """
+    return await LogService().analyze_slow_sql(
+        instance_id=instance_id,
+        start_date=start_date,
+        end_date=end_date,
+        top_n=top_n,
+    )
+
+
+@mcp.tool()
+@guard(risk=ToolRisk.READ)
 async def download_pg_error_log(instance_id: str) -> dict[str, Any]:
     """
     Get error-log download links (temporary URLs).

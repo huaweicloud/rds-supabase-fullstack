@@ -63,6 +63,7 @@ EXPECTED_TOOLS = {
     "list_pg_resource_metrics": ToolRisk.READ,
     "list_pg_error_logs": ToolRisk.READ,
     "list_pg_slow_logs": ToolRisk.READ,
+    "analyze_pg_slow_sql": ToolRisk.READ,
     "download_pg_error_log": ToolRisk.READ,
     "download_pg_slow_log": ToolRisk.READ,
     "set_pg_audit_log_policy": ToolRisk.WRITE,
@@ -178,7 +179,7 @@ async def test_tool_registration_order_is_scenario_grouping() -> None:
         "reboot_pg_instance",
         "stop_pg_instance",
         "start_pg_instance",
-        # m3 (24)
+        # m3 (25)
         "resize_pg_flavor",
         "extend_pg_volume",
         "reduce_pg_volume",
@@ -191,6 +192,7 @@ async def test_tool_registration_order_is_scenario_grouping() -> None:
         "list_pg_resource_metrics",
         "list_pg_error_logs",
         "list_pg_slow_logs",
+        "analyze_pg_slow_sql",
         "download_pg_error_log",
         "download_pg_slow_log",
         "set_pg_audit_log_policy",

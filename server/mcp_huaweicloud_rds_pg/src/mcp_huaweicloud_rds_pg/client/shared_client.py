@@ -58,8 +58,12 @@ def get_shared_ces_client() -> Any:
     from mcp_huaweicloud_rds_pg.client.m3_apis import CesClient
 
     settings = McpSettings.from_env()
-    key = ("ces",) + _identity_key(
-        settings.access_key, settings.secret_key, settings.security_token, settings.region
+    key = (
+        "ces",
+        *_identity_key(
+            settings.access_key, settings.secret_key,
+            settings.security_token, settings.region,
+        ),
     )
     cached = _CLIENT_CACHE.get(key)
     if cached is None:

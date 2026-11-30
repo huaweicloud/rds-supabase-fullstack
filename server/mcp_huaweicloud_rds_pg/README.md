@@ -16,13 +16,67 @@
 > 里程碑：M1 实例生命周期骨架 + 两段式管线；M2 创建编排/连接/备份/库账号；
 > M3 变更/监控/日志/参数/扩展；M4/M4b 网络与 EIP 通道。
 
+## 快速开始
+
+三步跑通第一个工具调用（只读模式）。
+
+**1. 前置条件**：Python 3.10+、[uv](https://docs.astral.sh/uv/)、具备 RDS 查询
+权限的华为云 AK/SK 凭证（最小权限见文末「IAM 权限建议」，起步只读即可）。
+
+**2. 设置凭证并克隆启动**（推荐首跑加 `HUAWEICLOUD_MCP_READ_ONLY=true`）：
+
+```bash
+export HUAWEICLOUD_ACCESS_KEY=<你的AK>
+export HUAWEICLOUD_SECRET_KEY=<你的SK>
+export HUAWEICLOUD_REGION=cn-north-4
+
+git clone https://github.com/huaweicloud/huaweicloud-mcp.git
+cd huaweicloud-mcp/server/mcp_huaweicloud_rds_pg
+uv sync --frozen
+HUAWEICLOUD_MCP_READ_ONLY=true uv run mcp-huaweicloud-rds-pg   # stdio 只读模式
+```
+
+> PyPI 发布后可一行启动：`uvx mcp-huaweicloud-rds-pg`（待发布，发布前请用
+> 上面的源码方式）。
+
+**3. 接入 MCP 客户端**（Claude Code / Cursor / Claude Desktop 的 stdio 配置，
+可整段复制）：
+
+```json
+{
+    "mcpServers": {
+        "huaweicloud-rds-pg": {
+            "command": "uv",
+            "args": [
+                "run",
+                "--directory",
+                "/absolute/path/to/huaweicloud-mcp/server/mcp_huaweicloud_rds_pg",
+                "mcp-huaweicloud-rds-pg"
+            ],
+            "env": {
+                "HUAWEICLOUD_ACCESS_KEY": "<你的AK>",
+                "HUAWEICLOUD_SECRET_KEY": "<你的SK>",
+                "HUAWEICLOUD_REGION": "cn-north-4",
+                "HUAWEICLOUD_MCP_READ_ONLY": "true"
+            }
+        }
+    }
+}
+```
+
+**4. 验证**：先调用 `list_pg_instances` 或 `plan_pg_instance_creation`——
+一次调用即可验证区域、凭证权限与 Project 自动发现是否全部就绪。
+
+完整安装细节、凭证配置与远程（streamable-http）部署见下文「使用指引」与
+「配置」。
+
 ## 分类
 
 数据库 / RDS
 
 ## 功能
 
-- 实例清单/详情/异步任务回查（分页、引擎过滤）
+- 实例清单/详情/异步任务回查（分页、引擎过滤、可选服务端等待终态）
 - 创建编排：plan 工具产出实时基线 + 决策清单（计费项 user-only），create 两段式
 - 生命周期：重启/停止/启动（DANGEROUS + confirm 两段式）
 - 连接管理：连接信息、SSL 证书、端口/安全组变更、pg_hba、内网域名
@@ -30,13 +84,14 @@
 - 库与账号：库/schema/用户创建、密码（经本地 request 文件间接层）、授权
 - 变更：规格/磁盘扩缩、自动扩容策略、Single→Ha、运维窗口
 - 监控：CES 指标查询、告警规则创建
-- 日志：错误/慢 SQL/审计日志（列表与下载链接）
-- 参数：实例参数查看/修改、参数模板（列表/应用/对比）
+- 日志：错误/慢 SQL/审计日志（列表、下载链接、慢 SQL 聚合分析）
+- 参数：实例参数查看/修改（写前安全校验链：readonly 拒绝/区间校验/无变化
+  no-op/高风险分类）、参数模板（列表/应用/对比）
 - 扩展：PG 扩展安装/卸载
 - 网络：VPC/子网/安全组/企业项目发现与创建、EIP 创建与绑定/解绑
 - 全部写工具统一走预览/确认两段式（plan_id 10 分钟 TTL、单次、参数变更即失效）
 
-## 工具清单（74 个，按功能组）
+## 工具清单（75 个，按功能组）
 
 > 工具均为「动词_对象」命名，风险级别由 @guard 声明：READ 只读 / WRITE 写 /
 > DANGEROUS 高危（两段式 + 二次防线）。每组 API 文档可从
@@ -47,7 +102,7 @@
 |---|---|---|
 | **实例生命周期** | list_pg_instances (READ) | 实例清单（分页、引擎过滤） |
 | | show_pg_instance (READ) | 单实例详情 |
-| | show_pg_instance_job (READ) | 异步 job 回查 |
+| | show_pg_instance_job (READ) | 异步 job 回查（可选服务端等待终态） |
 | | reboot_pg_instance (DANGEROUS) | 重启（两段式） |
 | | stop_pg_instance (DANGEROUS) | 停机，仅 postPaid（两段式） |
 | | start_pg_instance (DANGEROUS) | 启动（两段式） |
@@ -95,12 +150,13 @@
 | | list_pg_resource_metrics (READ) | 可用指标目录 |
 | **日志** | list_pg_error_logs (READ) | 错误日志 |
 | | list_pg_slow_logs (READ) | 慢 SQL |
+| | analyze_pg_slow_sql (READ) | 慢 SQL 聚合分析（Top N 重语句） |
 | | download_pg_error_log (READ) | 错误日志下载链接 |
 | | download_pg_slow_log (READ) | 慢日志下载链接 |
 | | set_pg_audit_log_policy (WRITE) | 审计策略（两段式） |
 | | list_pg_audit_logs (READ) | 审计事件 |
-| **参数** | show_pg_parameters (READ) | 实例参数 |
-| | update_pg_parameter (WRITE) | 改参数（两段式） |
+| **参数** | show_pg_parameters (READ) | 实例参数（含 readonly/区间） |
+| | update_pg_parameter (WRITE) | 改参数（两段式、写前安全校验链） |
 | | list_pg_configurations (READ) | 参数模板清单 |
 | | apply_pg_configuration (WRITE) | 应用模板（两段式、批量≤100） |
 | | compare_pg_configurations (READ) | 模板差异对比 |
@@ -125,7 +181,7 @@
 - 新建实例：plan_pg_instance_creation → write_pg_secret_request → create_pg_instance
   （confirm=false 预览 → confirm=true 提交）→ show_pg_instance_job → show_pg_instance
 - 排查问题：list_pg_instances → show_pg_instance → show_pg_metric_data /
-  list_pg_slow_logs
+  analyze_pg_slow_sql
 - 改配置：show_pg_parameters → update_pg_parameter（两段式）
 - 公网访问：create_pg_eip → bind_pg_instance_eip（均两段式）
 
@@ -163,9 +219,9 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 ```bash
 git clone https://github.com/huaweicloud/huaweicloud-mcp.git
 cd huaweicloud-mcp/server/mcp_huaweicloud_rds_pg
-uv sync
+uv sync --frozen
 uv run mcp-huaweicloud-rds-pg          # stdio（默认）
-uv run mcp-huaweicloud-rds-pg -t streamable-http
+uv run mcp-huaweicloud-rds-pg -t streamable-http   # 默认绑定 127.0.0.1:8000
 ```
 
 ## 配置
@@ -178,8 +234,9 @@ uv run mcp-huaweicloud-rds-pg -t streamable-http
 | `HUAWEICLOUD_SECRET_KEY` | 是 | 账号 SK | - |
 | `HUAWEICLOUD_REGION` | 是 | 资源所在区域（如 `cn-north-4`） | - |
 | `HUAWEICLOUD_PROJECT_ID` | 否 | 手动覆盖 project_id（默认经 IAM 自动解析） | 自动解析 |
+| `HUAWEICLOUD_DOMAIN_ID` | 否 | 账号级（全局）资源场景使用的域 ID；本服务用不到时无需设置（project 级凭证自动解析） | - |
 | `HUAWEICLOUD_SECURITY_TOKEN` | 否 | STS 临时凭证 token | - |
-| `HUAWEICLOUD_MCP_READ_ONLY` | 否 | `true` 拦截所有 WRITE/DANGEROUS 工具（全局只读熔断） | `false` |
+| `HUAWEICLOUD_MCP_READ_ONLY` | 否 | `true` 拦截所有 WRITE/DANGEROUS 工具（全局只读熔断，推荐首跑） | `false` |
 | `HUAWEICLOUD_MCP_RDS_PG_ENABLE_WRITES` | 否 | 本服务写开关（推荐新名）；`false` 禁写 | `true` |
 | `HUAWEICLOUD_MCP_RDS_PG_STATE_FILE` | 否 | 两段式 plan 账本路径（推荐新名） | `~/.local/state/huaweicloud-rds-pg/plans.sqlite3` |
 | `HUAWEICLOUD_MCP_RDS_PG_REQUESTS_DIR` | 否 | 密码 request 文件目录（推荐新名） | `~/.local/state/huaweicloud-rds-pg/requests` |
@@ -194,7 +251,34 @@ uv run mcp-huaweicloud-rds-pg -t streamable-http
 | `HUAWEICLOUD_MCP_GUARDRAILS_CONFIG` | 否 | 复杂规则文件 `guardrails.yaml` 路径 | 空 |
 | `HUAWEICLOUD_MCP_AUDIT_FILE` | 否 | 审计 JSONL 文件路径（审计始终开启，默认写 stderr） | 空 |
 | `MCP_SERVER_PORT` | 否 | streamable-http 端口 | `8000` |
-| `MCP_SERVER_HOST` | 否 | streamable-http 绑定地址 | `0.0.0.0` |
+| `MCP_SERVER_HOST` | 否 | streamable-http 绑定地址（本服务默认收窄为 `127.0.0.1`，容器部署时显式设 `0.0.0.0`） | `127.0.0.1` |
+
+### uvx 运行
+
+git 仓库版本：
+
+```json
+{
+    "mcpServers": {
+        "huaweicloud-rds-pg": {
+            "command": "uvx",
+            "args": [
+                "--from",
+                "git+https://github.com/huaweicloud/huaweicloud-mcp#subdirectory=server/mcp_huaweicloud_rds_pg",
+                "mcp-huaweicloud-rds-pg"
+            ],
+            "env": {
+                "HUAWEICLOUD_ACCESS_KEY": "",
+                "HUAWEICLOUD_SECRET_KEY": "",
+                "HUAWEICLOUD_REGION": ""
+            }
+        }
+    }
+}
+```
+
+PyPI 版（发布后）：把 `command` 保持 `uvx`、`args` 改为
+`["mcp-huaweicloud-rds-pg"]` 即可（**待发布**）。
 
 ## 护栏与保护名单
 
@@ -223,7 +307,8 @@ export HUAWEICLOUD_MCP_PROTECTED_NAMES="prod-keeper,pg-main"
 export HUAWEICLOUD_MCP_PROTECTED_TAGS="protected=true,env=prod"
 ```
 
-`guardrails.yaml`（复杂规则：按工具/风险/前缀/正则细分动作 block/confirm/warn）：
+`guardrails.yaml`（复杂规则：按工具/风险/前缀/正则细分动作 block/confirm/warn；
+完整样板见 [examples/guardrails.example.yaml](./examples/guardrails.example.yaml)）：
 
 ```yaml
 rules:
@@ -248,33 +333,25 @@ rules:
         name_patterns: ["^prod-"]
 ```
 
-### uvx 运行
+## 客户端兼容性
 
-git 仓库版本：
-
-```json
-{
-    "mcpServers": {
-        "huaweicloud-rds-pg": {
-            "command": "uvx",
-            "args": [
-                "--from",
-                "git+https://github.com/huaweicloud/huaweicloud-mcp#subdirectory=server/mcp_huaweicloud_rds_pg",
-                "mcp-huaweicloud-rds-pg"
-            ],
-            "env": {
-                "HUAWEICLOUD_ACCESS_KEY": "",
-                "HUAWEICLOUD_SECRET_KEY": "",
-                "HUAWEICLOUD_REGION": ""
-            }
-        }
-    }
-}
-```
+| 客户端 | 接入方式 | 说明 |
+|---|---|---|
+| Claude Code | stdio（`.mcp.json`） | 用 `uv run --directory ... mcp-huaweicloud-rds-pg`；基线配置见 [examples/client-claude-code.json](./examples/client-claude-code.json) |
+| Cursor | stdio（`mcp.json`） | 同上基线；见 [examples/client-cursor.json](./examples/client-cursor.json) |
+| Claude Desktop | stdio | 填入 Claude Desktop 的 MCP 配置文件，命令与上同 |
+| 通用 MCP 客户端 | stdio 或 streamable-http | HTTP 模式 `uv run mcp-huaweicloud-rds-pg -t streamable-http`（默认 `127.0.0.1:8000`，`/health` 探活，`/mcp` 协议端点） |
 
 ## 示例
 
-### Cursor / Claude Desktop / Trae
+现成的客户端配置与护栏样板在 [examples/](./examples/) 目录（凭证一律占位符，
+永不入库）：
+
+- `client-claude-code.json` / `client-cursor.json` — stdio 基线配置
+- `credentials.example.json` — 凭证文件占位模板（0600）
+- `guardrails.example.yaml` — block/confirm/warn 三条规则样板
+
+### 自然语言示例
 
 将上述 JSON 配置填入 MCP 客户端并填入凭证，然后自然语言使用：
 
@@ -282,8 +359,18 @@ git 仓库版本：
 - "创建它" → `write_pg_secret_request`（密码）→ `create_pg_instance`（confirm=false
   预览 → confirm=true 提交）
 - "实例 123 状态怎么样" → `show_pg_instance` / `show_pg_instance_job`
-- "把慢 SQL 拉出来看看" → `list_pg_slow_logs`
+- "把慢 SQL 拉出来看看，哪些最重" → `analyze_pg_slow_sql`（聚合 Top N）
 - "重启 prod-db" → `reboot_pg_instance`（先返回预览，确认后执行）
+
+## IAM 权限建议
+
+- **只读起步（推荐首跑）**：系统策略 `RDS ReadOnlyAccess` + `CES ReadOnlyAccess`
+  即可覆盖全部 READ 工具。
+- **全量运维**：`RDS Administrator`（或按 Action 细化）+ `CES alarm:put`；
+  生产环境建议把 Resource 收敛到具体实例列表。
+- 逐工具的 RDS/CES Action 映射表、最小权限策略 JSON 与 403 `DBS.280015`
+  处置流程，见 Skill 参考
+  [skills/database/rds/huaweicloud-rds-pg-ops/references/iam-policies.md](../../skills/database/rds/huaweicloud-rds-pg-ops/references/iam-policies.md)。
 
 ## 测试
 

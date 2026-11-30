@@ -10,13 +10,13 @@ import time
 from pathlib import Path
 
 import pytest
+from huaweicloud_mcp_core.errors import McpToolError
+
+from mcp_huaweicloud_rds_pg.service.plans import PlanStore, intent_digest
 
 # Windows/NTFS: stat() maps ACLs to constant 0o666 - POSIX bit
 # assertions and symlink creation are Unix-only.
 _windows = pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits / symlinks")
-from huaweicloud_mcp_core.errors import McpToolError
-
-from mcp_huaweicloud_rds_pg.service.plans import PlanStore, intent_digest
 
 
 def digest(scope: dict) -> str:

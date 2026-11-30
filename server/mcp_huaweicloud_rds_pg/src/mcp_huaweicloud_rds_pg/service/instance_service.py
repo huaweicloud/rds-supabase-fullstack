@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import time
 from typing import TYPE_CHECKING, Any, cast
 
 from huaweicloud_mcp_core.errors import McpToolError
@@ -88,7 +90,41 @@ class InstanceService:
         instances = await self._find(instance_id)
         return single_result(self._view(instances))
 
-    async def show_job(self, *, job_id: str) -> dict[str, Any]:
+    async def show_job(
+        self, *, job_id: str, timeout_seconds: int = 0
+    ) -> dict[str, Any]:
+        """Show one async job; optionally poll server-side until terminal.
+
+        timeout_seconds=0 (default) returns the current status immediately -
+        identical to the historical behavior. Any positive value makes the
+        service poll the job every ~10s (through the IAM-throttling gate)
+        until it reaches a terminal state (Completed/Failed) or the timeout
+        elapses, then return the last observed status plus a `waited` field.
+        """
+        if timeout_seconds < 0:
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                f"timeout_seconds must be >= 0, got {timeout_seconds}",
+                hint="Pass 0 to return the current job status immediately.",
+            )
+        if timeout_seconds == 0:
+            return await self._fetch_job(job_id=job_id, waited=False)
+        deadline = time.monotonic() + timeout_seconds
+        while True:
+            result = await self._fetch_job(job_id=job_id, waited=True)
+            if str(result.get("status") or "").lower() in ("completed", "failed"):
+                return result
+            if time.monotonic() >= deadline:
+                result["hints"] = [
+                    f"waited {timeout_seconds}s without reaching a terminal"
+                    " state; the job is still running. Poll again (or re-call"
+                    " with a larger timeout_seconds) - do NOT resubmit the"
+                    " original write operation."
+                ]
+                return result
+            await asyncio.sleep(min(10, max(1, timeout_seconds)))
+
+    async def _fetch_job(self, *, job_id: str, waited: bool) -> dict[str, Any]:
         response = await self._client.list_job_info(job_id=job_id)
         job = response.get("job") or response
         if not job.get("id"):
@@ -97,13 +133,16 @@ class InstanceService:
                 f"Job {job_id} not found",
                 hint="Job ids come from create/mutate results (job_id field).",
             )
-        return single_result(
+        result = single_result(
             self._pick(job, _JOB_FIELDS),
             hints=[
                 "Terminal states are Completed/Failed; anything else means the job"
                 " is still running - poll again."
             ],
         )
+        if waited:
+            result["waited"] = True
+        return result
 
     async def reboot(
         self, *, instance_id: str, confirm: bool, plan_id: str | None

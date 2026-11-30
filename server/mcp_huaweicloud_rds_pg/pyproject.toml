@@ -8,12 +8,12 @@ license = "MIT"
 dependencies = [
     "mcp>=2.0",
     "huaweicloud-mcp-core>=1.0,<2",
-    "huaweicloudsdkcore>=3.1",
-    "huaweicloudsdkrds>=3.1",
-    "huaweicloudsdkvpc>=3.1.223",
-    "huaweicloudsdkces>=3.1.223",
-    "huaweicloudsdkeps>=3.1.223",
-    "huaweicloudsdkeip>=3.1.223",
+    "huaweicloudsdkcore>=3.1,<4",
+    "huaweicloudsdkrds>=3.1,<4",
+    "huaweicloudsdkvpc>=3.1.223,<4",
+    "huaweicloudsdkces>=3.1.223,<4",
+    "huaweicloudsdkeps>=3.1.223,<4",
+    "huaweicloudsdkeip>=3.1.223,<4",
 ]
 
 [project.scripts]

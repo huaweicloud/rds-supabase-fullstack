@@ -42,47 +42,46 @@ Database / self-hosted Supabase on managed PostgreSQL / operations automation.
 
 ## Available Tools
 
-| Tool | Scenario | Risk | API docs |
+| Tool | Scenario | Risk | Notes |
 |---|---|---|---|
-| `list_tables` | List accessible tables grouped by schema | READ | [Supabase REST API](https://supabase.com/docs/reference/api/introduction) |
-| `list_extensions` | List installed PostgreSQL extensions | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
-| `execute_sql` | Run arbitrary SQL via the hardened RPC (service-role key); deploys init.sql migration batches and their companion cleanup scripts (deletion scenarios, on user request) | WRITE | [Supabase RPC channel](https://supabase.com/docs/reference/api/introduction) |
-| `get_database_connections` | Active client backends from pg_stat_activity | READ | [pg_stat_activity](https://www.postgresql.org/docs/current/monitoring-stats.html) |
-| `get_database_stats` | pg_stat_database + pg_stat_bgwriter snapshot | READ | [pg_stat_database](https://www.postgresql.org/docs/current/monitoring-stats.html) |
-| `get_project_url` | Return the configured Supabase project URL | READ | [Supabase API](https://supabase.com/docs/reference/api/introduction) |
-| `generate_typescript_types` | Generate TS types via the Supabase CLI | WRITE | [Supabase CLI](https://supabase.com/docs/reference/cli/introduction) |
-| `rebuild_hooks` | Restart the pg_net worker | WRITE | [Supabase API](https://supabase.com/docs/reference/api/introduction) |
-| `verify_jwt_secret` | Check whether the JWT secret is configured | READ | [GoTrue / JWT](https://supabase.com/docs/reference/api/introduction) |
-| `list_auth_users` | List auth users via the auth admin API | READ | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
-| `get_auth_user` | Fetch one auth user by ID (auth admin API) | READ | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
-| `delete_auth_user` | Delete an auth user by ID (auth admin API) | WRITE | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
-| `create_auth_user` | Create an auth user (auth admin API, hashing by GoTrue) | WRITE | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
-| `update_auth_user` | Update auth user fields (auth admin API) | WRITE | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
-| `list_storage_buckets` | List storage buckets (direct-connection channel, unavailable in this deployment) | READ | [Storage API](https://supabase.com/docs/reference/api/introduction) |
-| `list_storage_objects` | List objects in a bucket with prefix filter | READ | [Storage API](https://supabase.com/docs/reference/api/introduction) |
-| `list_realtime_publications` | List publications (direct-connection channel, unavailable in this deployment) | READ | [Realtime](https://supabase.com/docs/reference/api/introduction) |
-| `list_cron_jobs` | List pg_cron jobs (empty when not installed) | READ | [pg_cron](https://github.com/citusdata/pg_cron) |
-| `list_vector_indexes` | List ivfflat / hnsw indexes | READ | [pgvector](https://github.com/pgvector/pgvector) |
-| `get_logs` | Service logs (analytics → CSV → none cascade) | READ | [Supabase API](https://supabase.com/docs/reference/api/introduction) |
-| `get_advisors` | Security / performance advisory checks | READ | [Supabase advisors](https://supabase.com/docs/reference/api/introduction) |
-| `get_storage_config` | Storage bucket configuration | READ | [Storage API](https://supabase.com/docs/reference/api/introduction) |
-| `update_storage_config` | Update bucket limits / MIME types / visibility | WRITE | [Storage API](https://supabase.com/docs/reference/api/introduction) |
-| `list_table_columns` | Column metadata for a table | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
-| `list_indexes` | Indexes with definitions and sizes | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
-| `list_constraints` | PK / FK / UNIQUE / CHECK / EXCLUDE constraints | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
-| `list_foreign_keys` | Foreign-key relationships | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
-| `list_rls_policies` | Row Level Security policies | READ | [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) |
-| `list_triggers` | Table triggers | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
-| `list_database_functions` | User-defined functions | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
-| `get_function_definition` | Full source of a database function | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
-| `get_trigger_definition` | Full definition of a trigger | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
-| `get_rls_status` | RLS enablement status per table | READ | [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) |
-| `list_available_extensions` | Extensions available for installation | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
-| `get_cron_job_history` | pg_cron job execution history | READ | [pg_cron](https://github.com/citusdata/pg_cron) |
-| `get_index_stats` | Usage statistics for one index | READ | [pg_stat_user_indexes](https://www.postgresql.org/docs/current/monitoring-stats.html) |
-| `get_vector_index_stats` | Usage statistics for vector indexes | READ | [pgvector](https://github.com/pgvector/pgvector) |
-| `explain_query` | EXPLAIN a query with optional ANALYZE | READ | [EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html) |
-
+| `list_tables` | List accessible tables grouped by schema | READ | Grouped by schema |
+| `list_extensions` | List installed PostgreSQL extensions | READ | — |
+| `execute_sql` | Run arbitrary SQL via the hardened RPC (service-role key); deploys init.sql migration batches and their companion cleanup scripts (deletion scenarios, on user request) | WRITE | Requires the service-role key; runs through the in-database hardened function (read_only statement whitelist) — deploy `sql/mcp-execute-sql.sql` once first |
+| `get_database_connections` | Active client backends from pg_stat_activity | READ | — |
+| `get_database_stats` | pg_stat_database + pg_stat_bgwriter snapshot | READ | — |
+| `get_project_url` | Return the configured Supabase project URL | READ | — |
+| `generate_typescript_types` | Generate TS types via the Supabase CLI | WRITE | Requires the Supabase CLI on PATH |
+| `rebuild_hooks` | Restart the pg_net worker | WRITE | Requires the pg_net extension |
+| `verify_jwt_secret` | Check whether the JWT secret is configured | READ | — |
+| `list_auth_users` | List users via the auth admin API | READ | — |
+| `get_auth_user` | Fetch one auth user by ID (auth admin API) | READ | — |
+| `delete_auth_user` | Delete an auth user by ID (auth admin API) | WRITE | Requires the service-role key; irreversible — notify downstream first |
+| `create_auth_user` | Create an auth user (auth admin API; GoTrue handles hashing) | WRITE | — |
+| `update_auth_user` | Update auth user fields (auth admin API) | WRITE | Requires the service-role key; password fields in trusted environments only |
+| `list_storage_buckets` | List storage buckets (direct-DB channel; unavailable in this deployment form) | READ | — |
+| `list_storage_objects` | List objects in a bucket by prefix | READ | Filterable by prefix |
+| `list_realtime_publications` | List publications (direct-DB channel; unavailable in this deployment form) | READ | — |
+| `list_cron_jobs` | List pg_cron jobs (empty when not installed) | READ | Returns empty when pg_cron is not installed |
+| `list_vector_indexes` | List ivfflat / hnsw indexes | READ | Returns an empty array when pgvector is not installed |
+| `get_logs` | Service logs (analytics → CSV → none cascade) | READ | Last 24 hours by default; analytics stack first |
+| `get_advisors` | Security / performance advisor checks | READ | Detects missing RLS among other findings |
+| `get_storage_config` | Storage bucket configuration | READ | — |
+| `update_storage_config` | Update bucket limits / MIME / visibility | WRITE | — |
+| `list_table_columns` | Table column metadata | READ | — |
+| `list_indexes` | Index definitions and sizes | READ | Filterable by schema / table |
+| `list_constraints` | PK / FK / UNIQUE / CHECK / EXCLUDE | READ | Filterable by schema / table / type |
+| `list_foreign_keys` | Foreign-key relations | READ | Filterable by schema / table |
+| `list_rls_policies` | Row-level security policies | READ | Filterable by schema / table |
+| `list_triggers` | Table triggers | READ | Filterable by schema / table |
+| `list_database_functions` | User-defined database functions | READ | Flags SECURITY DEFINER functions |
+| `get_function_definition` | Full database function source | READ | Overloaded functions require argument_types |
+| `get_trigger_definition` | Full trigger definition | READ | — |
+| `get_rls_status` | Per-table RLS enablement | READ | Filterable by schema / table |
+| `list_available_extensions` | Installable extensions | READ | — |
+| `get_cron_job_history` | pg_cron run history | READ | Returns empty when pg_cron is not installed |
+| `get_index_stats` | Per-index usage statistics | READ | — |
+| `get_vector_index_stats` | Vector index usage statistics | READ | — |
+| `explain_query` | EXPLAIN a query with optional ANALYZE | READ | ANALYZE actually executes the statement (writes included) |
 Seven tools mutate state (`WRITE`): `execute_sql`,
 `generate_typescript_types`, `rebuild_hooks`, `delete_auth_user`,
 `create_auth_user`, `update_auth_user` and `update_storage_config`. Upstream

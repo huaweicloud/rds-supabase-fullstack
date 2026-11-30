@@ -7,6 +7,13 @@ semantic versioning.
 
 ### Changed
 
+- The data-plane tool list's last column is now 注意事项 (Notes) instead of
+  API links, distilled from the official RDS Supabase MCP user manual
+  (filter parameters, service-role requirements, ANALYZE-executes-writes,
+  pgvector/pg_net dependencies, the 24-hour log default) combined with this
+  port's behavior (the hardened execute_sql function and its one-time
+  deployment, cron tools returning empty when pg_cron is absent).
+
 - Bucket-name derivation no longer double-prefixes: an application name that
   already starts with `supabase-` keeps it as-is instead of producing
   `supabase-supabase-...`, and the word 采购 (procurement-speak) is replaced

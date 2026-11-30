@@ -35,47 +35,46 @@ client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式�
 
 ## 工具清单
 
-| 工具 | 场景 | 风险级别 | API 文档 |
+| 工具 | 场景 | 风险级别 | 注意事项 |
 |---|---|---|---|
-| `list_tables` | 按schema列出可访问的表 | READ | [Supabase REST API](https://supabase.com/docs/reference/api/introduction) |
-| `list_extensions` | 列出已安装的 PostgreSQL 扩展 | READ | [PostgreSQL 系统目录](https://www.postgresql.org/docs/current/catalogs.html) |
-| `execute_sql` | 经加固 RPC 执行任意 SQL（service-role 密钥）；部署 init.sql 迁移批与配套清理脚本（删除场景、按用户指定执行） | WRITE | [Supabase RPC 通道](https://supabase.com/docs/reference/api/introduction) |
-| `get_database_connections` | pg_stat_activity 活跃客户端后端 | READ | [pg_stat_activity](https://www.postgresql.org/docs/current/monitoring-stats.html) |
-| `get_database_stats` | pg_stat_database + pg_stat_bgwriter 快照 | READ | [pg_stat_database](https://www.postgresql.org/docs/current/monitoring-stats.html) |
-| `get_project_url` | 返回配置的 Supabase 项目 URL | READ | [Supabase API](https://supabase.com/docs/reference/api/introduction) |
-| `generate_typescript_types` | 经 Supabase CLI 生成 TS 类型 | WRITE | [Supabase CLI](https://supabase.com/docs/reference/cli/introduction) |
-| `rebuild_hooks` | 重启 pg_net worker | WRITE | [Supabase API](https://supabase.com/docs/reference/api/introduction) |
-| `verify_jwt_secret` | 检查 JWT secret 是否配置 | READ | [GoTrue/JWT](https://supabase.com/docs/reference/api/introduction) |
-| `list_auth_users` | 经 auth admin API 列出用户 | READ | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
-| `get_auth_user` | 按 ID 查单个 auth 用户（auth admin API） | READ | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
-| `delete_auth_user` | 按 ID 删除 auth 用户（auth admin API） | WRITE | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
-| `create_auth_user` | 创建 auth 用户（auth admin API，GoTrue 负责哈希） | WRITE | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
-| `update_auth_user` | 更新 auth 用户字段（auth admin API） | WRITE | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
-| `list_storage_buckets` | 列出存储桶（直连通道，本部署形态不可用） | READ | [Storage API](https://supabase.com/docs/reference/api/introduction) |
-| `list_storage_objects` | 按前缀列出桶内对象 | READ | [Storage API](https://supabase.com/docs/reference/api/introduction) |
-| `list_realtime_publications` | 列出 publication（直连通道，本部署形态不可用） | READ | [Realtime](https://supabase.com/docs/reference/api/introduction) |
-| `list_cron_jobs` | 列出 pg_cron 任务（未装返回空） | READ | [pg_cron](https://github.com/citusdata/pg_cron) |
-| `list_vector_indexes` | 列出 ivfflat / hnsw 索引 | READ | [pgvector](https://github.com/pgvector/pgvector) |
-| `get_logs` | 服务日志（analytics → CSV → none 级联） | READ | [Supabase API](https://supabase.com/docs/reference/api/introduction) |
-| `get_advisors` | 安全 / 性能体检检查 | READ | [Supabase 体检](https://supabase.com/docs/reference/api/introduction) |
-| `get_storage_config` | 存储桶配置 | READ | [Storage API](https://supabase.com/docs/reference/api/introduction) |
-| `update_storage_config` | 更新桶限额 / MIME / 可见性 | WRITE | [Storage API](https://supabase.com/docs/reference/api/introduction) |
-| `list_table_columns` | 表列元数据 | READ | [PostgreSQL 系统目录](https://www.postgresql.org/docs/current/catalogs.html) |
-| `list_indexes` | 索引定义与大小 | READ | [PostgreSQL 系统目录](https://www.postgresql.org/docs/current/catalogs.html) |
-| `list_constraints` | PK / FK / UNIQUE / CHECK / EXCLUDE | READ | [PostgreSQL 系统目录](https://www.postgresql.org/docs/current/catalogs.html) |
-| `list_foreign_keys` | 外键关系 | READ | [PostgreSQL 系统目录](https://www.postgresql.org/docs/current/catalogs.html) |
-| `list_rls_policies` | 行级安全策略 | READ | [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) |
-| `list_triggers` | 表触发器 | READ | [PostgreSQL 系统目录](https://www.postgresql.org/docs/current/catalogs.html) |
-| `list_database_functions` | 用户自定义函数 | READ | [PostgreSQL 系统目录](https://www.postgresql.org/docs/current/catalogs.html) |
-| `get_function_definition` | 数据库函数完整源码 | READ | [PostgreSQL 系统目录](https://www.postgresql.org/docs/current/catalogs.html) |
-| `get_trigger_definition` | 触发器完整定义 | READ | [PostgreSQL 系统目录](https://www.postgresql.org/docs/current/catalogs.html) |
-| `get_rls_status` | 各表 RLS 启用状态 | READ | [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) |
-| `list_available_extensions` | 可安装扩展 | READ | [PostgreSQL 系统目录](https://www.postgresql.org/docs/current/catalogs.html) |
-| `get_cron_job_history` | pg_cron 执行历史 | READ | [pg_cron](https://github.com/citusdata/pg_cron) |
-| `get_index_stats` | 单索引使用统计 | READ | [pg_stat_user_indexes](https://www.postgresql.org/docs/current/monitoring-stats.html) |
-| `get_vector_index_stats` | 向量索引使用统计 | READ | [pgvector](https://github.com/pgvector/pgvector) |
-| `explain_query` | EXPLAIN（可选 ANALYZE） | READ | [EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html) |
-
+| `list_tables` | 按 schema 列出可访问的表 | READ | 按 schema 分组返回 |
+| `list_extensions` | 列出已安装的 PostgreSQL 扩展 | READ | — |
+| `execute_sql` | 经加固 RPC 执行任意 SQL（service-role 密钥）；部署 init.sql 迁移批与配套清理脚本（删除场景、按用户指定执行） | WRITE | 需 service-role 密钥；经库内加固函数执行（read_only 语句白名单），需先部署一次 `sql/mcp-execute-sql.sql` |
+| `get_database_connections` | pg_stat_activity 活跃客户端后端 | READ | — |
+| `get_database_stats` | pg_stat_database + pg_stat_bgwriter 快照 | READ | — |
+| `get_project_url` | 返回配置的 Supabase 项目 URL | READ | — |
+| `generate_typescript_types` | 经 Supabase CLI 生成 TS 类型 | WRITE | 依赖 PATH 中的 Supabase CLI |
+| `rebuild_hooks` | 重启 pg_net worker | WRITE | 需安装 pg_net 扩展 |
+| `verify_jwt_secret` | 检查 JWT secret 是否配置 | READ | — |
+| `list_auth_users` | 经 auth admin API 列出用户 | READ | — |
+| `get_auth_user` | 按 ID 查单个 auth 用户（auth admin API） | READ | — |
+| `delete_auth_user` | 按 ID 删除 auth 用户（auth admin API） | WRITE | 需 service-role 密钥；删除不可逆，提前告知下游 |
+| `create_auth_user` | 创建 auth 用户（auth admin API，GoTrue 负责哈希） | WRITE | — |
+| `update_auth_user` | 更新 auth 用户字段（auth admin API） | WRITE | 需 service-role 密钥；密码字段仅可信环境使用 |
+| `list_storage_buckets` | 列出存储桶（直连通道，本部署形态不可用） | READ | — |
+| `list_storage_objects` | 按前缀列出桶内对象 | READ | 可按前缀过滤 |
+| `list_realtime_publications` | 列出 publication（直连通道，本部署形态不可用） | READ | — |
+| `list_cron_jobs` | 列出 pg_cron 任务（未装返回空） | READ | pg_cron 未安装时返回空 |
+| `list_vector_indexes` | 列出 ivfflat / hnsw 索引 | READ | pgvector 未安装时返回空数组 |
+| `get_logs` | 服务日志（analytics → CSV → none 级联） | READ | 默认最近 24 小时，优先查分析栈 |
+| `get_advisors` | 安全 / 性能体检检查 | READ | 可识别缺失 RLS 等问题 |
+| `get_storage_config` | 存储桶配置 | READ | — |
+| `update_storage_config` | 更新桶限额 / MIME / 可见性 | WRITE | — |
+| `list_table_columns` | 表列元数据 | READ | — |
+| `list_indexes` | 索引定义与大小 | READ | 可按 schema / 表过滤 |
+| `list_constraints` | PK / FK / UNIQUE / CHECK / EXCLUDE | READ | 可按 schema / 表 / 类型过滤 |
+| `list_foreign_keys` | 外键关系 | READ | 可按 schema / 表过滤 |
+| `list_rls_policies` | 行级安全策略 | READ | 可按 schema / 表过滤 |
+| `list_triggers` | 表触发器 | READ | 可按 schema / 表过滤 |
+| `list_database_functions` | 用户自定义函数 | READ | 可识别 SECURITY DEFINER 函数 |
+| `get_function_definition` | 数据库函数完整源码 | READ | 重载函数需指定 argument_types |
+| `get_trigger_definition` | 触发器完整定义 | READ | — |
+| `get_rls_status` | 各表 RLS 启用状态 | READ | 可按 schema / 表过滤 |
+| `list_available_extensions` | 可安装扩展 | READ | — |
+| `get_cron_job_history` | pg_cron 执行历史 | READ | pg_cron 未安装时返回空 |
+| `get_index_stats` | 单索引使用统计 | READ | — |
+| `get_vector_index_stats` | 向量索引使用统计 | READ | — |
+| `explain_query` | EXPLAIN（可选 ANALYZE） | READ | ANALYZE 模式会实际执行语句（含写操作） |
 7 个工具改变状态（`WRITE`）：`execute_sql`、`generate_typescript_types`、
 `rebuild_hooks`、`delete_auth_user`、`create_auth_user`、`update_auth_user`、
 `update_storage_config`。上游工具不带

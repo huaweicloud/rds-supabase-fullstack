@@ -349,8 +349,30 @@ starts). Clone-free configuration:
 }
 ```
 
-PyPI version (once published): change `args` to `["mcp-huaweicloud-rds-pg"]`
-(**pending publication**).
+### PyPI version (once published)
+
+After the package is published to PyPI, run directly without cloning
+(**pending publication**):
+
+```bash
+uvx mcp-huaweicloud-rds-pg
+```
+
+```json
+{
+    "mcpServers": {
+        "huaweicloud-rds-pg": {
+            "command": "uvx",
+            "args": ["mcp-huaweicloud-rds-pg"],
+            "env": {
+                "HUAWEICLOUD_ACCESS_KEY": "<YOUR_AK>",
+                "HUAWEICLOUD_SECRET_KEY": "<YOUR_SK>",
+                "HUAWEICLOUD_REGION": "cn-north-4"
+            }
+        }
+    }
+}
+```
 
 ## Guardrails and the Protection List
 

@@ -336,7 +336,29 @@ uv run mcp-huaweicloud-rds-pg -t streamable-http   # 默认绑定 127.0.0.1:8000
 }
 ```
 
-PyPI 版（发布后）：`args` 改为 `["mcp-huaweicloud-rds-pg"]` 即可（**待发布**）。
+### PyPI 版（发布后）
+
+包发布到 PyPI 后，免克隆直接安装运行（**待发布**）：
+
+```bash
+uvx mcp-huaweicloud-rds-pg
+```
+
+```json
+{
+    "mcpServers": {
+        "huaweicloud-rds-pg": {
+            "command": "uvx",
+            "args": ["mcp-huaweicloud-rds-pg"],
+            "env": {
+                "HUAWEICLOUD_ACCESS_KEY": "<你的AK>",
+                "HUAWEICLOUD_SECRET_KEY": "<你的SK>",
+                "HUAWEICLOUD_REGION": "cn-north-4"
+            }
+        }
+    }
+}
+```
 
 ## 护栏与保护名单
 

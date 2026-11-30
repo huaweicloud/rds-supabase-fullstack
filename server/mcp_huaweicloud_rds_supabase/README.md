@@ -161,17 +161,20 @@ rules:
 
 #### 方式一：以 stdio 协议运行（推荐本地使用）
 
-由 Agent 直接拉起本地进程，无需手动启动服务。已发布包经 uvx 拉起，以 OpenCode 为例：
+由 Agent 直接拉起本地进程，无需手动启动服务。已发布包经 uvx 拉起。
+
+**通用格式**（Claude Desktop / Claude Code / Cursor / Windsurf / Cline / Trae / Gemini
+CLI / VS Code Copilot 等主流客户端：顶层 `mcpServers`，`command` 字符串 + `args` 数组 +
+`env` 对象）：
 
 ```json
 {
   "mcpServers": {
     "rds-supabase": {
-      "command": [
-        "uvx",
-        "mcp-huaweicloud-rds-supabase@latest"
-      ],
-      "environment": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["mcp-huaweicloud-rds-supabase@latest"],
+      "env": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
@@ -181,18 +184,45 @@ rules:
 }
 ```
 
-将各变量替换为实际值；生产环境建议锁定具体版本号，而非使用 `@latest`。尚未发布或需本地调试时改用本地源码方式：
+将各变量替换为实际值；生产环境建议锁定具体版本号，而非使用 `@latest`。尚未发布或需本地调试时，改用本地源码：
 
 ```json
 {
   "mcpServers": {
     "rds-supabase": {
-      "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
-                  "run", "mcp-huaweicloud-rds-supabase"],
-      "environment": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
+               "run", "mcp-huaweicloud-rds-supabase"],
+      "env": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
+      }
+    }
+  }
+}
+```
+
+其中 `<仓库路径>` 为源码仓库检出目录的绝对路径（该目录下应能看到
+`server/mcp_huaweicloud_rds_supabase/`）。
+
+**opencode 变体**（`opencode.json`：顶层为 `mcp.servers`，`command` 为**数组**、环境字段
+名为 `environment`）：
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "rds-supabase": {
+        "type": "local",
+        "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
+                    "run", "mcp-huaweicloud-rds-supabase"],
+        "environment": {
+          "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
+          "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
+          "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
+        }
       }
     }
   }
@@ -223,13 +253,14 @@ uv run mcp-huaweicloud-rds-supabase -t streamable-http
 （JWT bearer、角色权限、CORS、限流）不在本移植范围内——stdio 是主传输；HTTP 模式
 请自行在网络层防护，生产部署应在前置网关配置 HTTPS 与客户端鉴权。
 
-2. 在 Agent 中配置 MCP（remote 形态）
+2. 在 Agent 中配置 MCP（remote 形态；通用格式为 `type: "http"` + `url`，opencode 变体为
+   `type: "remote"`）
 
 ```json
 {
   "mcpServers": {
     "rds-supabase": {
-      "type": "remote",
+      "type": "http",
       "url": "http://127.0.0.1:8000/mcp"
     }
   }
@@ -273,9 +304,11 @@ uv run mcp-huaweicloud-rds-supabase -t streamable-http
 {
   "mcpServers": {
     "rds-supabase": {
-      "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
-                  "run", "mcp-huaweicloud-rds-supabase"],
-      "environment": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
+               "run", "mcp-huaweicloud-rds-supabase"],
+      "env": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
@@ -300,8 +333,9 @@ uv run mcp-huaweicloud-rds-supabase -t streamable-http
 
 | 客户端 | 传输 | 说明 |
 |---|---|---|
-| 任意 MCP 客户端（Claude Code、opencode、AgentArts 等） | stdio | 主模式 |
-| HTTP 客户端 | Streamable HTTP | 端点 `/mcp`；需网络层鉴权 |
+| Claude Desktop / Claude Code / Cursor / Windsurf / Cline / Trae / Gemini CLI / VS Code Copilot | stdio | 通用 `mcpServers` 格式（`command` 字符串 + `args` 数组 + `env` 对象） |
+| opencode | stdio | `opencode.json` 的 `mcp.servers.*` 结构：`command` 为数组、环境字段为 `environment`；保存配置后重启 Agent 连接 |
+| HTTP 客户端 | Streamable HTTP | 通用 `type: "http"`（opencode 为 `"remote"`）+ `url`；端点 `/mcp`；需网络层鉴权 |
 
 ## 权限
 

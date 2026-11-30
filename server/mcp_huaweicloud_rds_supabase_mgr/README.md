@@ -261,17 +261,20 @@ cn-southwest-1 贵阳一）。
 
 #### 方式一：以 stdio 协议运行（推荐本地使用）
 
-由 Agent 直接拉起本地进程，无需手动启动服务。已发布包经 uvx 拉起，以 OpenCode 为例：
+由 Agent 直接拉起本地进程，无需手动启动服务。已发布包经 uvx 拉起。
+
+**通用格式**（Claude Desktop / Claude Code / Cursor / Windsurf / Cline / Trae / Gemini
+CLI / VS Code Copilot 等主流客户端：顶层 `mcpServers`，`command` 字符串 + `args` 数组 +
+`env` 对象）：
 
 ```json
 {
   "mcpServers": {
     "mcp_huaweicloud_rds_supabase_mgr": {
-      "command": [
-        "uvx",
-        "mcp-huaweicloud-rds-supabase-mgr@latest"
-      ],
-      "environment": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["mcp-huaweicloud-rds-supabase-mgr@latest"],
+      "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
         "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>"
@@ -281,16 +284,17 @@ cn-southwest-1 贵阳一）。
 }
 ```
 
-将 `HUAWEICLOUD_ACCESS_KEY`、`HUAWEICLOUD_SECRET_KEY` 替换为实际值；生产环境建议锁定
-具体版本号，而非使用 `@latest`。尚未发布或需本地调试时改用本地源码方式：
+生产环境建议锁定具体版本号，而非使用 `@latest`。尚未发布或需本地调试时，改用本地源码：
 
 ```json
 {
   "mcpServers": {
     "mcp_huaweicloud_rds_supabase_mgr": {
-      "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
-                  "run", "mcp-huaweicloud-rds-supabase-mgr"],
-      "environment": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
+               "run", "mcp-huaweicloud-rds-supabase-mgr"],
+      "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
         "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>"
@@ -302,6 +306,28 @@ cn-southwest-1 贵阳一）。
 
 其中 `<仓库路径>` 为源码仓库检出目录的绝对路径（该目录下应能看到
 `server/mcp_huaweicloud_rds_supabase_mgr/`）。
+
+**opencode 变体**（`opencode.json`：顶层为 `mcp.servers`，`command` 为**数组**、环境字段
+名为 `environment`）：
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "mcp_huaweicloud_rds_supabase_mgr": {
+        "type": "local",
+        "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
+                    "run", "mcp-huaweicloud-rds-supabase-mgr"],
+        "environment": {
+          "HUAWEICLOUD_ACCESS_KEY": "<AK>",
+          "HUAWEICLOUD_SECRET_KEY": "<SK>",
+          "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>"
+        }
+      }
+    }
+  }
+}
+```
 
 固化安装（可选）：已发布包用 `uv tool install mcp-huaweicloud-rds-supabase-mgr`；本地源码用
 `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`。更新重复执行并追加 `--reinstall`。
@@ -326,13 +352,14 @@ uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000
 服务启动后，MCP 端点地址为 http://127.0.0.1:8000/mcp（默认监听 `0.0.0.0:8000`；
 生产部署应在前置网关配置 HTTPS 与客户端鉴权）。
 
-2. 在 Agent 中配置 MCP（remote 形态；凭据随服务进程环境注入，见上方启动命令）
+2. 在 Agent 中配置 MCP（remote 形态；凭据随服务进程环境注入，见上方启动命令；通用格式为
+   `type: "http"` + `url`，opencode 变体为 `type: "remote"`）
 
 ```json
 {
   "mcpServers": {
     "mcp_huaweicloud_rds_supabase_mgr": {
-      "type": "remote",
+      "type": "http",
       "url": "http://127.0.0.1:8000/mcp"
     }
   }
@@ -662,11 +689,11 @@ cleanup_obs_workspace, cleanup_security_groups, confirm, plan_id)`（DANGEROUS�
 
 | 客户端 | 接入方式 | 说明 |
 |---|---|---|
-| opencode | stdio | 项目级 `opencode.json`，`mcp.servers.*` 结构；保存即自动连接 |
-| Claude Code | stdio | 项目级 `.mcp.json`；会话内批准一次即连 |
-| Claude Desktop / Cursor / Trae | stdio | `command`/`args`/`env` 配置 |
+| Claude Desktop / Claude Code / Cursor / Windsurf / Cline / Trae / Gemini CLI | stdio | 通用 `mcpServers` 格式（`command` 字符串 + `args` 数组 + `env` 对象），配置文件位置见各客户端官方文档；Claude Code 项目级 `.mcp.json` 会话内批准一次即连 |
+| VS Code (Copilot) | stdio | 通用格式；项目级 `.mcp.json` 或用户级 `~/.copilot/mcp-config.json` |
+| opencode | stdio | `opencode.json` 的 `mcp.servers.*` 结构：`command` 为数组、环境字段为 `environment`；保存配置后重启 Agent 连接 |
 | CodeArts | stdio | 项目级 `mcp_settings.json`（设置 → MCP 工具）；改既有条目需手动重启 |
-| 远程模式 | Streamable HTTP | `mcp-huaweicloud-rds-supabase-mgr -t streamable-http`，端点 `/mcp`；生产部署应前置网关配置 HTTPS 与鉴权 |
+| 远程模式 | Streamable HTTP | 通用 `type: "http"`（opencode 为 `"remote"`）+ `url`；`mcp-huaweicloud-rds-supabase-mgr -t streamable-http`，端点 `/mcp`；生产部署应前置网关配置 HTTPS 与鉴权 |
 
 不提供旧版 SSE 传输。
 

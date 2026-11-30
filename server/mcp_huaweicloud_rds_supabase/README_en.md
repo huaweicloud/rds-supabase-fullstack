@@ -170,18 +170,20 @@ rules:
 
 #### Method 1: run with the stdio protocol (recommended for local use)
 
-The Agent spawns the local process directly. Once the package is published, uvx
-resolves it; with OpenCode as the example:
+The Agent spawns the local process directly; the published package runs via uvx.
+
+**Portable format** (Claude Desktop / Claude Code / Cursor / Windsurf / Cline /
+Trae / Gemini CLI / VS Code Copilot and most mainstream clients: top-level
+`mcpServers` with `command` string + `args` array + `env` object):
 
 ```json
 {
   "mcpServers": {
     "rds-supabase": {
-      "command": [
-        "uvx",
-        "mcp-huaweicloud-rds-supabase@latest"
-      ],
-      "environment": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["mcp-huaweicloud-rds-supabase@latest"],
+      "env": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
@@ -191,20 +193,47 @@ resolves it; with OpenCode as the example:
 }
 ```
 
-Replace the variables with real values; pin an exact version instead of
-`@latest` in production. Before the package is published, or for local
-debugging, run from a checkout instead:
+Replace the variables with real values; pin an exact version instead of `@latest`
+in production. Before the package is published, or for local debugging, run from
+a source checkout:
 
 ```json
 {
   "mcpServers": {
     "rds-supabase": {
-      "command": ["uv", "--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase",
-                  "run", "mcp-huaweicloud-rds-supabase"],
-      "environment": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase",
+               "run", "mcp-huaweicloud-rds-supabase"],
+      "env": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
+      }
+    }
+  }
+}
+```
+
+`<repository path>` is the absolute path of the source checkout (it must contain
+`server/mcp_huaweicloud_rds_supabase/`).
+
+**opencode variant** (`opencode.json`: top-level `mcp.servers`, `command` is an
+**array**, and the environment field is named `environment`):
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "rds-supabase": {
+        "type": "local",
+        "command": ["uv", "--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase",
+                    "run", "mcp-huaweicloud-rds-supabase"],
+        "environment": {
+          "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
+          "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
+          "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
+        }
       }
     }
   }
@@ -212,8 +241,8 @@ debugging, run from a checkout instead:
 ```
 
 Optional pinned install: `uv tool install mcp-huaweicloud-rds-supabase` for the
-published package, or `uv tool install ./server/mcp_huaweicloud_rds_supabase`
-for a local checkout. Re-run with `--reinstall` to update.
+published package, or `uv tool install ./server/mcp_huaweicloud_rds_supabase` for
+a local checkout. Re-run with `--reinstall` to update.
 
 #### Method 2: run as a Streamable HTTP service
 
@@ -238,13 +267,14 @@ CORS, rate limiting) is out of scope for this port — stdio is the primary
 transport; protect the HTTP mode at the network layer and front it with HTTPS
 and client authentication in production.
 
-2. Configure the Agent (remote form)
+2. Configure the Agent (remote form; portable `type: "http"` + `url`, opencode
+   variant `type: "remote"`)
 
 ```json
 {
   "mcpServers": {
     "rds-supabase": {
-      "type": "remote",
+      "type": "http",
       "url": "http://127.0.0.1:8000/mcp"
     }
   }
@@ -290,9 +320,11 @@ Fill the JSON configuration into the MCP client, add credentials, then use natur
 {
   "mcpServers": {
     "rds-supabase": {
-      "command": ["uv", "--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase",
-                  "run", "mcp-huaweicloud-rds-supabase"],
-      "environment": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase",
+               "run", "mcp-huaweicloud-rds-supabase"],
+      "env": {
         "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"

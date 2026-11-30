@@ -333,18 +333,20 @@ restarting the Agent (common regions: cn-north-4 Beijing 4 / cn-east-3 Shanghai 
 
 #### Method 1: run with the stdio protocol (recommended for local use)
 
-The Agent spawns the local process directly. Once the package is published,
-uvx resolves it; with OpenCode as the example:
+The Agent spawns the local process directly; the published package runs via uvx.
+
+**Portable format** (Claude Desktop / Claude Code / Cursor / Windsurf / Cline /
+Trae / Gemini CLI / VS Code Copilot and most mainstream clients: top-level
+`mcpServers` with `command` string + `args` array + `env` object):
 
 ```json
 {
   "mcpServers": {
     "mcp_huaweicloud_rds_supabase_mgr": {
-      "command": [
-        "uvx",
-        "mcp-huaweicloud-rds-supabase-mgr@latest"
-      ],
-      "environment": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["mcp-huaweicloud-rds-supabase-mgr@latest"],
+      "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
         "HUAWEICLOUD_REGION": "<region, required — see the credentials note above>"
@@ -354,17 +356,18 @@ uvx resolves it; with OpenCode as the example:
 }
 ```
 
-Replace `HUAWEICLOUD_ACCESS_KEY` / `HUAWEICLOUD_SECRET_KEY` with real values;
-pin an exact version instead of `@latest` in production. Before the package is
-published, or for local debugging, run from a checkout instead:
+Pin an exact version instead of `@latest` in production. Before the package is
+published, or for local debugging, run from a source checkout:
 
 ```json
 {
   "mcpServers": {
     "mcp_huaweicloud_rds_supabase_mgr": {
-      "command": ["uv", "--directory", "<repo path>/server/mcp_huaweicloud_rds_supabase_mgr",
-                  "run", "mcp-huaweicloud-rds-supabase-mgr"],
-      "environment": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase_mgr",
+               "run", "mcp-huaweicloud-rds-supabase-mgr"],
+      "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
         "HUAWEICLOUD_REGION": "<region, required — see the credentials note above>"
@@ -374,8 +377,30 @@ published, or for local debugging, run from a checkout instead:
 }
 ```
 
-`<repository path>` is the absolute path of the source checkout (it must
-contain `server/mcp_huaweicloud_rds_supabase_mgr/`).
+`<repository path>` is the absolute path of the source checkout (it must contain
+`server/mcp_huaweicloud_rds_supabase_mgr/`).
+
+**opencode variant** (`opencode.json`: top-level `mcp.servers`, `command` is an
+**array**, and the environment field is named `environment`):
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "mcp_huaweicloud_rds_supabase_mgr": {
+        "type": "local",
+        "command": ["uv", "--directory", "<repository path>/server/mcp_huaweicloud_rds_supabase_mgr",
+                    "run", "mcp-huaweicloud-rds-supabase-mgr"],
+        "environment": {
+          "HUAWEICLOUD_ACCESS_KEY": "<AK>",
+          "HUAWEICLOUD_SECRET_KEY": "<SK>",
+          "HUAWEICLOUD_REGION": "<region, required — see the credentials note above>"
+        }
+      }
+    }
+  }
+}
+```
 
 Optional pinned install: `uv tool install mcp-huaweicloud-rds-supabase-mgr` for the
 published package, or `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`
@@ -405,13 +430,14 @@ The MCP endpoint is http://127.0.0.1:8000/mcp (bound to `0.0.0.0:8000` by
 default; front it with HTTPS and client authentication in production).
 
 2. Configure the Agent (remote form; credentials ride the server process
-environment — see the launch command above)
+environment — see the launch command above. The portable form is `type: "http"`
+plus `url`; the opencode variant uses `type: "remote"`.)
 
 ```json
 {
   "mcpServers": {
     "mcp_huaweicloud_rds_supabase_mgr": {
-      "type": "remote",
+      "type": "http",
       "url": "http://127.0.0.1:8000/mcp"
     }
   }
@@ -886,11 +912,11 @@ auto-created groups become unbound residuals).
 
 | Client | Transport | Notes |
 |---|---|---|
-| opencode | stdio | Project-level `opencode.json`, `mcp.servers.*` structure; connects automatically on save |
-| Claude Code | stdio | Project-level `.mcp.json`; approve once in-session |
-| Claude Desktop / Cursor / Trae | stdio | `command`/`args`/`env` configuration |
+| Claude Desktop / Claude Code / Cursor / Windsurf / Cline / Trae / Gemini CLI | stdio | Portable `mcpServers` format (`command` string + `args` array + `env` object); see each client's docs for the config file location; Claude Code project `.mcp.json` needs a one-time in-session approval |
+| VS Code (Copilot) | stdio | Portable format; project `.mcp.json` or user `~/.copilot/mcp-config.json` |
+| opencode | stdio | `opencode.json` `mcp.servers.*` structure: `command` is an array and the environment field is `environment`; restart the Agent after saving |
 | CodeArts | stdio | Project-level `mcp_settings.json` (Settings → MCP tools); editing an entry needs a manual restart |
-| Remote mode | Streamable HTTP | `mcp-huaweicloud-rds-supabase-mgr -t streamable-http`, endpoint `/mcp`; front it with HTTPS and authentication in production |
+| Remote mode | Streamable HTTP | Portable `type: "http"` (`"remote"` for opencode) + `url`; `mcp-huaweicloud-rds-supabase-mgr -t streamable-http`, endpoint `/mcp`; front it with HTTPS and authentication in production |
 
 No legacy SSE transport is provided.
 

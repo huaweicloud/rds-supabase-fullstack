@@ -7,6 +7,17 @@ semantic versioning.
 
 ### Changed
 
+- Installation examples cover the portable mainstream MCP format, not just
+  opencode: Method 1 now shows the `mcpServers` + `command`-string + `args` +
+  `env` shape used by Claude Desktop, Claude Code, Cursor, Windsurf, Cline,
+  Trae, Gemini CLI, and VS Code Copilot (verified against the VS Code portable
+  configuration reference), followed by an explicit opencode variant block
+  (`mcp.servers`, array `command`, `environment` field). The remote form uses
+  the portable `type: "http"` + `url` with the opencode `"remote"` variant
+  noted, the compatibility tables list per-client field shapes, and the
+  unverified "connects automatically on save" claim for opencode is corrected
+  to restart-after-save.
+
 - Creation-planning quality fixes from live end-to-end testing: the flavor
   recommendation now implements the documented contract (general type,
   mode-compatible suffix, smallest 2U4G) instead of picking the first

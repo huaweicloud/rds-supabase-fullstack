@@ -203,7 +203,7 @@ KooCLI）：多组全量替换——清单即最终清单，未列入的既有�
 | `HUAWEICLOUD_ACCESS_KEY` | 是 | 账号 AK | - |
 | `HUAWEICLOUD_SECRET_KEY` | 是 | 账号 SK | - |
 | `HUAWEICLOUD_SECURITY_TOKEN` | 否 | STS 临时凭据 token | - |
-| `HUAWEICLOUD_REGION` | 否 | 区域：安全组工具与 RDS 服务入口推导共用；子项目解析由 hcloud profile 处理 | - |
+| `HUAWEICLOUD_REGION` | 是 | 连接级区域：RDS 服务入口推导、IAM 项目发现与安全组工具共用（同时显式配置 ENDPOINT 与 PROJECT_ID 时可省）；切换需修改配置并重启 Agent | - |
 | `HCLOUD_BIN` | 否 | KooCLI 二进制路径覆盖（固定目录与 PATH 之外的显式指定） | 自动定位 |
 | `HUAWEICLOUD_MCP_READ_ONLY` | 否 | `true` 拦截所有 WRITE/DANGEROUS 工具 | `false` |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE` | 否 | 本地执行记录（SQLite）路径；跨重启保持同一记录 | 用户本地状态目录 |
@@ -253,6 +253,12 @@ rules:
 
 ### 运行
 
+凭据与区域仅经环境变量显式注入（本服务不读取 huaweicloud-devkit 凭证文件）：
+`HUAWEICLOUD_ACCESS_KEY`、`HUAWEICLOUD_SECRET_KEY`、`HUAWEICLOUD_REGION` 三者必须显式
+配置——Region 缺失时服务入口与项目无法推导，局点无法确认。区域为连接级配置，创建后
+切换需修改配置并重启 Agent（常见区域：cn-north-4 北京四 / cn-east-3 上海一 /
+cn-southwest-1 贵阳一）。
+
 #### 方式一：以 stdio 协议运行（推荐本地使用）
 
 由 Agent 直接拉起本地进程，无需手动启动服务。已发布包经 uvx 拉起，以 OpenCode 为例：
@@ -268,7 +274,7 @@ rules:
       "environment": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<区域，如 cn-east-3>"
+        "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>"
       }
     }
   }
@@ -287,7 +293,7 @@ rules:
       "environment": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<区域>"
+        "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>"
       }
     }
   }
@@ -300,8 +306,8 @@ rules:
 固化安装（可选）：已发布包用 `uv tool install mcp-huaweicloud-rds-supabase-mgr`；本地源码用
 `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`。更新重复执行并追加 `--reinstall`。
 
-配置完成后重启 Agent 验证连接：先调 `get_supabase_capabilities` 确认能力边界，再以
-`list_supabase_applications`（limit=1）验证凭据、端点与项目全通。
+配置完成后重启 Agent 验证连接：先调 `get_supabase_capabilities` 确认能力边界并核对返回的
+`active_region` 与预期局点一致，再以 `list_supabase_applications`（limit=1）验证凭据、端点与项目全通。
 
 #### 方式二：以 Streamable HTTP 服务方式运行
 
@@ -313,7 +319,7 @@ rules:
 git clone <源码仓库地址>
 cd <源码仓库>/server/mcp_huaweicloud_rds_supabase_mgr
 uv sync
-HUAWEICLOUD_ACCESS_KEY=<AK> HUAWEICLOUD_SECRET_KEY=<SK> HUAWEICLOUD_REGION=<区域> \
+HUAWEICLOUD_ACCESS_KEY=<AK> HUAWEICLOUD_SECRET_KEY=<SK> HUAWEICLOUD_REGION=<区域，必填> \
 uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000 端口
 ```
 
@@ -336,7 +342,8 @@ uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000
 3. 验证
 
 配置完成后重启 Agent，确认 MCP Server 处于已连接状态：先调 `get_supabase_capabilities`
-确认能力边界，再以 `list_supabase_applications`（limit=1）验证凭据、端点与项目全通。
+确认能力边界并核对 `active_region` 与预期局点一致，再以 `list_supabase_applications`（limit=1）
+验证凭据、端点与项目全通。
 
 注意事项
 - 不同 Agent 的配置字段存在差异（例如 mcpServers / mcp、environment / env），具体请以对应 Agent 的官方文档为准。

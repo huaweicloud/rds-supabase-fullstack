@@ -7,6 +7,26 @@ semantic versioning.
 
 ### Changed
 
+- Creation-planning quality fixes from live end-to-end testing: the flavor
+  recommendation now implements the documented contract (general type,
+  mode-compatible suffix, smallest 2U4G) instead of picking the first
+  catalog entry — which previously recommended a 64-vCPU/512GB replica
+  flavor as the no-AZ default and contradicted itself between the baseline
+  and the field options; the duplicated bare spec-code list is dropped from
+  the flavor field options (the grouped catalog carries the full data),
+  roughly halving the arrangement payload; `manage_type` and `mode` become
+  schema enums so callers no longer have to fail once to discover the valid
+  values; probe-status errors trim at clean separators instead of leaking a
+  dangling JSON fragment.
+
+- The active region is now surfaced where it matters: `get_supabase_capabilities`
+  and the creation arrangement both report `active_region` (derived from the
+  resolved RDS origin), the README marks `HUAWEICLOUD_REGION` as required,
+  annotates the region as connection-scoped with common region examples, and
+  documents — following the GaussDB sibling wording — that credentials are
+  injected only through explicit environment variables (no devkit-credentials
+  reuse), so AK/SK/REGION must all be set or the site stays unknown.
+
 - Client-configuration examples are corrected against the OpenCode schema
   (verified live): local-server entries use `environment` — the `env` key is
   silently dropped and every tool then fails on missing credentials; the

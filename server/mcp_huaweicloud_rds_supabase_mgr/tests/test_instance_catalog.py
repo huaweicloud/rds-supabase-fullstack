@@ -293,10 +293,6 @@ class InstanceCatalogTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(options["datastore.type"], {"fixed": "PostgreSQL"})
         self.assertEqual(options["datastore.version"]["values"], ["15", "17"])
         self.assertEqual(options["datastore.version"]["recommended"], "17")
-        self.assertEqual(
-            options["flavor_ref"]["values"],
-            ["rds.pg.n1.medium.2", "rds.pg.x1.large.4", "rds.pg.n1.large.2", "rds.pg.ex.large.2"],
-        )
         self.assertEqual(options["flavor_ref"]["recommended"], "rds.pg.n1.medium.2")
         self.assertEqual(
             options["flavor_ref"]["groups"],
@@ -354,7 +350,17 @@ class InstanceCatalogTests(unittest.IsolatedAsyncioTestCase):
             for group in options["flavor_ref"]["groups"]
             for spec in group["specs"]
         ]
-        self.assertEqual(sorted(expanded), sorted(options["flavor_ref"]["values"]))
+        self.assertEqual(
+            sorted(expanded),
+            sorted(
+                [
+                    "rds.pg.n1.medium.2",
+                    "rds.pg.x1.large.4",
+                    "rds.pg.n1.large.2",
+                    "rds.pg.ex.large.2",
+                ]
+            ),
+        )
         self.assertIn("分开单独询问", options["flavor_ref"]["note"])
         self.assertIn("不截断", options["flavor_ref"]["note"])
         self.assertEqual(options["volume.type"]["values"], ["ULTRAHIGH", "ESSD"])
@@ -530,7 +536,7 @@ class InstanceCatalogTests(unittest.IsolatedAsyncioTestCase):
         )
         result = await self.catalog.discover_db_instance_for_create("newly_instance", "Single")
         options = result["managed_instance_field_options"]
-        self.assertEqual(options["flavor_ref"]["values"], [])
+        self.assertNotIn("values", options["flavor_ref"])
         self.assertEqual(options["flavor_ref"]["groups"], [])
         self.assertIsNone(options["flavor_ref"]["recommended"])
         self.assertEqual(options["availability_zone"]["values"], [])
@@ -551,10 +557,9 @@ class InstanceCatalogTests(unittest.IsolatedAsyncioTestCase):
         self._push_sources(flavors=flavors)
         result = await self.catalog.discover_db_instance_for_create("newly_instance", "Single")
         flavor = result["managed_instance_field_options"]["flavor_ref"]
-        self.assertEqual(len(flavor["values"]), 25)
         expanded = [spec["spec_code"] for group in flavor["groups"] for spec in group["specs"]]
         self.assertEqual(len(expanded), 25)
-        self.assertEqual(sorted(expanded), sorted(flavor["values"]))
+        self.assertNotIn("values", flavor)
 
     async def test_flavor_groups_sort_general_before_dedicated_and_keep_unknown_last(self):
         flavors = [
@@ -1115,10 +1120,6 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
             result["basic_options"]["flavor_ref"]["recommended"], "rds.supabase.n1.large.2"
         )
         self.assertEqual(
-            result["basic_options"]["flavor_ref"]["values"],
-            ["rds.supabase.n1.large.2", "rds.supabase.n1.large.4"],
-        )
-        self.assertEqual(
             result["basic_options"]["flavor_ref"]["groups"],
             [
                 {
@@ -1194,7 +1195,7 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
         ops, _ = self.make([page, self.flavor_page([])])
         result = await ops.discover("cn-east-3a")
         # nothing saleable in cn-east-3a -> falls back to unfiltered spec list with the note
-        self.assertEqual(result["basic_options"]["flavor_ref"]["values"], ["rds.supabase.a"])
+        self.assertEqual(result["basic_options"]["flavor_ref"]["recommended"], "rds.supabase.a")
         spec = result["basic_options"]["flavor_ref"]["groups"][0]["specs"][0]
         self.assertEqual(spec["availability_zones"], ["cn-east-3b"])
 
@@ -1233,9 +1234,9 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
         ops, _ = self.make([self.flavor_page(specs), self.flavor_page([])])
         result = await ops.discover("cn-east-3a")
         flavor = result["basic_options"]["flavor_ref"]
-        self.assertEqual(len(flavor["values"]), 25)
         expanded = [spec["spec_code"] for group in flavor["groups"] for spec in group["specs"]]
-        self.assertEqual(sorted(expanded), sorted(flavor["values"]))
+        self.assertEqual(len(expanded), 25)
+        self.assertNotIn("values", flavor)
 
     async def test_suggested_name_avoids_collisions(self):
         import datetime

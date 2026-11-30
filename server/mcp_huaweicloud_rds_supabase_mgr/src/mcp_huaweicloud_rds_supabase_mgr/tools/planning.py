@@ -3,6 +3,8 @@
 
 """Planning tools: capability declaration, creation arrangement and SSL planning."""
 
+from typing import Literal
+
 from huaweicloud_mcp_core.security import ToolRisk, guard
 
 from mcp_huaweicloud_rds_supabase_mgr import visual
@@ -32,9 +34,9 @@ async def get_supabase_capabilities() -> dict[str, object]:
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def plan_supabase_creation_arrangement(
-    manage_type: str,
+    manage_type: Literal["newly_instance", "existed_instance"],
     az_code: str | None = None,
-    mode: str | None = None,
+    mode: Literal["Single", "Ha"] | None = None,
     page: int = 1,
     instance_id: str | None = None,
     detect_access_ip: bool = False,
@@ -53,8 +55,9 @@ async def plan_supabase_creation_arrangement(
     part of the arrangement. The response includes a visual chart.
 
     Args:
-        manage_type: arrangement target, e.g. creating with a new instance
-            or linking an existing one.
+        manage_type: newly_instance (create the managed PG together with
+            the application, recommended) or existed_instance (attach an
+            existing PG).
         az_code: target availability zone for instance placement.
         mode: deployment mode filter (Single/Ha).
         page: arrangement page to return.

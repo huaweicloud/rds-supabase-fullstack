@@ -99,9 +99,63 @@ async def _eps_field(eps_koocli):
     }
 
 
+def _recommend_flavor(rows, mode=None):
+    """Documented default: general type first, mode-compatible suffix, smallest 2U4G.
+
+    The recommendation contract (tool notes) is the general-type 2U4G spec
+    (n1.large.2-class) matching the deployment mode (Single: no .ha/.rr
+    suffix; Ha: .ha suffix). Falls back to the smallest mode-compatible spec,
+    then the smallest overall — never an API-order artifact.
+    """
+
+    def mode_compatible(row):
+        code = str(row.get("spec_code") or "")
+        if mode == "Ha":
+            return code.endswith(".ha")
+        if mode == "Single":
+            return not (code.endswith(".ha") or code.endswith(".rr"))
+        return True
+
+    def size_key(row):
+        return (
+            _int_or_zero(row.get("vcpus")),
+            _int_or_zero(row.get("ram")),
+            str(row.get("spec_code")),
+        )
+
+    candidates = [row for row in rows if isinstance(row, dict) and row.get("spec_code")]
+    if not candidates:
+        return None
+    general = [
+        row for row in candidates if row.get("group_type") == "general" and mode_compatible(row)
+    ]
+    if general:
+        exact = [
+            row
+            for row in general
+            if _int_or_zero(row.get("vcpus")) == 2 and _int_or_zero(row.get("ram")) == 4
+        ]
+        if exact:
+            return sorted(exact, key=lambda row: str(row["spec_code"]))[0]["spec_code"]
+        return sorted(general, key=size_key)[0]["spec_code"]
+    mode_ok = [row for row in candidates if mode_compatible(row)]
+    if mode_ok:
+        return sorted(mode_ok, key=size_key)[0]["spec_code"]
+    return sorted(candidates, key=size_key)[0]["spec_code"]
+
+
 def _error_text(error):
     message = getattr(error, "message", None) or str(error) or error.__class__.__name__
-    return " ".join(str(message).split())[:60]
+    text = " ".join(str(message).split())
+    if len(text) <= 60:
+        return text
+    cut = text[:60]
+    # Trim back to a clean separator so no dangling JSON fragment is emitted.
+    for sep in (" (backend", ", error_msg=", ", ", " "):
+        idx = cut.rfind(sep)
+        if idx >= 20:
+            return cut[:idx]
+    return cut
 
 
 def _failure(error):
@@ -362,8 +416,7 @@ class InstanceCatalog:
                 "note": option_note("PostgreSQL 引擎大版本", version_error),
             },
             "flavor_ref": {
-                "values": saleable,
-                "recommended": saleable[0] if saleable else None,
+                "recommended": _recommend_flavor(saleable_rows, mode),
                 "groups": _flavor_groups(saleable_rows),
                 "note": option_note(
                     "实例规格按 group_type 分大类展示（全部可售规格，不截断）；编排时与 Supabase 应用规格分开单独询问用户；推荐默认与应用规格同档；与应用规格（rds.supabase.*）是两回事",
@@ -992,8 +1045,7 @@ class BasicOptionsDiscovery:
                 % ("支持" if ha_supported else "不支持"),
             },
             "flavor_ref": {
-                "values": [row["spec_code"] for row in preferred],
-                "recommended": preferred[0]["spec_code"] if preferred else None,
+                "recommended": _recommend_flavor(preferred),
                 "groups": _flavor_groups(preferred),
                 "note": "应用规格（rds.supabase.*）——编排时与托管实例规格分开单独询问：展示全部可售规格（含规格类型/vCPU/内存）供用户选择或自定义输入；推荐通用型 2U4G；与托管实例规格（rds.pg.*）是两回事",
             },

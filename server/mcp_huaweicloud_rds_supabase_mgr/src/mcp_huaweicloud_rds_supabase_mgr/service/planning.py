@@ -3,6 +3,9 @@
 
 """Offline planning only; no cloud operation or invented resource data."""
 
+import os
+import re
+
 from mcp_huaweicloud_rds_supabase_mgr.client.base import OfflineClient, SupabaseClient
 from mcp_huaweicloud_rds_supabase_mgr.service.contracts import ssl_body
 
@@ -17,6 +20,23 @@ except Exception:
         "bigmem": "大内存型",
         "arm": "鲲鹏型",
     }
+
+
+def _active_region():
+    """Best-effort active-region echo: derived from the resolved RDS origin,
+    falling back to the raw env var so the connection context is always visible."""
+    endpoint = ""
+    try:
+        from mcp_huaweicloud_rds_supabase_mgr.client.endpoints import resolve_endpoint
+
+        endpoint = resolve_endpoint() or ""
+    except Exception:
+        endpoint = ""
+    match = re.search(r"rds\.([a-z0-9-]+)\.myhuaweicloud\.com", endpoint)
+    if match:
+        return match.group(1)
+    return (os.getenv("HUAWEICLOUD_REGION") or "").strip() or "unknown"
+
 
 SCENARIOS = {
     "create": "Creation via local reference available: existing PG (database_name fixed to root) or new PG (Single or Ha mode; on-demand billing only - the managed PG instance is postPaid, prepaid periods are not supported); intent-driven phase planning via plan_supabase_creation; backend policy/live acceptance pending",
@@ -64,6 +84,7 @@ class PlanningService:
 
     def capabilities(self) -> dict[str, object]:
         return {
+            "active_region": _active_region(),
             "input_policy": "reject_unknown_fields",
             "local_plan_cancellation": "prepared_only",
             "cloud_execution": "configured_subset",
@@ -782,6 +803,8 @@ class PlanningService:
         return {
             "status": "arrangement_baseline",
             "execution": "not_executed",
+            "active_region": _active_region(),
+            "region_note": "区域为连接级配置（HUAWEICLOUD_REGION / 服务入口推导）；切换需修改配置并重启 Agent",
             "manage_type": manage_type,
             "declaration": "本工具为编排规划与参数基线，不创建任何资源；实际创建严格按 creation_flow 逐步执行，不偏离目标与计划",
             "managed_instance_source": {

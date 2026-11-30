@@ -263,7 +263,7 @@ environment, never as tool parameters.
 | `HUAWEICLOUD_ACCESS_KEY` | yes | Account AK | - |
 | `HUAWEICLOUD_SECRET_KEY` | yes | Account SK | - |
 | `HUAWEICLOUD_SECURITY_TOKEN` | no | STS temporary-credential token | - |
-| `HUAWEICLOUD_REGION` | no | Region: shared by the security-group tools and RDS endpoint derivation; sub-project resolution stays with the hcloud profile | - |
+| `HUAWEICLOUD_REGION` | yes | Connection-scoped region: RDS endpoint derivation, IAM project discovery, and the security-group tools (omissible only when both ENDPOINT and PROJECT_ID are set explicitly); switching requires a configuration edit and Agent restart | - |
 | `HCLOUD_BIN` | no | Explicit KooCLI binary path override | auto-located |
 | `HUAWEICLOUD_MCP_READ_ONLY` | no | `true` intercepts all WRITE/DANGEROUS tools | `false` |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE` | no | Local execution-record (SQLite) path; keep one record across restarts | user state dir |
@@ -322,6 +322,15 @@ rules:
 
 ### Running
 
+Credentials and region are injected only through explicit environment variables
+(this server does not read the huaweicloud-devkit credentials file):
+`HUAWEICLOUD_ACCESS_KEY`, `HUAWEICLOUD_SECRET_KEY`, and `HUAWEICLOUD_REGION` must
+all be set explicitly — without the region, neither the service endpoint nor the
+project can be derived and the active site stays unknown. The region is
+connection-scoped: switching after setup requires editing the configuration and
+restarting the Agent (common regions: cn-north-4 Beijing 4 / cn-east-3 Shanghai 1
+/ cn-southwest-1 Guiyang 1).
+
 #### Method 1: run with the stdio protocol (recommended for local use)
 
 The Agent spawns the local process directly. Once the package is published,
@@ -338,7 +347,7 @@ uvx resolves it; with OpenCode as the example:
       "environment": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<region, e.g. cn-east-3>"
+        "HUAWEICLOUD_REGION": "<region, required — see the credentials note above>"
       }
     }
   }
@@ -358,7 +367,7 @@ published, or for local debugging, run from a checkout instead:
       "environment": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<region>"
+        "HUAWEICLOUD_REGION": "<region, required — see the credentials note above>"
       }
     }
   }
@@ -373,7 +382,8 @@ published package, or `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr
 for a local checkout. Re-run with `--reinstall` to update.
 
 Restart the Agent after saving the configuration to verify the connection:
-call `get_supabase_capabilities` first to confirm the capability envelope, then
+call `get_supabase_capabilities` first to confirm the capability envelope and
+that the returned `active_region` matches the intended site, then
 `list_supabase_applications` (limit=1) to verify credentials, endpoint, and
 project resolution end to end.
 
@@ -387,7 +397,7 @@ For remote deployments or multiple clients sharing one server.
 git clone <repository URL>
 cd <repository>/server/mcp_huaweicloud_rds_supabase_mgr
 uv sync
-HUAWEICLOUD_ACCESS_KEY=<AK> HUAWEICLOUD_SECRET_KEY=<SK> HUAWEICLOUD_REGION=<region> \
+HUAWEICLOUD_ACCESS_KEY=<AK> HUAWEICLOUD_SECRET_KEY=<SK> HUAWEICLOUD_REGION=<region, required> \
 uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # listens on port 8000 by default
 ```
 
@@ -411,8 +421,9 @@ environment — see the launch command above)
 3. Verify
 
 Restart the Agent after saving the configuration: call `get_supabase_capabilities`
-first to confirm the capability envelope, then `list_supabase_applications`
-(limit=1) to verify credentials, endpoint and project resolution end to end.
+first to confirm the capability envelope and that the returned `active_region`
+matches the intended site, then `list_supabase_applications` (limit=1) to verify
+credentials, endpoint and project resolution end to end.
 
 Notes
 - Agent configuration fields differ across hosts (mcpServers / mcp, environment / env); follow each Agent's official documentation.

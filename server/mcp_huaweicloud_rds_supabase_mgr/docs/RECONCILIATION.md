@@ -7,7 +7,7 @@
 
 verified表示在resource_checked_at观察到任务及资源符合目标。business_verified和completion_verified仍为false，不能代替业务行为测试。旧plan仍不可重放；将来新变更必须新预览/确认。该机制不是云端幂等、资源锁或持续状态监控，无法消除读取后外部并发变更。
 
-此工具更新本地账本，按WRITE权限保护：HUAWEICLOUD_MCP_READ_ONLY=false；可以并建议保持SUPABASE_ENABLE_WRITES=false进行对账。后者禁止云端写入，不禁止本地对账。若组织护栏阻止工具，不绕过。
+此工具更新本地执行记录，按WRITE权限保护：HUAWEICLOUD_MCP_READ_ONLY=false；本地对账不产生云端写入。若组织护栏阻止工具，不绕过。
 
 ## 兼容性与限制
 保留原plans表结构，新增verification表，旧记录不丢失。历史Auth accepted计划只有在原参数、原凭据/入口/项目和原job均可验证时才可对账；不得为了对账重新使用已失效身份。prepared/submitted/unknown/cancelled/verified等状态均不执行解除。不提供人工强制解锁或任意绑定job功能。

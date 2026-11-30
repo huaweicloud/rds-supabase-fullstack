@@ -186,7 +186,6 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
         os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE"] = str(
             Path(self.tmp.name) / "state.db"
         )
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "true"
         os.environ["HUAWEICLOUD_MCP_READ_ONLY"] = "false"
         self.requests = Path(self.tmp.name) / "requests.json"
         self.requests.write_text(
@@ -583,29 +582,6 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.network.rules, [])
         self.assertEqual(self.ops.submitted, [])
 
-    async def test_write_gate_blocks_and_keeps_plan_prepared(self):
-        self.push_subnets()
-        preview = await self.flow.with_new_instance("new")
-        self.push_subnets()
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "false"
-        with self.assertRaises(McpToolError) as ctx:
-            await self.flow.with_new_instance("new", confirm=True, plan_id=preview["plan_id"])
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "true"
-        os.environ["HUAWEICLOUD_MCP_READ_ONLY"] = "true"
-        self.push_subnets()
-        with self.assertRaises(McpToolError) as ctx:
-            await self.flow.with_new_instance("new", confirm=True, plan_id=preview["plan_id"])
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        os.environ["HUAWEICLOUD_MCP_READ_ONLY"] = "false"
-        self.assertEqual(self.network.groups, [])
-        self.assertEqual(self.network.rules, [])
-        self.assertEqual(self.ops.submitted, [])
-        self.assertEqual(
-            self.koocli.calls, [("VPC", "ListSubnets", {"limit": 100, "vpc_id": VPC_ID})] * 3
-        )
-        self.assertEqual(self.plans.inspect(preview["plan_id"])["state"], "prepared")
-
     async def test_plan_claim_enforces_identity_and_single_use(self):
         self.push_subnets()
         preview = await self.flow.with_new_instance("new")
@@ -853,7 +829,6 @@ class PasswordComplexityTests(unittest.IsolatedAsyncioTestCase):
         self.env = patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
                 "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE": str(
                     Path(self.tmp.name) / "state.db"

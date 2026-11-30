@@ -86,7 +86,6 @@ class SecurityGroupSetTestCase(unittest.IsolatedAsyncioTestCase):
         self.env = patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         )
@@ -532,32 +531,6 @@ class AcceptanceAndFailureTests(SecurityGroupSetTestCase):
                 plan_id=preview["plan_id"],
             )
         self.assertEqual(self.ops.plans.inspect(preview["plan_id"])["state"], "unknown")
-
-    async def test_write_gate_blocks_before_any_call(self):
-        self.client.request.side_effect = [(200, detail())]
-        preview = await security_group_set.change(
-            self.ops, "application", GROUPS, application_id=APP_ID
-        )
-        self.client.request.reset_mock()
-        for environ in (
-            {"HUAWEICLOUD_MCP_READ_ONLY": "true"},
-            {"HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false"},
-        ):
-            with self.subTest(environ=environ):
-                with (
-                    patch.dict(os.environ, environ),
-                    self.assertRaises(McpToolError) as ctx,
-                ):
-                    await security_group_set.change(
-                        self.ops,
-                        "application",
-                        GROUPS,
-                        application_id=APP_ID,
-                        confirm=True,
-                        plan_id=preview["plan_id"],
-                    )
-                self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        self.client.request.assert_not_awaited()
 
     async def test_definite_rejection_marks_plan_failed(self):
         self.client.request.side_effect = [

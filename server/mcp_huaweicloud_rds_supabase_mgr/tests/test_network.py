@@ -50,7 +50,6 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.koocli = FakeKoocli()
         self.ops = Network(self.koocli, PlanStore(Path(self.tmp.name) / "state.db"))
         self.env = os.environ.copy()
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "true"
         os.environ["HUAWEICLOUD_MCP_READ_ONLY"] = "false"
         self.addCleanup(lambda: os.environ.clear() or os.environ.update(self.env))
 

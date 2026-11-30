@@ -5,7 +5,6 @@
 
 import contextlib
 import ipaddress
-import os
 import re
 import uuid
 
@@ -264,11 +263,6 @@ class Network:
                 **notices,
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         if group_id:
             group = await self._read_group(group_id)
             if require_managed_tags:

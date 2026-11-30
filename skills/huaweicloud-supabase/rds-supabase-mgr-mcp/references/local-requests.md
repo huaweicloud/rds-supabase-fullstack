@@ -53,7 +53,7 @@
 
 ### Key 交付（deliver_supabase_api_key）
 
-引用对象：`{ "output_file": "操作方选择的新文件绝对路径" }`。文件必须**当前不存在**（独占创建 0600）；父目录属当前用户且无组/其他权限。每类 Key 一个别名一个文件。工具不返回文件路径或密钥值，只返回 delivery_ref。需要 `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES=true`。
+引用对象：`{ "output_file": "操作方选择的新文件绝对路径" }`。文件必须**当前不存在**（独占创建 0600）；父目录属当前用户且无组/其他权限。每类 Key 一个别名一个文件。工具不返回文件路径或密钥值，只返回 delivery_ref。
 
 ## 拒绝清单（防错点汇总）
 

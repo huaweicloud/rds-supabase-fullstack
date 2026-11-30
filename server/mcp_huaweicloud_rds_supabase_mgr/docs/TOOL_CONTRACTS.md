@@ -29,7 +29,7 @@
 | inspect_supabase_plan | plan_id | 本地 state/job_id/expires_at，completion_verified=false | READ |
 | cancel_supabase_plan | plan_id | 仅 prepared→cancelled；重复取消幂等；不取消云任务 | WRITE（本地账本） |
 
-本地取消不受 SUPABASE_ENABLE_WRITES 云写开关约束，但仍服从共享核心只读/保护规则。被只读策略阻断时停止操作并等待计划失效；禁止删除账本绕过。未知计划返回 MCP_NOT_FOUND；已提交计划拒绝取消。
+本地取消服从共享核心只读/保护规则。被只读策略阻断时停止操作并等待计划失效；禁止删除账本绕过。未知计划返回 MCP_NOT_FOUND；已提交计划拒绝取消。
 
 ## 目标工具族（未冻结签名，不得按下表虚构调用）
 

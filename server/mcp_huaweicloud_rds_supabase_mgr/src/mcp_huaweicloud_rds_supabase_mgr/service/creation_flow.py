@@ -4,7 +4,6 @@
 """Scenario-specific creation orchestration: dedicated security groups provisioned and injected, then one submitted creation."""
 
 import ipaddress
-import os
 import re
 
 from huaweicloud_mcp_core.errors import McpToolError
@@ -415,11 +414,6 @@ class CreationFlowService:
                 "dashboard_credential": DASHBOARD_CREDENTIAL,
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         self.plans.claim(plan_id, digest)
         try:
             groups = await self._create_group_pair("newly_instance", subnet_cidr, ingress_cidr)
@@ -490,11 +484,6 @@ class CreationFlowService:
                 "dashboard_credential": DASHBOARD_CREDENTIAL,
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         self.plans.claim(plan_id, digest)
         try:
             groups = await self._create_group_pair("existed_instance", subnet_cidr, ingress_cidr)

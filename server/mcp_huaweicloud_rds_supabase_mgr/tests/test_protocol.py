@@ -22,7 +22,6 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                 **os.environ,
                 "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE": str(state),
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false",
             }
             params = StdioServerParameters(
                 command=sys.executable,
@@ -67,7 +66,6 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                 **os.environ,
                 "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE": str(Path(directory) / "plans.db"),
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false",
             }
             params = StdioServerParameters(
                 command=sys.executable,
@@ -98,7 +96,6 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                 **os.environ,
                 "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE": str(Path(directory) / "plans.db"),
                 "HUAWEICLOUD_MCP_READ_ONLY": "true",
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false",
             }
             params = StdioServerParameters(
                 command=sys.executable,
@@ -130,7 +127,6 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                 {
                     "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE": str(state),
                     "HUAWEICLOUD_MCP_READ_ONLY": "true",
-                    "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false",
                 }
             )
             params = StdioServerParameters(
@@ -201,7 +197,6 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                         Path(directory) / "plans.db"
                     ),
                     "HUAWEICLOUD_MCP_READ_ONLY": "false",
-                    "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false",
                 }
             )
             params = StdioServerParameters(

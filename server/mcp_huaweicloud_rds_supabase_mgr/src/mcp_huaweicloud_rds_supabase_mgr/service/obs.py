@@ -3,7 +3,6 @@
 
 """OBS bucket discovery and provisioning via the KooCLI embedded obsutil (hcloud OBS)."""
 
-import os
 import re
 import uuid
 
@@ -261,11 +260,6 @@ class ObsService:
                 ],
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         if plan_id:
             self.plans.claim(plan_id, digest)
         try:

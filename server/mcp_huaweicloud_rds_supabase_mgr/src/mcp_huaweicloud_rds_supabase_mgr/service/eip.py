@@ -3,8 +3,6 @@
 
 """Elastic-EIP purchase via KooCLI (hcloud EIP): idle-first reuse, else a dedicated 5_bgp EIP."""
 
-import os
-
 from huaweicloud_mcp_core.errors import McpToolError
 
 from mcp_huaweicloud_rds_supabase_mgr.client.koocli import KoocliClient
@@ -243,11 +241,6 @@ class EipService:
                 ],
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         self.plans.claim(plan_id, digest)
         alias = name or "supabase-app-eip"
         params = {

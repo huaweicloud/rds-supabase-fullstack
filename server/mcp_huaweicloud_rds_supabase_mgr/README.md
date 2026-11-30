@@ -1,6 +1,6 @@
-# 华为云 RDS Supabase MCP Server
+# RDS Supabase Management MCP Server（RDS Supabase 管理面）
 
-[English](README_en.md)
+> **语言切换：** [English](./README_en.md) | 中文
 
 ## 版本
 
@@ -10,47 +10,13 @@
 
 该服务把华为云 RDS Supabase 应用的全生命周期管理能力封装为 MCP 工具，覆盖创建编排与场景化创建（托管实例两种来源）、网络与安全组规格、EIP 采购与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置、API Key 交付、包周期订单、应用启停与重启（应用与托管实例两层）、安全组绑定修改、SSL/密码/安全组规则等日常变更以及变更与删除，供 AgentArts 及其他 MCP 客户端调用；REST Token 与 SDK 两种凭据模式、stdio 与 Streamable HTTP 两种传输共用同一套工具、安全护栏与输出协议。默认只读：写操作一律以预览/确认双段执行，敏感字段经本地请求文件承载，不进入对话。发现与编排结果附图表化输出（visual），供直接查阅。本服务仅覆盖管理面（control plane），不执行 SQL 与数据操作；数据面由独立服务 `server/mcp_huaweicloud_rds_supabase` 承担，两者分开交付、互不替换。
 
-## 快速开始
-
-准备 Python 3.10+、[uv](https://docs.astral.sh/uv/) 与华为云凭证。最小配置为三个变量：`HUAWEICLOUD_ACCESS_KEY`、`HUAWEICLOUD_SECRET_KEY` 与 `HUAWEICLOUD_REGION`；项目 ID 经 IAM 自动发现，RDS 服务入口按区域自动推导。
-
-```bash
-export HUAWEICLOUD_ACCESS_KEY="<AK>"
-export HUAWEICLOUD_SECRET_KEY="<SK>"
-export HUAWEICLOUD_REGION="<区域，例如 cn-north-4>"
-uv run mcp-huaweicloud-rds-supabase-mgr
-```
-
-通用 stdio 客户端配置（AK/SK 模式；另见
-[examples/mcp-sdk.example.json](examples/mcp-sdk.example.json)）：
-
-```json
-{
-  "mcpServers": {
-    "rds-supabase-mgr-mcp": {
-      "command": "uv",
-      "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
-               "run", "mcp-huaweicloud-rds-supabase-mgr"],
-      "env": {
-        "HUAWEICLOUD_ACCESS_KEY": "<AK>",
-        "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<区域>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false"
-      }
-    }
-  }
-}
-```
-
-连接后先调用 `get_supabase_capabilities` 验证端点、权限与项目，再以
-`plan_supabase_creation_arrangement` 生成创建编排基线。完整安装方式、凭据模式与
-安全组前置条件见后文。
 
 ## 分类
 
 云资源管理 / 应用生命周期编排 / 数据库托管。
 
-## 功能概览
+
+## 功能
 
 - **编排与发现**
   - 创建编排基线：托管来源两决策、三大必选模块实时固化、SSL 与公网 EIP 独立配置、步骤化创建流程
@@ -80,6 +46,367 @@ uv run mcp-huaweicloud-rds-supabase-mgr
   - 停止仅按需实例（VM 停计费、EIP/存储/备份继续）；先启实例再启应用
 - **变更与删除**：SSL、EIP 与存储对接变更；应用删除（可选级联托管实例）与托管实例单独拆除
 - **安全与体验**：只读模式与风险分级、敏感字段脱敏、JSONL 审计、图表化输出、删除类四层防误校验
+
+
+## 工具清单
+
+全部写工具执行两阶段确认：先以预览模式返回变更内容与计划编号，经确认后才真正提交。
+涉及密码、凭据等秘密的工具不接收明文，秘密由操作方预先写入本地请求文件，工具仅凭
+别名引用。
+
+| 工具 | 场景 | 风险 | API 文档 |
+|---|---|---|---|
+| `get_supabase_capabilities` | 查看服务能力与操作边界 | READ | - |
+| `list_supabase_applications` | 分页浏览应用，可过滤排序 | READ | [ListSupabaseApplications](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplications) |
+| `show_supabase_application` | 查应用详情与接入素材 | READ | [ShowSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplication) |
+| `list_supabase_api_keys` | 查 Key 元数据，不返回值 | READ | [ListSupabaseApplicationApiKeys](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationApiKeys) |
+| `reset_supabase_api_key` | 重置 Key，旧 Key 渐进失效 | DANGEROUS | [ResetSupabaseApplicationApiKey](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ResetSupabaseApplicationApiKey) |
+| `deliver_supabase_api_key` | Key 值落受保护本地文件 | DANGEROUS | [ShowSupabaseApplicationApiKeyValue](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplicationApiKeyValue) |
+| `show_supabase_auth_config` | 查认证配置基线 | READ | [ShowSupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplicationAuthConfig) |
+| `update_supabase_auth_flags` | 开关注册与匿名访问 | WRITE | [ModifySupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationAuthConfig) |
+| `update_supabase_auth_config` | 配置邮箱/GitHub 登录与模板 | WRITE | [ModifySupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationAuthConfig) |
+| `update_supabase_storage` | 对接或轮换 OBS 存储 | WRITE | [ModifySupabaseApplicationStorage](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationStorage) |
+| `discover_supabase_storage` | OBS 获取两选择与凭证检测 | READ | `KooCLI OBS ls` |
+| `discover_supabase_create_basic_options` | 应用要素发现，规格分组展示 | READ | [ListSupabaseApplicationFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationFlavors) |
+| `plan_supabase_creation_arrangement` | 端到端创建编排与参数基线 | READ | 实时组合（发现工具的只读查询） |
+| `list_supabase_flavors_with_azs` | 查应用规格与可用区售卖 | READ | [ListSupabaseApplicationFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationFlavors) |
+| `list_supabase_manageable_instances` | 查可挂载的 PG 实例 | READ | [ListSupabaseManageableInstances](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseManageableInstances) |
+| `list_db_instance_engine_versions` | 查托管实例引擎版本 | READ | [ListDatastores](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListDatastores) |
+| `list_db_instance_flavors_with_azs` | 查实例规格与可用区售卖 | READ | [ListFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListFlavors) |
+| `list_db_instance_storage_types` | 查磁盘类型与兼容规格 | READ | [ListStorageTypes](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListStorageTypes) |
+| `discover_db_instance_for_create` | 实例来源发现，规格分组展示 | READ | 组合查询（ListDatastores/ListFlavors/ListStorageTypes）+ ListManageableInstances |
+| `discover_network_for_create` | 网络选址与安全组规格 | READ | [ListVpcs](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListVpcs) + [ListSubnets](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListSubnets) |
+| `create_supabase_with_new_instance` | 新建实例场景创建（推荐） | WRITE | [CreateSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=CreateSupabaseApplication) |
+| `create_supabase_link_exist_instance` | 挂载已有实例创建应用 | WRITE | [CreateSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=CreateSupabaseApplication) |
+| `delete_supabase_application` | 删应用，实例去留必选 | DANGEROUS | [DeleteSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=DeleteSupabaseApplication) |
+| `delete_supabase_managed_instance` | 单独拆除托管实例 | DANGEROUS | [DeleteInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=DeleteInstance) |
+| `delete_supabase_eip` | 删 EIP，应用删除后按需清理 | DANGEROUS | [DeletePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=DeletePublicip)（KooCLI） |
+| `clean_supabase_obs_ws` | 清空并删除桶根目录下应用 ID 子文件夹（不动桶与其他目录） | DANGEROUS | KooCLI `hcloud OBS rm`（文件夹级，清空并删除） |
+| `delete_supabase_obs` | 删 OBS 桶 | DANGEROUS | KooCLI `hcloud OBS rm`（桶级） |
+| `show_supabase_residuals` | 残留清单（资源记录+实时核对，场景七入口） | READ | 资源记录 + EIP/OBS/VPC/RDS 只读 |
+| `cleanup_supabase_residuals` | 一键清理四类残留（必选布尔开关） | DANGEROUS | 资源记录 + EIP/OBS/VPC 删除 |
+| `start_supabase_application` | 启动已停止的应用 | DANGEROUS | [StartSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartSupabaseApplication) |
+| `stop_supabase_application` | 停止应用，实例继续计费 | DANGEROUS | [StopSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StopSupabaseApplication) |
+| `restart_supabase_application` | 重启运行中的应用 | DANGEROUS | [RestartSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=RestartSupabaseApplication) |
+| `show_supabase_managed_instance` | 查托管实例详情与状态 | READ | [ListSimplifiedInstances](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSimplifiedInstances) |
+| `stop_supabase_managed_instance` | 停托管实例，VM 停计费 | DANGEROUS | [StopInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StopInstance) |
+| `start_supabase_managed_instance` | 开启已停止的托管实例 | DANGEROUS | [StartupInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartupInstance) |
+| `restart_supabase_managed_instance` | 重启托管实例，低峰执行 | DANGEROUS | [StartInstanceRestartAction](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartInstanceRestartAction) |
+| `get_supabase_order` | 查订单状态金额与明细 | READ | [ShowCustomerOrderDetails](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=ShowCustomerOrderDetails) |
+| `pay_supabase_order` | 核对后余额支付订单 | DANGEROUS | [PayOrders](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=PayOrders) |
+| `cancel_supabase_order` | 取消待支付订单 | DANGEROUS | [CancelCustomerOrder](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=CancelCustomerOrder) |
+| `change_supabase_ssl` | 开关应用 SSL | WRITE | [SwitchSupabaseApplicationSsl](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationSsl) |
+| `plan_supabase_ssl` | SSL 切换前规划评估 | READ | - |
+| `list_ssl_certificates` | 盘点已有 SSL 证书 | READ | - |
+| `purchase_supabase_ssl_cert` | 两段式购买并申请证书 | DANGEROUS | - |
+| `create_supabase_eip` | EIP 空闲优先采购 | WRITE | [CreatePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=CreatePublicip) |
+| `bind_supabase_eip` | EIP 首次绑定（应用级 public-eip） | WRITE | [SwitchSupabaseApplicationEipBind](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationEipBind) |
+| `create_supabase_new_obs` | 新建私有 OBS 桶 | WRITE | `KooCLI OBS mb` |
+| `change_supabase_eip` | 绑定或解绑 EIP | WRITE | [SwitchSupabaseApplicationEipBind](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationEipBind) |
+| `change_supabase_application_password` | 改应用登录密码，不涉实例 | DANGEROUS | [ModifySupabaseApplicationPassword](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationPassword) |
+| `list_supabase_security_groups` | 浏览安全组列表 | READ | [ListSecurityGroups](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListSecurityGroups) |
+| `show_supabase_security_group` | 查安全组详情与规则 | READ | [ShowSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ShowSecurityGroup) |
+| `create_supabase_security_group` | 建专用组并打双标签 | WRITE | [CreateSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=CreateSecurityGroup) |
+| `add_supabase_security_group_rule` | 新增规则，拒收全 0 入 | DANGEROUS | [CreateSecurityGroupRule](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=CreateSecurityGroupRule) |
+| `delete_supabase_security_group_rule` | 删规则收窄开放面 | DANGEROUS | [DeleteSecurityGroupRule](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=DeleteSecurityGroupRule) |
+| `delete_supabase_security_group` | 删组，标签门防误删 | DANGEROUS | [DeleteSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=DeleteSecurityGroup) |
+| `change_supabase_security_group` | 换绑安全组，多组全量替换 | DANGEROUS | [SetSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SetSecurityGroup) |
+| `show_operation_job_status` | 查询异步任务状态 | READ | [ListJobInfo](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListJobInfo) |
+| `show_supabase_creation_progress` | 跟踪应用创建全阶段 | READ | - |
+| `wait_operation_job_complete` | 有界轮询任务至终态 | READ | [ListJobInfo](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListJobInfo) |
+
+完整 API 参考见[华为云 RDS API 文档](https://support.huaweicloud.com/api-rds/rds_01_0002.html)；
+部分 Supabase 接口晚于已发布目录——当 API Explorer 缺少某接口时，以本服务实际行为为准。
+
+
+## 使用指引
+
+应用的启动、停止与重启均为异步操作：受理返回 `job_id` 后用 `show_operation_job_status` 跟踪至终态再回查应用；停止不会停止托管实例（实例继续计费），启动不自动拉起实例；重启短暂中断，建议低峰期执行。
+
+托管实例的停止与重启同为异步操作，同样以 `show_operation_job_status` 跟踪至终态、以 `show_supabase_managed_instance` 回查实例状态：目标实例强制解析自该应用的 `managed_instance` 字段（不接受裸 `instance_id`，杜绝误操作独立数据库实例）；仅超高IO/SSD云盘/极速型SSD 的按需实例可停止（专属云不支持），VM 停止计费但 EIP/存储/备份继续计费，默认停止十五天、十五天内未开启将于可维护时段自动启动；停止主实例同时停止只读实例，重启亦同步作用于只读实例；停止/重启期间实例不可用，应用功能将受影响（应用仍会产生请求失败）；可能因资源不足开启失败。**先启实例再启应用**是正确顺序——启动应用不会自动拉起托管实例。
+
+### 前置条件
+
+1. Python 3.10+ 与 [uv](https://docs.astral.sh/uv/)。
+2. 具有所需最小权限的华为云凭证（见[权限建议](#权限建议)）。
+3. 使用安全组工具时：本机安装 KooCLI 并完成隐私协议（见
+   [KooCLI 协同](#koocli-协同)）。
+
+### 安装
+
+**本仓库检出目录内运行（推荐）：**
+
+```bash
+cd server/mcp_huaweicloud_rds_supabase_mgr
+uv sync
+uv run mcp-huaweicloud-rds-supabase-mgr
+```
+
+固化安装用 `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`（更新重复执行并追加
+`--reinstall`）。
+不是本服务，认准全名。
+
+**克隆开发：**
+
+```bash
+git clone https://github.com/huaweicloud/rds-supabase-fullstack.git
+cd rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase_mgr
+uv sync
+uv run mcp-huaweicloud-rds-supabase-mgr          # stdio（默认）
+uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http
+```
+
+`mcp-huaweicloud-rds-supabase-mgr` 为唯一入口（与发行名一致）。
+
+### 诊断 CLI
+
+```bash
+uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics check       # 只检查配置格式与依赖
+uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics offline     # 离线 stdio 自检
+# 从凭据自动发现项目与候选 RDS 入口：
+uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover
+uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover --probe   # 追加只读可达性探测
+# 仅在已授权测试环境执行真实只读检查：
+uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics readonly --allow-cloud-read
+```
+
+`discover` 联调 IAM 查询项目清单，按区域推导候选入口并列出 `suggested_env`
+供勾选；显式配置的 `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` 优先。探测可达不等于权限与生产验收。
+诊断 CLI 不提交云写操作，摘要不含资源值与凭据。
+
+
+### KooCLI 协同
+
+安全组 VPC 六个工具（查列表/详情、建组、加规则、删规则、删组）已内置 KooCLI
+能力，开箱即用：原生 RDS 入口不代理 VPC API，工具内部经本机 KooCLI（`hcloud`）调用
+VPC v3 操作，自动完成凭据注入与结果解析，并提供预览确认、来源标签与误删防护。
+更换目标绑定的安全组走 `change_supabase_security_group`（RDS SetSecurityGroup，不经
+KooCLI）：多组全量替换——清单即最终清单，未列入的既有组被摘除，须保留的组一并列入，
+替换后 8443/5432 放行缺失会导致应用不可访问；组内规则的增删仍走既有规则工具。
+使用原则：优先用本服务工具，工具未覆盖的场景再用 KooCLI 原生命令。
+
+| 场景 | 用什么 |
+|---|---|
+| 安全组全部常规操作（查列表/详情、建组、加/删规则、删组、换绑绑定） | 本服务工具 |
+| 放行 0.0.0.0/0 全网入方向（工具按设计拒绝，需用户明确确认） | KooCLI 原生命令 |
+| 工具明确不支持的边缘操作（如地址组管理） | KooCLI 原生命令 |
+
+运维排障要点：
+
+- **前置条件**：本机安装 hcloud 并接受首次运行隐私协议。
+- **二进制定位**：`HCLOUD_BIN` 环境变量 → 固定安装目录 → PATH，每次调用重新定位，
+  安装后无需重启会话。
+- **凭据注入**：`HUAWEICLOUD_ACCESS_KEY` 与 `HUAWEICLOUD_SECRET_KEY` 同时存在时
+  按命令注入，否则回落 hcloud profile；REST Token 模式须本机配置 hcloud profile
+  （`hcloud configure init`），否则安全组工具报凭据缺失。
+- **区域与项目**：区域取 `HUAWEICLOUD_REGION`；项目由 KooCLI 按区域默认项目解析，
+  子项目账号须在 profile 配置 `--cli-project-id`。
+- **错误透传**：VPC 后端 error_code/error_msg/request_id 原样透传；隐私协议未接受、
+  二进制缺失、超时各有专用错误码与处置指引。
+- **来源标记**：建组自动打 `AUTO_CREATE=true` 与 `USE_FOR=Supabase` 双标签；整组
+  删除校验双标签匹配，非本流程创建的安全组一律拒绝。
+
+
+## 配置
+
+### 环境变量
+
+凭据一律经华为云 SDK Core 签名注入：`HUAWEICLOUD_ACCESS_KEY` 与
+`HUAWEICLOUD_SECRET_KEY`（可选 STS `HUAWEICLOUD_SECURITY_TOKEN`）。凭据经可信宿主环境
+注入，不作为工具参数。
+
+| 变量 | 必填 | 说明 | 默认值 |
+|---|---|---|---|
+| `HUAWEICLOUD_IAM_ENDPOINT` | 否 | IAM 服务端点（私有化部署自定义 IAM 时覆盖） | `https://iam.myhuaweicloud.com` |
+| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` | 否 | 原生 RDS HTTPS 服务入口（不含路径/查询/用户信息；非 Console 或 /rest 代理）。缺省时由 `HUAWEICLOUD_REGION` 推导标准区域入口 `https://rds.<region>.myhuaweicloud.com`；也可由 `diagnostics discover` 从凭据推导生成 | 按区域推导 |
+| `HUAWEICLOUD_PROJECT_ID` | 否 | 目标项目 ID；缺省时通过 IAM 按 `HUAWEICLOUD_REGION` 自动发现（需 AK/SK 具备项目列表权限；子项目账号请显式配置） | IAM 发现 |
+| `HUAWEICLOUD_ACCESS_KEY` | 是 | 账号 AK | - |
+| `HUAWEICLOUD_SECRET_KEY` | 是 | 账号 SK | - |
+| `HUAWEICLOUD_SECURITY_TOKEN` | 否 | STS 临时凭据 token | - |
+| `HUAWEICLOUD_REGION` | 否 | 区域：安全组工具与 RDS 服务入口推导共用；子项目解析由 hcloud profile 处理 | - |
+| `HCLOUD_BIN` | 否 | KooCLI 二进制路径覆盖（固定目录与 PATH 之外的显式指定） | 自动定位 |
+| `HUAWEICLOUD_MCP_READ_ONLY` | 否 | `true` 拦截所有 WRITE/DANGEROUS 工具 | `false` |
+| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE` | 否 | 本地执行记录（SQLite）路径；跨重启保持同一记录 | 用户本地状态目录 |
+| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE` | 否 | 敏感请求本地引用注册表（操作方预置） | - |
+| `REQUESTS_CA_BUNDLE` | 否 | 自定义可信 CA（PEM 文件） | - |
+| `HUAWEICLOUD_MCP_PROTECTED_IDS` | 否 | 护栏：受保护资源 ID（逗号分隔，命中即 block） | 空 |
+| `HUAWEICLOUD_MCP_PROTECTED_NAMES` | 否 | 护栏：受保护资源名称（逗号分隔，命中即 block） | 空 |
+| `HUAWEICLOUD_MCP_PROTECTED_TAGS` | 否 | 护栏：受保护标签（逗号分隔 `k` 或 `k=v`） | 空 |
+| `HUAWEICLOUD_MCP_GUARDRAILS_CONFIG` | 否 | 复杂规则文件 `guardrails.yaml` 路径 | 空 |
+| `HUAWEICLOUD_MCP_AUDIT_FILE` | 否 | 审计 JSONL 文件路径（审计始终开启，默认写 stderr） | 空 |
+| `MCP_SERVER_PORT` | 否 | streamable-http 端口 | `8000` |
+| `MCP_SERVER_HOST` | 否 | streamable-http 绑定地址 | `0.0.0.0` |
+
+### 安全护栏
+
+全部写工具执行预览/确认双段：`confirm=false` 先持久化十分钟计划并返回 `plan_id`，
+复核后以相同参数 `confirm=true` + `plan_id` 提交；参数、项目、服务地址或凭据任一
+变更都须重新预览确认。SQLite 本地执行记录（`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE`）登记每笔计划与
+执行状态：提交超时或结果未知时直接查询操作任务与目标资源核对，任何已提交的计划
+不得重复提交，防止重复执行。
+
+密码、SMTP、GitHub、OBS 等敏感字段不进入对话，由操作方预先写入本地请求注册表
+（`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE`），工具仅凭别名引用，不接受明文。云写开关
+与只读拦截（`HUAWEICLOUD_MCP_READ_ONLY`，默认 `false`，安全场景由客户自主开启）
+独立生效，均不可由 Agent 自行修改。任务 `completed` 仅表示云 API 受理，业务结果
+须回查资源确认。
+
+保护名单经 `HUAWEICLOUD_MCP_PROTECTED_*` 环境变量或 `guardrails.yaml` 配置，可按
+工具名、风险级别、资源 ID、名称正则与标签执行 block/confirm/warn。护栏为参数级
+匹配：仅存在于云侧而未出现在工具参数中的保护属性无法命中，建议主动配置保护名单。
+
+`guardrails.yaml` 示例：
+
+```yaml
+version: 1
+rules:
+  - id: protect-prod-supabase
+    match:
+      tools: ["delete_supabase_application"]
+      risks: [DANGEROUS]
+      resources:
+        name_patterns: ["^prod-"]
+    action: block
+    message: 生产 Supabase 应用受保护，请联系运维。
+```
+
+
+### 运行
+
+#### 方式一：以 stdio 协议运行（推荐本地使用）
+
+由 Agent 直接拉起本地进程，无需手动启动服务。已发布包经 uvx 拉起，以 OpenCode 为例：
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase-mgr-mcp": {
+      "command": [
+        "uvx",
+        "mcp-huaweicloud-rds-supabase-mgr@latest"
+      ],
+      "environment": {
+        "HUAWEICLOUD_ACCESS_KEY": "<AK>",
+        "HUAWEICLOUD_SECRET_KEY": "<SK>",
+        "HUAWEICLOUD_REGION": "<区域，如 cn-east-3>"
+      }
+    }
+  }
+}
+```
+
+将 `HUAWEICLOUD_ACCESS_KEY`、`HUAWEICLOUD_SECRET_KEY` 替换为实际值；生产环境建议锁定
+具体版本号，而非使用 `@latest`。尚未发布或需本地调试时改用本地源码方式：
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase-mgr-mcp": {
+      "command": ["uv", "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
+                  "run", "mcp-huaweicloud-rds-supabase-mgr"],
+      "env": {
+        "HUAWEICLOUD_ACCESS_KEY": "<AK>",
+        "HUAWEICLOUD_SECRET_KEY": "<SK>",
+        "HUAWEICLOUD_REGION": "<区域>",
+        "HUAWEICLOUD_MCP_READ_ONLY": "false"
+      }
+    }
+  }
+}
+```
+
+#### 方式二：以 Streamable HTTP 服务方式运行
+
+适用于远程部署或多客户端共享同一服务的场景。
+
+1. 获取代码并启动服务
+
+```bash
+git clone https://github.com/huaweicloud/rds-supabase-fullstack.git
+cd rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase_mgr
+uv sync
+uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000 端口
+```
+
+服务启动后，MCP 端点地址为 http://127.0.0.1:8000/mcp（默认监听 `0.0.0.0:8000`；
+生产部署应在前置网关配置 HTTPS 与客户端鉴权）。
+
+2. 在 Agent 中配置 MCP（remote 形态）
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase-mgr-mcp": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8000/mcp",
+      "env": [
+        "HUAWEICLOUD_ACCESS_KEY=xxxxx",
+        "HUAWEICLOUD_SECRET_KEY=xxxxx",
+        "HUAWEICLOUD_REGION=xxxxx"
+      ]
+    }
+  }
+}
+```
+
+3. 验证
+
+配置完成后重启 Agent，确认 MCP Server 处于已连接状态：先调 `get_supabase_capabilities`
+确认能力边界，再以 `list_supabase_applications`（limit=1）验证凭据、端点与项目全通。
+
+注意事项
+- 不同 Agent 的配置字段存在差异（例如 mcpServers / mcp、environment / env），具体请以对应 Agent 的官方文档为准。
+- 建议通过环境变量注入 AK/SK，避免将密钥明文写入配置文件并提交至代码仓库。
+- 选择建议：本地开发调试优先使用 stdio；需要远程访问或多客户端共享时使用 Streamable HTTP。
+- 变更类任务受理后均为异步：以 `show_operation_job_status` / `wait_operation_job_complete` 跟踪 job_id 至终态，业务结果回读资源核实。
+
+
+## 示例
+
+### Cursor / Claude Desktop / Trae
+
+将上述 JSON 配置填入 MCP 客户端并填入凭证，然后自然语言使用：
+
+- "帮我看看这个区域能创建什么规格的 Supabase 应用" → `plan_supabase_creation_arrangement` / `list_supabase_flavors_with_azs`
+- "创建一个 Supabase 应用，带上新的 PostgreSQL 实例" → `create_supabase_with_new_instance`（先预览，确认后提交）
+- "给应用绑定一个公网 EIP，按流量计费" → `create_supabase_eip` + `bind_supabase_eip`
+- "开启 HTTPS，先看看有哪些证书" → `list_ssl_certificates` + `change_supabase_ssl`
+- "应用删掉了，把残留的 EIP 和桶清一清" → `show_supabase_residuals` + `cleanup_supabase_residuals`
+- "停掉这个应用的托管实例省点钱" → `stop_supabase_managed_instance`（先预览，确认后提交）
+
+### 工作流一：从零创建一个能访问的应用
+
+1. 调用 `plan_supabase_creation_arrangement(manage_type, az_code, ...)`，按托管
+   来源决策与意图（含 `needs_storage` 存储答复）取得端到端编排基线：必选模块参数
+   固化、公网访问（EIP）与 SSL 配置两个独立模块、OBS 桶对接方案与步骤编号的创建
+   流程。
+2. 按编排逐步执行：网络就绪（默认推荐场景按 `default_create` 建网）→ 存储就绪
+   （`discover_supabase_storage` 定复用或新建，新建桶走 `create_supabase_new_obs`）
+   → 本地请求文件（含 root 密码、存储凭据等秘密）。
+3. 按托管来源二选一提交（安全组由创建工具自动创建注入，**请求文件不得携带
+   `security_group_id`**——顶层与 `managed_instance` 均同，携带即拒绝并提示删除；
+   自备安全组请在创建完成后经 `change_supabase_security_group` 换绑）：新建实例（推荐）走
+   `create_supabase_with_new_instance(request_ref, confirm=false)`，挂载已有实例走
+   `create_supabase_link_exist_instance(request_ref, confirm=false)`。预览 → 脱敏
+   参数交用户核对 → 相同参数 `confirm=true` + `plan_id` 提交。
+4. 用返回的工作流 ID 调用 `show_supabase_creation_progress`（或
+   `show_operation_job_status` / `wait_operation_job_complete` 有界等待）到终态。
+5. 回查 `show_supabase_application`：公网未开通时按场景三执行 EIP 采购与绑定并
+   同步 `api_external_url`，再以 `list_supabase_api_keys` +
+   `deliver_supabase_api_key` 交付接入信息。
+
+### 工作流二：给应用开安全组端口
+
+1. `create_supabase_security_group` 预览 → 确认，创建带用途描述的专用组。
+2. `add_supabase_security_group_rule` 加 8443 入方向（来源网段）与 5432 出方向
+   （`direction='egress'`），各自预览 → 确认。
+3. `show_supabase_security_group` 回读规则，核对方向与端口。
+4. 需要收回时 `delete_supabase_security_group_rule`（先核对该组未被共用）；
+   整组下线走 `delete_supabase_security_group`（删前核对无实例/NIC 引用）。
+
+所有写接口都可能异步执行。MCP 调用成功只表示云 API 已受理，不表示资源变更已经
+完成。
+
 
 ## 业务场景
 
@@ -339,290 +666,6 @@ cleanup_obs_workspace, cleanup_security_groups, confirm, plan_id)`（DANGEROUS�
 **单项工具**（部分清理）：`delete_supabase_eip`、`delete_supabase_obs`、
 `clean_supabase_obs_ws`、`delete_supabase_security_group`（场景五补）。
 
-## 可用工具
-
-全部写工具执行两阶段确认：先以预览模式返回变更内容与计划编号，经确认后才真正提交。
-涉及密码、凭据等秘密的工具不接收明文，秘密由操作方预先写入本地请求文件，工具仅凭
-别名引用。
-
-| 工具 | 场景 | 风险 | API 文档 |
-|---|---|---|---|
-| `get_supabase_capabilities` | 查看服务能力与操作边界 | READ | - |
-| `list_supabase_applications` | 分页浏览应用，可过滤排序 | READ | [ListSupabaseApplications](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplications) |
-| `show_supabase_application` | 查应用详情与接入素材 | READ | [ShowSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplication) |
-| `list_supabase_api_keys` | 查 Key 元数据，不返回值 | READ | [ListSupabaseApplicationApiKeys](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationApiKeys) |
-| `reset_supabase_api_key` | 重置 Key，旧 Key 渐进失效 | DANGEROUS | [ResetSupabaseApplicationApiKey](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ResetSupabaseApplicationApiKey) |
-| `deliver_supabase_api_key` | Key 值落受保护本地文件 | DANGEROUS | [ShowSupabaseApplicationApiKeyValue](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplicationApiKeyValue) |
-| `show_supabase_auth_config` | 查认证配置基线 | READ | [ShowSupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplicationAuthConfig) |
-| `update_supabase_auth_flags` | 开关注册与匿名访问 | WRITE | [ModifySupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationAuthConfig) |
-| `update_supabase_auth_config` | 配置邮箱/GitHub 登录与模板 | WRITE | [ModifySupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationAuthConfig) |
-| `update_supabase_storage` | 对接或轮换 OBS 存储 | WRITE | [ModifySupabaseApplicationStorage](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationStorage) |
-| `discover_supabase_storage` | OBS 获取两选择与凭证检测 | READ | `KooCLI OBS ls` |
-| `discover_supabase_create_basic_options` | 应用要素发现，规格分组展示 | READ | [ListSupabaseApplicationFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationFlavors) |
-| `plan_supabase_creation_arrangement` | 端到端创建编排与参数基线 | READ | 实时组合（发现工具的只读查询） |
-| `list_supabase_flavors_with_azs` | 查应用规格与可用区售卖 | READ | [ListSupabaseApplicationFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationFlavors) |
-| `list_supabase_manageable_instances` | 查可挂载的 PG 实例 | READ | [ListSupabaseManageableInstances](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseManageableInstances) |
-| `list_db_instance_engine_versions` | 查托管实例引擎版本 | READ | [ListDatastores](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListDatastores) |
-| `list_db_instance_flavors_with_azs` | 查实例规格与可用区售卖 | READ | [ListFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListFlavors) |
-| `list_db_instance_storage_types` | 查磁盘类型与兼容规格 | READ | [ListStorageTypes](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListStorageTypes) |
-| `discover_db_instance_for_create` | 实例来源发现，规格分组展示 | READ | 组合查询（ListDatastores/ListFlavors/ListStorageTypes）+ ListManageableInstances |
-| `discover_network_for_create` | 网络选址与安全组规格 | READ | [ListVpcs](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListVpcs) + [ListSubnets](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListSubnets) |
-| `create_supabase_with_new_instance` | 新建实例场景创建（推荐） | WRITE | [CreateSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=CreateSupabaseApplication) |
-| `create_supabase_link_exist_instance` | 挂载已有实例创建应用 | WRITE | [CreateSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=CreateSupabaseApplication) |
-| `delete_supabase_application` | 删应用，实例去留必选 | DANGEROUS | [DeleteSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=DeleteSupabaseApplication) |
-| `delete_supabase_managed_instance` | 单独拆除托管实例 | DANGEROUS | [DeleteInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=DeleteInstance) |
-| `delete_supabase_eip` | 删 EIP，应用删除后按需清理 | DANGEROUS | [DeletePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=DeletePublicip)（KooCLI） |
-| `clean_supabase_obs_ws` | 清空并删除桶根目录下应用 ID 子文件夹（不动桶与其他目录） | DANGEROUS | KooCLI `hcloud OBS rm`（文件夹级，清空并删除） |
-| `delete_supabase_obs` | 删 OBS 桶 | DANGEROUS | KooCLI `hcloud OBS rm`（桶级） |
-| `show_supabase_residuals` | 残留清单（资源记录+实时核对，场景七入口） | READ | 资源记录 + EIP/OBS/VPC/RDS 只读 |
-| `cleanup_supabase_residuals` | 一键清理四类残留（必选布尔开关） | DANGEROUS | 资源记录 + EIP/OBS/VPC 删除 |
-| `start_supabase_application` | 启动已停止的应用 | DANGEROUS | [StartSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartSupabaseApplication) |
-| `stop_supabase_application` | 停止应用，实例继续计费 | DANGEROUS | [StopSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StopSupabaseApplication) |
-| `restart_supabase_application` | 重启运行中的应用 | DANGEROUS | [RestartSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=RestartSupabaseApplication) |
-| `show_supabase_managed_instance` | 查托管实例详情与状态 | READ | [ListSimplifiedInstances](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSimplifiedInstances) |
-| `stop_supabase_managed_instance` | 停托管实例，VM 停计费 | DANGEROUS | [StopInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StopInstance) |
-| `start_supabase_managed_instance` | 开启已停止的托管实例 | DANGEROUS | [StartupInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartupInstance) |
-| `restart_supabase_managed_instance` | 重启托管实例，低峰执行 | DANGEROUS | [StartInstanceRestartAction](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartInstanceRestartAction) |
-| `get_supabase_order` | 查订单状态金额与明细 | READ | [ShowCustomerOrderDetails](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=ShowCustomerOrderDetails) |
-| `pay_supabase_order` | 核对后余额支付订单 | DANGEROUS | [PayOrders](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=PayOrders) |
-| `cancel_supabase_order` | 取消待支付订单 | DANGEROUS | [CancelCustomerOrder](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=CancelCustomerOrder) |
-| `change_supabase_ssl` | 开关应用 SSL | WRITE | [SwitchSupabaseApplicationSsl](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationSsl) |
-| `plan_supabase_ssl` | SSL 切换前规划评估 | READ | - |
-| `list_ssl_certificates` | 盘点已有 SSL 证书 | READ | - |
-| `purchase_supabase_ssl_cert` | 两段式购买并申请证书 | DANGEROUS | - |
-| `create_supabase_eip` | EIP 空闲优先采购 | WRITE | [CreatePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=CreatePublicip) |
-| `bind_supabase_eip` | EIP 首次绑定（应用级 public-eip） | WRITE | [SwitchSupabaseApplicationEipBind](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationEipBind) |
-| `create_supabase_new_obs` | 新建私有 OBS 桶 | WRITE | `KooCLI OBS mb` |
-| `change_supabase_eip` | 绑定或解绑 EIP | WRITE | [SwitchSupabaseApplicationEipBind](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationEipBind) |
-| `change_supabase_application_password` | 改应用登录密码，不涉实例 | DANGEROUS | [ModifySupabaseApplicationPassword](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationPassword) |
-| `list_supabase_security_groups` | 浏览安全组列表 | READ | [ListSecurityGroups](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListSecurityGroups) |
-| `show_supabase_security_group` | 查安全组详情与规则 | READ | [ShowSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ShowSecurityGroup) |
-| `create_supabase_security_group` | 建专用组并打双标签 | WRITE | [CreateSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=CreateSecurityGroup) |
-| `add_supabase_security_group_rule` | 新增规则，拒收全 0 入 | DANGEROUS | [CreateSecurityGroupRule](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=CreateSecurityGroupRule) |
-| `delete_supabase_security_group_rule` | 删规则收窄开放面 | DANGEROUS | [DeleteSecurityGroupRule](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=DeleteSecurityGroupRule) |
-| `delete_supabase_security_group` | 删组，标签门防误删 | DANGEROUS | [DeleteSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=DeleteSecurityGroup) |
-| `change_supabase_security_group` | 换绑安全组，多组全量替换 | DANGEROUS | [SetSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SetSecurityGroup) |
-| `show_operation_job_status` | 查询异步任务状态 | READ | [ListJobInfo](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListJobInfo) |
-| `show_supabase_creation_progress` | 跟踪应用创建全阶段 | READ | - |
-| `wait_operation_job_complete` | 有界轮询任务至终态 | READ | [ListJobInfo](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListJobInfo) |
-
-完整 API 参考见[华为云 RDS API 文档](https://support.huaweicloud.com/api-rds/rds_01_0002.html)；
-部分 Supabase 接口晚于已发布目录——当 API Explorer 缺少某接口时，以本服务实际行为为准。
-
-## 使用指南
-
-应用的启动、停止与重启均为异步操作：受理返回 `job_id` 后用 `show_operation_job_status` 跟踪至终态再回查应用；停止不会停止托管实例（实例继续计费），启动不自动拉起实例；重启短暂中断，建议低峰期执行。
-
-托管实例的停止与重启同为异步操作，同样以 `show_operation_job_status` 跟踪至终态、以 `show_supabase_managed_instance` 回查实例状态：目标实例强制解析自该应用的 `managed_instance` 字段（不接受裸 `instance_id`，杜绝误操作独立数据库实例）；仅超高IO/SSD云盘/极速型SSD 的按需实例可停止（专属云不支持），VM 停止计费但 EIP/存储/备份继续计费，默认停止十五天、十五天内未开启将于可维护时段自动启动；停止主实例同时停止只读实例，重启亦同步作用于只读实例；停止/重启期间实例不可用，应用功能将受影响（应用仍会产生请求失败）；可能因资源不足开启失败。**先启实例再启应用**是正确顺序——启动应用不会自动拉起托管实例。
-
-### 前置条件
-
-1. Python 3.10+ 与 [uv](https://docs.astral.sh/uv/)。
-2. 具有所需最小权限的华为云凭证（见[权限建议](#权限建议)）。
-3. 使用安全组工具时：本机安装 KooCLI 并完成隐私协议（见
-   [KooCLI 协同](#koocli-协同)）。
-
-### 安装
-
-**本仓库检出目录内运行（推荐）：**
-
-```bash
-cd server/mcp_huaweicloud_rds_supabase_mgr
-uv sync
-uv run mcp-huaweicloud-rds-supabase-mgr
-```
-
-固化安装用 `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`（更新重复执行并追加
-`--reinstall`）。
-不是本服务，认准全名。
-
-**克隆开发：**
-
-```bash
-git clone https://github.com/huaweicloud/rds-supabase-fullstack.git
-cd rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase_mgr
-uv sync
-uv run mcp-huaweicloud-rds-supabase-mgr          # stdio（默认）
-uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http
-```
-
-`mcp-huaweicloud-rds-supabase-mgr` 为唯一入口（与发行名一致）。
-
-### 诊断 CLI
-
-```bash
-uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics check       # 只检查配置格式与依赖
-uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics offline     # 离线 stdio 自检
-# 从凭据自动发现项目与候选 RDS 入口（REST token 或 AK/SK 二选一）：
-uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover
-uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover --probe   # 追加只读可达性探测
-# 仅在已授权测试环境执行真实只读检查：
-uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics readonly --allow-cloud-read
-```
-
-`discover` 联调 IAM 查询项目清单，按区域推导候选入口并列出 `suggested_env`
-供勾选；显式配置的 `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` 优先。探测可达不等于权限与生产验收。
-诊断 CLI 不提交云写操作，摘要不含资源值与凭据。
-
-## 配置
-
-### 环境变量
-
-凭据一律经华为云 SDK Core 签名注入：`HUAWEICLOUD_ACCESS_KEY` 与
-`HUAWEICLOUD_SECRET_KEY`（可选 STS `HUAWEICLOUD_SECURITY_TOKEN`）。凭据经可信宿主环境
-注入，不作为工具参数。
-
-| 变量 | 必填 | 说明 | 默认值 |
-|---|---|---|---|
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` | 否 | 原生 RDS HTTPS 服务入口（不含路径/查询/用户信息；非 Console 或 /rest 代理）。缺省时由 `HUAWEICLOUD_REGION` 推导标准区域入口 `https://rds.<region>.myhuaweicloud.com`；也可由 `diagnostics discover` 从凭据推导生成 | 按区域推导 |
-| `HUAWEICLOUD_PROJECT_ID` | 否 | 目标项目 ID；缺省时通过 IAM 按 `HUAWEICLOUD_REGION` 自动发现（需 AK/SK 具备项目列表权限；子项目账号请显式配置） | IAM 发现 |
-| `HUAWEICLOUD_ACCESS_KEY` | 是 | 账号 AK | - |
-| `HUAWEICLOUD_SECRET_KEY` | 是 | 账号 SK | - |
-| `HUAWEICLOUD_SECURITY_TOKEN` | 否 | STS 临时凭据 token | - |
-| `HUAWEICLOUD_REGION` | 否 | 区域：安全组工具与 RDS 服务入口推导共用；子项目解析由 hcloud profile 处理 | - |
-| `HCLOUD_BIN` | 否 | KooCLI 二进制路径覆盖（固定目录与 PATH 之外的显式指定） | 自动定位 |
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES` | 否 | 云写开关；`true` 才能执行云侧写操作 | `false` |
-| `HUAWEICLOUD_MCP_READ_ONLY` | 否 | `true` 拦截所有 WRITE/DANGEROUS 工具 | `false` |
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE` | 否 | 本地执行记录（SQLite）路径；跨重启保持同一记录 | 用户本地状态目录 |
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE` | 否 | 敏感请求本地引用注册表（操作方预置） | - |
-| `REQUESTS_CA_BUNDLE` | 否 | 自定义可信 CA（PEM 文件） | - |
-| `HUAWEICLOUD_MCP_PROTECTED_IDS` | 否 | 护栏：受保护资源 ID（逗号分隔，命中即 block） | 空 |
-| `HUAWEICLOUD_MCP_PROTECTED_NAMES` | 否 | 护栏：受保护资源名称（逗号分隔，命中即 block） | 空 |
-| `HUAWEICLOUD_MCP_PROTECTED_TAGS` | 否 | 护栏：受保护标签（逗号分隔 `k` 或 `k=v`） | 空 |
-| `HUAWEICLOUD_MCP_GUARDRAILS_CONFIG` | 否 | 复杂规则文件 `guardrails.yaml` 路径 | 空 |
-| `HUAWEICLOUD_MCP_AUDIT_FILE` | 否 | 审计 JSONL 文件路径（审计始终开启，默认写 stderr） | 空 |
-| `MCP_SERVER_PORT` | 否 | streamable-http 端口 | `8000` |
-| `MCP_SERVER_HOST` | 否 | streamable-http 绑定地址 | `0.0.0.0` |
-
-### 安全护栏
-
-全部写工具执行预览/确认双段：`confirm=false` 先持久化十分钟计划并返回 `plan_id`，
-复核后以相同参数 `confirm=true` + `plan_id` 提交；参数、项目、服务地址或凭据任一
-变更都须重新预览确认。SQLite 本地执行记录（`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE`）登记每笔计划与
-执行状态：提交超时或结果未知时直接查询操作任务与目标资源核对，任何已提交的计划
-不得重复提交，防止重复执行。
-
-密码、SMTP、GitHub、OBS 等敏感字段不进入对话，由操作方预先写入本地请求注册表
-（`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE`），工具仅凭别名引用，不接受明文。云写开关
-（`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES`，默认关闭）与只读拦截（`HUAWEICLOUD_MCP_READ_ONLY`）
-独立生效，均不可由 Agent 自行修改。任务 `completed` 仅表示云 API 受理，业务结果
-须回查资源确认。
-
-保护名单经 `HUAWEICLOUD_MCP_PROTECTED_*` 环境变量或 `guardrails.yaml` 配置，可按
-工具名、风险级别、资源 ID、名称正则与标签执行 block/confirm/warn。护栏为参数级
-匹配：仅存在于云侧而未出现在工具参数中的保护属性无法命中，建议主动配置保护名单。
-
-`guardrails.yaml` 示例：
-
-```yaml
-version: 1
-rules:
-  - id: protect-prod-supabase
-    match:
-      tools: ["delete_supabase_application"]
-      risks: [DANGEROUS]
-      resources:
-        name_patterns: ["^prod-"]
-    action: block
-    message: 生产 Supabase 应用受保护，请联系运维。
-```
-
-### KooCLI 协同
-
-安全组 VPC 六个工具（查列表/详情、建组、加规则、删规则、删组）已内置 KooCLI
-能力，开箱即用：原生 RDS 入口不代理 VPC API，工具内部经本机 KooCLI（`hcloud`）调用
-VPC v3 操作，自动完成凭据注入与结果解析，并提供预览确认、来源标签与误删防护。
-更换目标绑定的安全组走 `change_supabase_security_group`（RDS SetSecurityGroup，不经
-KooCLI）：多组全量替换——清单即最终清单，未列入的既有组被摘除，须保留的组一并列入，
-替换后 8443/5432 放行缺失会导致应用不可访问；组内规则的增删仍走既有规则工具。
-使用原则：优先用本服务工具，工具未覆盖的场景再用 KooCLI 原生命令。
-
-| 场景 | 用什么 |
-|---|---|
-| 安全组全部常规操作（查列表/详情、建组、加/删规则、删组、换绑绑定） | 本服务工具 |
-| 放行 0.0.0.0/0 全网入方向（工具按设计拒绝，需用户明确确认） | KooCLI 原生命令 |
-| 工具明确不支持的边缘操作（如地址组管理） | KooCLI 原生命令 |
-
-运维排障要点：
-
-- **前置条件**：本机安装 hcloud 并接受首次运行隐私协议。
-- **二进制定位**：`HCLOUD_BIN` 环境变量 → 固定安装目录 → PATH，每次调用重新定位，
-  安装后无需重启会话。
-- **凭据注入**：`HUAWEICLOUD_ACCESS_KEY` 与 `HUAWEICLOUD_SECRET_KEY` 同时存在时
-  按命令注入，否则回落 hcloud profile；REST Token 模式须本机配置 hcloud profile
-  （`hcloud configure init`），否则安全组工具报凭据缺失。
-- **区域与项目**：区域取 `HUAWEICLOUD_REGION`；项目由 KooCLI 按区域默认项目解析，
-  子项目账号须在 profile 配置 `--cli-project-id`。
-- **错误透传**：VPC 后端 error_code/error_msg/request_id 原样透传；隐私协议未接受、
-  二进制缺失、超时各有专用错误码与处置指引。
-- **来源标记**：建组自动打 `AUTO_CREATE=true` 与 `USE_FOR=Supabase` 双标签；整组
-  删除校验双标签匹配，非本流程创建的安全组一律拒绝。
-
-## 使用 UVX 运行
-
-AgentArts 及其他客户端的 UVX stdio 配置：
-
-```json
-{
-  "mcpServers": {
-    "rds-supabase-mgr-mcp": {
-      "command": "uv",
-      "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
-               "run", "mcp-huaweicloud-rds-supabase-mgr"],
-      "env": {
-        "HUAWEICLOUD_ACCESS_KEY": "<AK>",
-        "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<区域>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false"
-      }
-    }
-  }
-}
-```
-
-AgentArts 支持 stdio 与 Streamable HTTP。远程模式启动命令：
-
-```bash
-mcp-huaweicloud-rds-supabase-mgr -t streamable-http
-```
-
-默认监听 `0.0.0.0:8000`，端点为 `/mcp`；生产部署应在前置网关配置 HTTPS 与客户端
-鉴权。安装方式见[安装](#安装)。
-
-## 示例
-
-### 工作流一：从零创建一个能访问的应用
-
-1. 调用 `plan_supabase_creation_arrangement(manage_type, az_code, ...)`，按托管
-   来源决策与意图（含 `needs_storage` 存储答复）取得端到端编排基线：必选模块参数
-   固化、公网访问（EIP）与 SSL 配置两个独立模块、OBS 桶对接方案与步骤编号的创建
-   流程。
-2. 按编排逐步执行：网络就绪（默认推荐场景按 `default_create` 建网）→ 存储就绪
-   （`discover_supabase_storage` 定复用或新建，新建桶走 `create_supabase_new_obs`）
-   → 本地请求文件（含 root 密码、存储凭据等秘密）。
-3. 按托管来源二选一提交（安全组由创建工具自动创建注入，**请求文件不得携带
-   `security_group_id`**——顶层与 `managed_instance` 均同，携带即拒绝并提示删除；
-   自备安全组请在创建完成后经 `change_supabase_security_group` 换绑）：新建实例（推荐）走
-   `create_supabase_with_new_instance(request_ref, confirm=false)`，挂载已有实例走
-   `create_supabase_link_exist_instance(request_ref, confirm=false)`。预览 → 脱敏
-   参数交用户核对 → 相同参数 `confirm=true` + `plan_id` 提交。
-4. 用返回的工作流 ID 调用 `show_supabase_creation_progress`（或
-   `show_operation_job_status` / `wait_operation_job_complete` 有界等待）到终态。
-5. 回查 `show_supabase_application`：公网未开通时按场景三执行 EIP 采购与绑定并
-   同步 `api_external_url`，再以 `list_supabase_api_keys` +
-   `deliver_supabase_api_key` 交付接入信息。
-
-### 工作流二：给应用开安全组端口
-
-1. `create_supabase_security_group` 预览 → 确认，创建带用途描述的专用组。
-2. `add_supabase_security_group_rule` 加 8443 入方向（来源网段）与 5432 出方向
-   （`direction='egress'`），各自预览 → 确认。
-3. `show_supabase_security_group` 回读规则，核对方向与端口。
-4. 需要收回时 `delete_supabase_security_group_rule`（先核对该组未被共用）；
-   整组下线走 `delete_supabase_security_group`（删前核对无实例/NIC 引用）。
-
-所有写接口都可能异步执行。MCP 调用成功只表示云 API 已受理，不表示资源变更已经
-完成。
 
 ## 客户端兼容性
 
@@ -636,6 +679,7 @@ mcp-huaweicloud-rds-supabase-mgr -t streamable-http
 
 不提供旧版 SSE 传输。
 
+
 ## 权限建议
 
 - **只读发现**：RDS 应用/规格/可托管实例查询 + IAM 项目查询；创建选型所需的
@@ -644,6 +688,7 @@ mcp-huaweicloud-rds-supabase-mgr -t streamable-http
 - **危险操作**：删除类、改密、Key 重置建议使用单独身份或临时授权，并配合
   `HUAWEICLOUD_MCP_PROTECTED_*` 保护名单与确认规则。
 - 不要为方便而把长期管理员凭证配置到 MCP 客户端；生产环境建议使用临时安全凭证。
+
 
 ## 开发、测试和发布
 
@@ -658,11 +703,13 @@ Live 验证只能在专用测试账号中显式启用；创建计费资源时必
 并确认删除任务到达终态。发布前检查 wheel 元数据、全新 Python 3.10 环境安装与
 MCP 工具列表。
 
+
 ## 贡献和支持
 
 贡献流程、安全报告方式和版本变更分别见仓库根目录的 `CONTRIBUTING.md`、
 `SECURITY.md` 和 `CHANGELOG.md`。普通问题可使用 GitHub Issue；凭证泄露和安全
 问题不得提交到公开 Issue。
+
 
 ## 深入文档
 
@@ -672,6 +719,7 @@ MCP 工具列表。
 - [本地秘密输入输出](docs/LOCAL_REQUESTS.md)——敏感请求引用机制
 - [SDK 模式](docs/SDK.md)、[迁移说明](docs/MIGRATION.md)
 - [docs/legacy/](docs/legacy/)——已归档的 Windows 离线交付流程
+
 
 ## 许可证
 

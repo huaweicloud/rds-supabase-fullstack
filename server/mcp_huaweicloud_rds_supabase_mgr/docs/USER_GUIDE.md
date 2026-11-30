@@ -31,8 +31,7 @@ stdio 为默认传输；`-t streamable-http` 可切换远程模式（`MCP_SERVER
       "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<区域，例如 cn-east-3>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false"
+        "HUAWEICLOUD_REGION": "<区域，例如 cn-east-3>"
       }
     }
   }
@@ -57,7 +56,7 @@ uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover   # 用 A
 ```
 
 - `offline`：不触网验证工具发现与两段式协议；`check`：本地配置语法；`discover`：用现有凭据查询 IAM 项目清单并按区域推导候选入口，输出 `suggested_env` 供勾选，追加 `--probe` 做一次只读可达性探测。显式配置的端点优先；探测可达不等于权限与生产验收。
-- 诊断摘要不含资源响应值与凭据；成功读取不等于任务完成。CLI 所需模式变量须与客户端配置一致（bash：`export HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES=false`；若客户端开启了只读防护，另设 `HUAWEICLOUD_MCP_READ_ONLY=true` 保持一致。PowerShell 用 `$env:` 同名设置）。
+- 诊断摘要不含资源响应值与凭据；成功读取不等于任务完成。CLI 所需模式变量须与客户端配置一致（若客户端开启了只读防护，另设 `HUAWEICLOUD_MCP_READ_ONLY=true` 保持一致。PowerShell 用 `$env:` 同名设置）。
 
 ## 6. 常见问题
 
@@ -65,6 +64,6 @@ uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover   # 用 A
 |---|---|
 | `/mcp` 无连接 | 检查 command/args 路径与 uv 可执行位置；`--directory` 指向本包目录 |
 | 工具调用报 `MCP_PROJECT_NOT_FOUND` | 在控制台 "我的凭证 > 项目列表" 查项目 ID，显式设置 `HUAWEICLOUD_PROJECT_ID` |
-| 写操作全部被拦 | 只读模式或云写开关未开（`HUAWEICLOUD_MCP_READ_ONLY` / `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES`） |
+| 写操作全部被拦 | 只读防护已开启（`HUAWEICLOUD_MCP_READ_ONLY=true`），客户按需自行关闭 |
 | 安全组/EIP/OBS 工具报 hcloud 缺失 | 本机安装 hcloud 并接受首次运行隐私协议；`HCLOUD_BIN` 可显式指定二进制位置 |
 | 任务受理后无进展 | 变更为异步任务，用 `show_operation_job_status` / `wait_operation_job_complete` 跟踪 job_id 至终态，业务结果回读资源核实 |

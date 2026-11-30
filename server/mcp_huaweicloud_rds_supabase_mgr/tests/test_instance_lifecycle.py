@@ -73,7 +73,6 @@ class InstanceLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
         self.env = patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         )
@@ -416,25 +415,6 @@ class ManagedInstanceExecutionTests(InstanceLifecycleTestCase):
                 )
                 self.assertEqual(result["job_id"], f"job-{http_status}")
                 self.assertEqual(ops.plans.inspect(preview["plan_id"])["state"], "accepted")
-
-    async def test_write_gate_blocks_before_any_call(self):
-        self.client.request.side_effect = [(200, detail()), (200, {"instances": [instance_row()]})]
-        preview = await instance_lifecycle.lifecycle(self.ops, APP_ID, "stop")
-        self.client.request.reset_mock()
-        for environ in (
-            {"HUAWEICLOUD_MCP_READ_ONLY": "true"},
-            {"HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false"},
-        ):
-            with self.subTest(environ=environ):
-                with (
-                    patch.dict(os.environ, environ),
-                    self.assertRaises(McpToolError) as ctx,
-                ):
-                    await instance_lifecycle.lifecycle(
-                        self.ops, APP_ID, "stop", True, preview["plan_id"]
-                    )
-                self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        self.client.request.assert_not_awaited()
 
     async def test_definite_rejection_marks_plan_failed(self):
         self.client.request.side_effect = [

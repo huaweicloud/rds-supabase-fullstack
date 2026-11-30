@@ -74,7 +74,6 @@ class EipBindTests(unittest.IsolatedAsyncioTestCase):
         os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE"] = str(
             Path(self.tmp.name) / "state.db"
         )
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "true"
         os.environ["HUAWEICLOUD_MCP_READ_ONLY"] = "false"
         self.addCleanup(lambda: os.environ.clear() or os.environ.update(self.env))
         self.service = EipBindService(self.operations, PlanStore(), self.ledger)
@@ -180,19 +179,6 @@ class EipBindTests(unittest.IsolatedAsyncioTestCase):
             self.ledger.binds,
             [("eip", EIP_ID, APP, {"address": IP, "provenance": "bind_supabase_eip（首次绑定）"})],
         )
-
-    async def test_execute_blocked_without_write_gate(self):
-        self.client.push((200, target()))
-        preview = await self.service.bind_public_ip(APP, EIP_ID, IP)
-        del os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"]
-        self.client.push((200, target()))
-        with self.assertRaises(McpToolError) as ctx:
-            await self.service.bind_public_ip(
-                APP, EIP_ID, IP, confirm=True, plan_id=preview["plan_id"]
-            )
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        self.assertEqual(self.put_count(), 0)
-        self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "prepared")
 
     async def test_guard_block_leaves_plan_unclaimed(self):
         self.client.push((200, target()))

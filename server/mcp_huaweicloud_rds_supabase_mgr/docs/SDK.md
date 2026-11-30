@@ -15,7 +15,6 @@ MCP 使用华为云 Python SDK Core 处理 AK/SK 签名、可选 STS token、TLS
 | HUAWEICLOUD_ACCESS_KEY / HUAWEICLOUD_SECRET_KEY | 身份凭据，不作为工具输入 |
 | HUAWEICLOUD_SECURITY_TOKEN | 使用临时凭据时设置，与 AK/SK 配套 |
 | HUAWEICLOUD_MCP_READ_ONLY | 安全场景可自行开启只读，默认 `false` |
-| HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES=false | 默认禁用云端写入 |
 
 示例见 examples/mcp-sdk.example.json，不含凭据。所有请求经华为云 SDK Core 签名（AK/SK）。凭据在客户端启动时读取；更新凭据后重启，并重新预览确认。不要将凭据发给模型或写入仓库。
 

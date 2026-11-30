@@ -169,7 +169,6 @@ class HookRecordingTests(unittest.IsolatedAsyncioTestCase):
         self.env = patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         )

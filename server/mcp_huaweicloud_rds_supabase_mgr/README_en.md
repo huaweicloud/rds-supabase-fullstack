@@ -1,11 +1,12 @@
-# Huawei Cloud RDS Supabase MCP Server
+# RDS Supabase Management MCP Server
 
-[中文](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/README.md)
+> **Language:** English | [中文](./README.md)
 
 ## Version
 
 Current version: `0.1.0`; Python `3.10+`;
 MCP Python SDK `2.x`; 58 tools.
+
 
 ## Overview
 
@@ -27,53 +28,14 @@ no SQL or data operations; the data plane is a separate service,
 `server/mcp_huaweicloud_rds_supabase`, delivered separately — neither substitutes
 for the other.
 
-## Quick start
-
-Prepare Python 3.10+, [uv](https://docs.astral.sh/uv/), and Huawei Cloud
-credentials. The minimal configuration is three variables:
-`HUAWEICLOUD_ACCESS_KEY`, `HUAWEICLOUD_SECRET_KEY`, and `HUAWEICLOUD_REGION`;
-the project
-ID is discovered through IAM and the RDS endpoint is derived from the region.
-
-```bash
-export HUAWEICLOUD_ACCESS_KEY="<AK>"
-export HUAWEICLOUD_SECRET_KEY="<SK>"
-export HUAWEICLOUD_REGION="<region, e.g. cn-north-4>"
-uv run mcp-huaweicloud-rds-supabase-mgr
-```
-
-Generic stdio client configuration (AK/SK mode; see also
-[examples/mcp-sdk.example.json](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/examples/mcp-sdk.example.json)):
-
-```json
-{
-  "mcpServers": {
-    "rds-supabase-mgr-mcp": {
-      "command": "uv",
-      "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
-               "run", "mcp-huaweicloud-rds-supabase-mgr"],
-      "env": {
-        "HUAWEICLOUD_ACCESS_KEY": "<AK>",
-        "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<region>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false"
-      }
-    }
-  }
-}
-```
-
-Once connected, first call `get_supabase_capabilities` to verify the endpoint,
-permissions, and project, then run `plan_supabase_creation_arrangement` to
-produce the creation arrangement baseline. Full installation, credential
-modes, and the security-group prerequisites are covered below.
 
 ## Category
 
 Cloud resource management / application lifecycle orchestration /
 database hosting.
 
-## Feature overview
+
+## Features
 
 - **Arrangement and discovery**
   - Creation arrangement baseline: two managed-instance decisions, three mandatory modules consolidated live, SSL and public-access (EIP) as independent modules, step-numbered creation flow
@@ -103,6 +65,428 @@ database hosting.
   - Stop for pay-per-use instances only (VM stops billing, EIP/storage/backup continue); start the instance before the application
 - **Change and deletion**: SSL, EIP, and storage-integration changes; application deletion (optional managed-instance cascade) and standalone managed-instance teardown
 - **Safety and experience**: read-only mode with risk grading, sensitive-field redaction, JSONL audit, chart-rendered output, four-layer wrong-deletion verification
+
+
+## Available Tools
+
+Every write tool runs a two-phase confirmation: a preview returns the changes
+and a plan identifier first, and only an explicit confirmation submits. Tools
+that carry passwords or credentials accept no plaintext — secrets are
+pre-provisioned into a local request file and referenced by alias.
+
+| Tool | Scenario | Risk | API doc |
+|---|---|---|---|
+| `get_supabase_capabilities` | Service capability and scope declaration | READ | - |
+| `list_supabase_applications` | Browse applications with filters | READ | [ListSupabaseApplications](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplications) |
+| `show_supabase_application` | Application details and access materials | READ | [ShowSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplication) |
+| `list_supabase_api_keys` | Key metadata, never values | READ | [ListSupabaseApplicationApiKeys](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationApiKeys) |
+| `reset_supabase_api_key` | Reset a key for rotation | DANGEROUS | [ResetSupabaseApplicationApiKey](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ResetSupabaseApplicationApiKey) |
+| `deliver_supabase_api_key` | Deliver key to protected local file | DANGEROUS | [ShowSupabaseApplicationApiKeyValue](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplicationApiKeyValue) |
+| `show_supabase_auth_config` | Auth configuration baseline | READ | [ShowSupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplicationAuthConfig) |
+| `update_supabase_auth_flags` | Toggle sign-up and anonymous access | WRITE | [ModifySupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationAuthConfig) |
+| `update_supabase_auth_config` | Email/GitHub login and templates | WRITE | [ModifySupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationAuthConfig) |
+| `update_supabase_storage` | Attach or rotate OBS storage | WRITE | [ModifySupabaseApplicationStorage](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationStorage) |
+| `discover_supabase_storage` | OBS options and credential checks | READ | `KooCLI OBS ls` |
+| `discover_supabase_create_basic_options` | App basics with grouped flavors | READ | [ListSupabaseApplicationFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationFlavors) |
+| `plan_supabase_creation_arrangement` | End-to-end creation arrangement baseline | READ | live composite (read-only queries of the three discovery tools) |
+| `list_supabase_flavors_with_azs` | App flavors and AZ availability | READ | [ListSupabaseApplicationFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationFlavors) |
+| `list_supabase_manageable_instances` | Attachable PostgreSQL instances | READ | [ListSupabaseManageableInstances](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseManageableInstances) |
+| `list_db_instance_engine_versions` | Managed-instance engine versions | READ | [ListDatastores](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListDatastores) |
+| `list_db_instance_flavors_with_azs` | Instance flavors and AZ status | READ | [ListFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListFlavors) |
+| `list_db_instance_storage_types` | Disk types and compatibility | READ | [ListStorageTypes](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListStorageTypes) |
+| `discover_db_instance_for_create` | Instance discovery with grouped flavors | READ | composite query (ListDatastores/ListFlavors/ListStorageTypes) + ListManageableInstances |
+| `discover_network_for_create` | Network placement and group specs | READ | [ListVpcs](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListVpcs) + [ListSubnets](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListSubnets) |
+| `create_supabase_with_new_instance` | Create with new instance (recommended) | WRITE | [CreateSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=CreateSupabaseApplication) |
+| `create_supabase_link_exist_instance` | Create by attaching an instance | WRITE | [CreateSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=CreateSupabaseApplication) |
+| `delete_supabase_application` | Delete app; instance choice required | DANGEROUS | [DeleteSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=DeleteSupabaseApplication) |
+| `delete_supabase_managed_instance` | Remove the managed instance alone | DANGEROUS | [DeleteInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=DeleteInstance) |
+| `delete_supabase_eip` | Delete the EIP, post-deletion cleanup | DANGEROUS | [DeletePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=DeletePublicip) (KooCLI) |
+| `clean_supabase_obs_ws` | Empty and delete the application-ID folder at the bucket root | DANGEROUS | KooCLI `hcloud OBS rm` (folder-level, emptied then removed) |
+| `delete_supabase_obs` | Delete the OBS bucket | DANGEROUS | KooCLI `hcloud OBS rm` (bucket) |
+| `show_supabase_residuals` | Residual inventory (ledger + live checks, scenario 7 entry) | READ | ledger + EIP/OBS/VPC/RDS reads |
+| `cleanup_supabase_residuals` | One-click cleanup of four residual categories (mandatory booleans) | DANGEROUS | ledger + EIP/OBS/VPC deletions |
+| `start_supabase_application` | Start a stopped application | DANGEROUS | [StartSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartSupabaseApplication) |
+| `stop_supabase_application` | Stop app; instance keeps billing | DANGEROUS | [StopSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StopSupabaseApplication) |
+| `restart_supabase_application` | Restart a running application | DANGEROUS | [RestartSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=RestartSupabaseApplication) |
+| `show_supabase_managed_instance` | Managed-instance detail and status | READ | [ListSimplifiedInstances](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSimplifiedInstances) |
+| `stop_supabase_managed_instance` | Stop instance; VM stops billing | DANGEROUS | [StopInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StopInstance) |
+| `start_supabase_managed_instance` | Start a shutdown instance | DANGEROUS | [StartupInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartupInstance) |
+| `restart_supabase_managed_instance` | Restart instance; off-peak advised | DANGEROUS | [StartInstanceRestartAction](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartInstanceRestartAction) |
+| `get_supabase_order` | Order status, amount, and items | READ | [ShowCustomerOrderDetails](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=ShowCustomerOrderDetails) |
+| `pay_supabase_order` | Pay pending order after verification | DANGEROUS | [PayOrders](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=PayOrders) |
+| `cancel_supabase_order` | Cancel an unpaid order | DANGEROUS | [CancelCustomerOrder](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=CancelCustomerOrder) |
+| `change_supabase_ssl` | Enable or disable SSL | WRITE | [SwitchSupabaseApplicationSsl](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationSsl) |
+| `plan_supabase_ssl` | SSL switch planning | READ | - |
+| `list_ssl_certificates` | Inventory existing SSL certificates | READ | - |
+| `purchase_supabase_ssl_cert` | Two-phase certificate purchase | DANGEROUS | - |
+| `create_supabase_eip` | Idle-first EIP provisioning | WRITE | [CreatePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=CreatePublicip) |
+| `bind_supabase_eip` | First-time EIP binding (application-level public-eip) | WRITE | [SwitchSupabaseApplicationEipBind](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationEipBind) |
+| `create_supabase_new_obs` | Create a private OBS bucket | WRITE | `KooCLI OBS mb` |
+| `change_supabase_eip` | Bind or unbind EIP | WRITE | [SwitchSupabaseApplicationEipBind](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationEipBind) |
+| `change_supabase_application_password` | Change app login password only | DANGEROUS | [ModifySupabaseApplicationPassword](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationPassword) |
+| `list_supabase_security_groups` | Browse security groups | READ | [ListSecurityGroups](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListSecurityGroups) |
+| `show_supabase_security_group` | Group details and rules | READ | [ShowSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ShowSecurityGroup) |
+| `create_supabase_security_group` | Create tagged dedicated group | WRITE | [CreateSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=CreateSecurityGroup) |
+| `add_supabase_security_group_rule` | Add ingress/egress rules | DANGEROUS | [CreateSecurityGroupRule](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=CreateSecurityGroupRule) |
+| `delete_supabase_security_group_rule` | Delete a rule | DANGEROUS | [DeleteSecurityGroupRule](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=DeleteSecurityGroupRule) |
+| `delete_supabase_security_group` | Tag-gated group deletion | DANGEROUS | [DeleteSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=DeleteSecurityGroup) |
+| `change_supabase_security_group` | Rebind groups; full replacement | DANGEROUS | [SetSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SetSecurityGroup) |
+| `show_operation_job_status` | Query async job status | READ | [ListJobInfo](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListJobInfo) |
+| `show_supabase_creation_progress` | Track creation phases | READ | - |
+| `wait_operation_job_complete` | Bounded wait to terminal state | READ | [ListJobInfo](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListJobInfo) |
+
+The full API reference is at the
+[Huawei Cloud RDS API docs](https://support.huaweicloud.com/api-rds/rds_01_0002.html);
+some Supabase APIs are newer than the published catalog — when API Explorer
+lacks one, this server's actual behavior is authoritative.
+
+
+## Usage Guide
+
+Starting, stopping, and restarting an application are asynchronous
+operations: once accepted with a `job_id`, track it to a terminal state with
+`show_operation_job_status` and re-read the application; stopping does not
+stop the managed instance (it keeps billing) and starting does not
+start the instance; restarting briefly interrupts the service — prefer
+off-peak windows.
+
+Stopping and restarting the managed instance are asynchronous operations as
+well, tracked to a terminal state via `show_operation_job_status` and re-read
+via `show_supabase_managed_instance`: the target instance is strictly
+resolved from the application's `managed_instance` field (a bare
+`instance_id` is never accepted, preventing operations on standalone database
+instances); only pay-per-use instances on ultra-high-IO/SSD cloud disk/ESSD
+storage can be stopped (dedicated clouds unsupported) — the VM stops billing
+while EIP/storage/backup keep billing, and a default fifteen-day stop
+auto-starts in the maintenance window if not started within fifteen days;
+stopping the primary instance also stops its read replicas, and restarting
+acts on them likewise; the instance is unavailable while stopped or
+restarting, application features are affected (the application keeps failing
+requests), and a start may fail on insufficient resources. **Start the
+instance first, then the application** — starting the application does not
+pull the managed instance up automatically.
+
+### Prerequisites
+
+1. Python 3.10+ and [uv](https://docs.astral.sh/uv/).
+2. Huawei Cloud credentials with the minimal required permissions
+   (see [Permission recommendations](#permission-recommendations)).
+3. For security-group tools: KooCLI installed locally with the privacy
+   agreement accepted (see [KooCLI integration](#koocli-integration)).
+
+### Installation
+
+**Run from a checkout (recommended):**
+
+```bash
+cd server/mcp_huaweicloud_rds_supabase_mgr
+uv sync
+uv run mcp-huaweicloud-rds-supabase-mgr
+```
+
+Pin it locally with `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`
+(re-run with `--reinstall` to update).
+
+**Clone for development:**
+
+```bash
+git clone https://github.com/huaweicloud/rds-supabase-fullstack.git
+cd rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase_mgr
+uv sync
+uv run mcp-huaweicloud-rds-supabase-mgr          # stdio (default)
+uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http
+```
+
+`mcp-huaweicloud-rds-supabase-mgr` is the canonical entry (it
+`mcp-huaweicloud-rds-supabase-mgr` is the single entry point (matching the distribution name).
+
+### Diagnostics CLI
+
+```bash
+uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics check       # config and dependency check only
+uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics offline     # offline stdio self-check
+# Auto-discover project and candidate RDS endpoints from credentials (REST token or AK/SK):
+uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover
+uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover --probe   # add read-only reachability probing
+# Real read-only checks, only in an authorized test environment:
+uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics readonly --allow-cloud-read
+```
+
+`discover` queries IAM for the project list and derives candidate endpoints
+per region, listing `suggested_env` for selection; an explicitly configured
+`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` wins. Reachability does not imply permissions or
+production acceptance. The diagnostics CLI submits no cloud writes and its
+summaries contain no resource values or credentials.
+
+
+### KooCLI integration
+
+The six VPC security-group tools (list/detail, create group, add/remove rules,
+delete group) already embed the KooCLI capability and work out of the box:
+the native RDS origin does not proxy the VPC API, so the tools call the VPC
+v3 operations through the local KooCLI (`hcloud`) internally, with credential
+injection, result parsing, preview confirmation, origin tagging, and
+wrong-deletion protection. Changing which security groups a target binds
+goes through `change_supabase_security_group` (the RDS SetSecurityGroup API,
+not via KooCLI): multiple groups with full-list replacement semantics — the
+given list is the final list, unlisted groups are detached, keep-needed
+groups must be listed, and a missing 8443/5432 allowance after replacement
+makes the application unreachable; rule add/remove within a group stays
+with the existing rule tools. Principle: prefer these tools; fall back to raw
+KooCLI commands only where they do not cover the need.
+
+| Scenario | Use |
+|---|---|
+| Every routine security-group operation (list/detail, create group, add/remove rules, delete group, rebind groups) | This service's tools |
+| Opening 0.0.0.0/0 world-wide ingress (tools refuse by design; requires explicit user confirmation) | Raw KooCLI commands |
+| Edge operations the tools deliberately do not support (e.g. address-group management) | Raw KooCLI commands |
+
+Operations-troubleshooting notes:
+
+- **Prerequisite**: hcloud installed locally with its first-run privacy agreement accepted.
+- **Binary location**: `HCLOUD_BIN` environment variable → fixed install
+  directories → PATH, re-resolved on every call; no session restart needed
+  after installation.
+- **Credential injection**: injected per command only when both
+  `HUAWEICLOUD_ACCESS_KEY` and `HUAWEICLOUD_SECRET_KEY` are set; otherwise
+  the hcloud profile is used. REST token mode requires a local hcloud
+  profile (`hcloud configure init`), or these tools report missing
+  credentials.
+- **Region and project**: region comes from `HUAWEICLOUD_REGION`; the
+  project is resolved by KooCLI as the region default project — sub-project
+  accounts must configure `--cli-project-id` in the hcloud profile.
+- **Error passthrough**: VPC backend error_code/error_msg/request_id pass
+  through verbatim; an unaccepted privacy agreement, a missing binary, and
+  timeouts each map to a dedicated error code with remediation guidance.
+- **Origin tagging**: every created group is auto-tagged AUTO_CREATE=true
+  and USE_FOR=Supabase; whole-group deletion verifies the tag pair and
+  rejects every group not created by this flow.
+
+
+## Configuration
+
+### Environment variables
+
+Credentials are always injected through Huawei Cloud SDK Core signing:
+`HUAWEICLOUD_ACCESS_KEY` and `HUAWEICLOUD_SECRET_KEY` (optional STS
+`HUAWEICLOUD_SECURITY_TOKEN`). Credentials are injected by a trusted host
+environment, never as tool parameters.
+
+| Variable | Required | Description | Default |
+|---|---|---|---|
+| `HUAWEICLOUD_IAM_ENDPOINT` | no | IAM service origin (override for private deployments with a custom IAM) | `https://iam.myhuaweicloud.com` |
+| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` | no | Native RDS HTTPS origin (no path/query/userinfo; not the Console or a /rest proxy). When absent, derived from `HUAWEICLOUD_REGION` as `https://rds.<region>.myhuaweicloud.com`; also derivable via `diagnostics discover` | derived per region |
+| `HUAWEICLOUD_PROJECT_ID` | no | Target project ID; discovered via IAM from `HUAWEICLOUD_REGION` when absent (AK/SK with project-list permission required; sub-project accounts should set it explicitly) | IAM discovery |
+| `HUAWEICLOUD_ACCESS_KEY` | yes | Account AK | - |
+| `HUAWEICLOUD_SECRET_KEY` | yes | Account SK | - |
+| `HUAWEICLOUD_SECURITY_TOKEN` | no | STS temporary-credential token | - |
+| `HUAWEICLOUD_REGION` | no | Region: shared by the security-group tools and RDS endpoint derivation; sub-project resolution stays with the hcloud profile | - |
+| `HCLOUD_BIN` | no | Explicit KooCLI binary path override | auto-located |
+| `HUAWEICLOUD_MCP_READ_ONLY` | no | `true` intercepts all WRITE/DANGEROUS tools | `false` |
+| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE` | no | Local execution-record (SQLite) path; keep one record across restarts | user state dir |
+| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE` | no | Local sensitive-request reference registry (operator-provisioned) | - |
+| `REQUESTS_CA_BUNDLE` | no | Custom trusted CA bundle (PEM file) | - |
+| `HUAWEICLOUD_MCP_PROTECTED_IDS` | no | Guardrail: protected resource IDs (comma-separated, hit = block) | empty |
+| `HUAWEICLOUD_MCP_PROTECTED_NAMES` | no | Guardrail: protected resource names (comma-separated, hit = block) | empty |
+| `HUAWEICLOUD_MCP_PROTECTED_TAGS` | no | Guardrail: protected tags (comma-separated `k` or `k=v`) | empty |
+| `HUAWEICLOUD_MCP_GUARDRAILS_CONFIG` | no | Path to a `guardrails.yaml` rules file | empty |
+| `HUAWEICLOUD_MCP_AUDIT_FILE` | no | Audit JSONL file path (audit always on; defaults to stderr) | empty |
+| `MCP_SERVER_PORT` | no | streamable-http port | `8000` |
+| `MCP_SERVER_HOST` | no | streamable-http bind address | `0.0.0.0` |
+
+### Safety guardrails
+
+Every write tool runs a preview/confirm two-phase flow: `confirm=false`
+persists a ten-minute plan and returns a `plan_id`; confirmation resubmits
+identical parameters with `confirm=true` + `plan_id`. Any change to
+parameters, project, endpoint, or credentials requires a fresh preview. The
+SQLite execution record (`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE`) registers every plan and
+execution state: on a timeout or unknown outcome, verify directly against
+the operation task and the target resource; no submitted plan may be
+resubmitted, preventing double execution.
+
+Passwords and credentials for SMTP, GitHub, and OBS never enter conversation;
+the operator pre-provisions them into the local request registry
+(`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE`) and tools reference them by alias only,
+accepting no plaintext. The read-only interception (`HUAWEICLOUD_MCP_READ_ONLY`,
+default `false`, enabled by customers for their own security scenarios)
+cannot be modified by the agent itself. A
+`completed` job means the cloud API accepted the request only; re-read the
+resource to confirm the business outcome.
+
+Protection lists are configured via `HUAWEICLOUD_MCP_PROTECTED_*`
+environment variables or `guardrails.yaml`, matching by tool name, risk
+level, resource ID, name regex, or tag with block/confirm/warn actions.
+Guardrails match at the parameter level: protected attributes that exist
+only on the cloud side and never appear in tool arguments cannot match —
+configure the protection lists proactively.
+
+Example `guardrails.yaml`:
+
+```yaml
+version: 1
+rules:
+  - id: protect-prod-supabase
+    match:
+      tools: ["delete_supabase_application"]
+      risks: [DANGEROUS]
+      resources:
+        name_patterns: ["^prod-"]
+    action: block
+    message: Production Supabase applications are protected; contact ops.
+```
+
+
+### Running
+
+#### Method 1: run with the stdio protocol (recommended for local use)
+
+The Agent spawns the local process directly. Once the package is published,
+uvx resolves it; with OpenCode as the example:
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase-mgr-mcp": {
+      "command": [
+        "uvx",
+        "mcp-huaweicloud-rds-supabase-mgr@latest"
+      ],
+      "environment": {
+        "HUAWEICLOUD_ACCESS_KEY": "<AK>",
+        "HUAWEICLOUD_SECRET_KEY": "<SK>",
+        "HUAWEICLOUD_REGION": "<region, e.g. cn-east-3>"
+      }
+    }
+  }
+}
+```
+
+Replace `HUAWEICLOUD_ACCESS_KEY` / `HUAWEICLOUD_SECRET_KEY` with real values;
+pin an exact version instead of `@latest` in production. Before the package is
+published, or for local debugging, run from a checkout instead:
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase-mgr-mcp": {
+      "command": ["uv", "--directory", "<repo path>/server/mcp_huaweicloud_rds_supabase_mgr",
+                  "run", "mcp-huaweicloud-rds-supabase-mgr"],
+      "env": {
+        "HUAWEICLOUD_ACCESS_KEY": "<AK>",
+        "HUAWEICLOUD_SECRET_KEY": "<SK>",
+        "HUAWEICLOUD_REGION": "<region>"
+      }
+    }
+  }
+}
+```
+
+#### Method 2: run as a Streamable HTTP service
+
+For remote deployments or multiple clients sharing one server.
+
+1. Get the code and start the service
+
+```bash
+git clone https://github.com/huaweicloud/rds-supabase-fullstack.git
+cd rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase_mgr
+uv sync
+uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # listens on port 8000 by default
+```
+
+The MCP endpoint is http://127.0.0.1:8000/mcp (bound to `0.0.0.0:8000` by
+default; front it with HTTPS and client authentication in production).
+
+2. Configure the Agent (remote form)
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase-mgr-mcp": {
+      "type": "remote",
+      "url": "http://127.0.0.1:8000/mcp",
+      "env": [
+        "HUAWEICLOUD_ACCESS_KEY=xxxxx",
+        "HUAWEICLOUD_SECRET_KEY=xxxxx",
+        "HUAWEICLOUD_REGION=xxxxx"
+      ]
+    }
+  }
+}
+```
+
+3. Verify
+
+Restart the Agent after saving the configuration: call `get_supabase_capabilities`
+first to confirm the capability envelope, then `list_supabase_applications`
+(limit=1) to verify credentials, endpoint and project resolution end to end.
+
+Notes
+- Agent configuration fields differ across hosts (mcpServers / mcp, environment / env); follow each Agent's official documentation.
+- Inject AK/SK through environment variables; never commit secrets into configuration files.
+- Prefer stdio for local development and Streamable HTTP for remote access or shared servers.
+- Mutations are asynchronous after acceptance: track the job_id with `show_operation_job_status` / `wait_operation_job_complete` and verify business results by reading the resource back.
+
+
+## Examples
+
+### Cursor / Claude Desktop / Trae
+
+Fill the JSON configuration into the MCP client, add credentials, then use natural language:
+
+- "What Supabase application flavors can I create in this region?" → `plan_supabase_creation_arrangement` / `list_supabase_flavors_with_azs`
+- "Create a Supabase application with a new PostgreSQL instance" → `create_supabase_with_new_instance` (preview first, confirm to submit)
+- "Bind a public EIP to my application, traffic-billed" → `create_supabase_eip` + `bind_supabase_eip`
+- "Enable HTTPS — which certificates do I have?" → `list_ssl_certificates` + `change_supabase_ssl`
+- "The application is gone; clean up the leftover EIP and bucket" → `show_supabase_residuals` + `cleanup_supabase_residuals`
+- "Stop the managed instance to save cost" → `stop_supabase_managed_instance` (preview first, confirm to submit)
+
+### Workflow 1: create a reachable application from scratch
+
+1. Call `plan_supabase_creation_arrangement(manage_type, az_code, ...)` with
+   the managed-source decision and intents (including the `needs_storage`
+   answer) to get the end-to-end arrangement baseline: consolidated
+   three-module parameters, the two independent modules (public access via EIP
+   and SSL configuration), the OBS bucket plan,
+   and the step-numbered creation flow.
+2. Execute step by step per the arrangement: network ready (create the
+   defaults per `default_create` when recommended) -> storage ready
+   (`discover_supabase_storage` to decide reuse or new,
+   `create_supabase_new_obs` when creating) -> the local request file (root
+   password, storage credentials, and other secrets).
+3. Submit with the creation tool matching the managed source (security
+   groups are auto-created and injected by the tool — no manual
+   `security_group_id`): `create_supabase_with_new_instance(request_ref,
+   confirm=false)` for a new instance (recommended), or
+   `create_supabase_link_exist_instance(request_ref, confirm=false)` to
+   attach an existing one. Preview, show the redacted parameters to the
+   user, then submit identical parameters with `confirm=true` + `plan_id`.
+4. Track the returned workflow IDs with `show_supabase_creation_progress`
+   (or `show_operation_job_status` / bounded `wait_operation_job_complete`)
+   to a terminal state.
+5. Re-read `show_supabase_application`; if public access is not open, run
+   the Scenario 3 EIP provisioning and binding and sync `api_external_url`,
+   then deliver access information via `list_supabase_api_keys` +
+   `deliver_supabase_api_key`.
+
+### Workflow 2: open security-group ports for an application
+
+1. Preview and confirm `create_supabase_security_group` — a dedicated group
+   with a purpose description.
+2. Add the 8443 ingress rule (source CIDR) and the 5432 egress rule
+   (`direction='egress'`) with `add_supabase_security_group_rule`, each
+   previewed then confirmed.
+3. Re-read with `show_supabase_security_group` and verify direction and
+   port.
+4. To revoke, use `delete_supabase_security_group_rule` (after verifying
+   the group is not shared); retire the whole group with
+   `delete_supabase_security_group` (after verifying no instance/NIC
+   references).
+
+Every write may execute asynchronously. A successful MCP call means the
+cloud API accepted the request, not that the change has completed.
+
 
 ## Business scenarios
 
@@ -493,350 +877,6 @@ auto-created groups become unbound residuals).
 `delete_supabase_obs`, `clean_supabase_obs_ws`,
 `delete_supabase_security_group` (scenario 5 supplement).
 
-## Available tools
-
-Every write tool runs a two-phase confirmation: a preview returns the changes
-and a plan identifier first, and only an explicit confirmation submits. Tools
-that carry passwords or credentials accept no plaintext — secrets are
-pre-provisioned into a local request file and referenced by alias.
-
-| Tool | Scenario | Risk | API doc |
-|---|---|---|---|
-| `get_supabase_capabilities` | Service capability and scope declaration | READ | - |
-| `list_supabase_applications` | Browse applications with filters | READ | [ListSupabaseApplications](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplications) |
-| `show_supabase_application` | Application details and access materials | READ | [ShowSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplication) |
-| `list_supabase_api_keys` | Key metadata, never values | READ | [ListSupabaseApplicationApiKeys](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationApiKeys) |
-| `reset_supabase_api_key` | Reset a key for rotation | DANGEROUS | [ResetSupabaseApplicationApiKey](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ResetSupabaseApplicationApiKey) |
-| `deliver_supabase_api_key` | Deliver key to protected local file | DANGEROUS | [ShowSupabaseApplicationApiKeyValue](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplicationApiKeyValue) |
-| `show_supabase_auth_config` | Auth configuration baseline | READ | [ShowSupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ShowSupabaseApplicationAuthConfig) |
-| `update_supabase_auth_flags` | Toggle sign-up and anonymous access | WRITE | [ModifySupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationAuthConfig) |
-| `update_supabase_auth_config` | Email/GitHub login and templates | WRITE | [ModifySupabaseApplicationAuthConfig](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationAuthConfig) |
-| `update_supabase_storage` | Attach or rotate OBS storage | WRITE | [ModifySupabaseApplicationStorage](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationStorage) |
-| `discover_supabase_storage` | OBS options and credential checks | READ | `KooCLI OBS ls` |
-| `discover_supabase_create_basic_options` | App basics with grouped flavors | READ | [ListSupabaseApplicationFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationFlavors) |
-| `plan_supabase_creation_arrangement` | End-to-end creation arrangement baseline | READ | live composite (read-only queries of the three discovery tools) |
-| `list_supabase_flavors_with_azs` | App flavors and AZ availability | READ | [ListSupabaseApplicationFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseApplicationFlavors) |
-| `list_supabase_manageable_instances` | Attachable PostgreSQL instances | READ | [ListSupabaseManageableInstances](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSupabaseManageableInstances) |
-| `list_db_instance_engine_versions` | Managed-instance engine versions | READ | [ListDatastores](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListDatastores) |
-| `list_db_instance_flavors_with_azs` | Instance flavors and AZ status | READ | [ListFlavors](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListFlavors) |
-| `list_db_instance_storage_types` | Disk types and compatibility | READ | [ListStorageTypes](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListStorageTypes) |
-| `discover_db_instance_for_create` | Instance discovery with grouped flavors | READ | composite query (ListDatastores/ListFlavors/ListStorageTypes) + ListManageableInstances |
-| `discover_network_for_create` | Network placement and group specs | READ | [ListVpcs](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListVpcs) + [ListSubnets](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListSubnets) |
-| `create_supabase_with_new_instance` | Create with new instance (recommended) | WRITE | [CreateSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=CreateSupabaseApplication) |
-| `create_supabase_link_exist_instance` | Create by attaching an instance | WRITE | [CreateSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=CreateSupabaseApplication) |
-| `delete_supabase_application` | Delete app; instance choice required | DANGEROUS | [DeleteSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=DeleteSupabaseApplication) |
-| `delete_supabase_managed_instance` | Remove the managed instance alone | DANGEROUS | [DeleteInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=DeleteInstance) |
-| `delete_supabase_eip` | Delete the EIP, post-deletion cleanup | DANGEROUS | [DeletePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=DeletePublicip) (KooCLI) |
-| `clean_supabase_obs_ws` | Empty and delete the application-ID folder at the bucket root | DANGEROUS | KooCLI `hcloud OBS rm` (folder-level, emptied then removed) |
-| `delete_supabase_obs` | Delete the OBS bucket | DANGEROUS | KooCLI `hcloud OBS rm` (bucket) |
-| `show_supabase_residuals` | Residual inventory (ledger + live checks, scenario 7 entry) | READ | ledger + EIP/OBS/VPC/RDS reads |
-| `cleanup_supabase_residuals` | One-click cleanup of four residual categories (mandatory booleans) | DANGEROUS | ledger + EIP/OBS/VPC deletions |
-| `start_supabase_application` | Start a stopped application | DANGEROUS | [StartSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartSupabaseApplication) |
-| `stop_supabase_application` | Stop app; instance keeps billing | DANGEROUS | [StopSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StopSupabaseApplication) |
-| `restart_supabase_application` | Restart a running application | DANGEROUS | [RestartSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=RestartSupabaseApplication) |
-| `show_supabase_managed_instance` | Managed-instance detail and status | READ | [ListSimplifiedInstances](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListSimplifiedInstances) |
-| `stop_supabase_managed_instance` | Stop instance; VM stops billing | DANGEROUS | [StopInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StopInstance) |
-| `start_supabase_managed_instance` | Start a shutdown instance | DANGEROUS | [StartupInstance](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartupInstance) |
-| `restart_supabase_managed_instance` | Restart instance; off-peak advised | DANGEROUS | [StartInstanceRestartAction](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartInstanceRestartAction) |
-| `get_supabase_order` | Order status, amount, and items | READ | [ShowCustomerOrderDetails](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=ShowCustomerOrderDetails) |
-| `pay_supabase_order` | Pay pending order after verification | DANGEROUS | [PayOrders](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=PayOrders) |
-| `cancel_supabase_order` | Cancel an unpaid order | DANGEROUS | [CancelCustomerOrder](https://console.huaweicloud.com/apiexplorer/#/openapi/BSS/doc?api=CancelCustomerOrder) |
-| `change_supabase_ssl` | Enable or disable SSL | WRITE | [SwitchSupabaseApplicationSsl](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationSsl) |
-| `plan_supabase_ssl` | SSL switch planning | READ | - |
-| `list_ssl_certificates` | Inventory existing SSL certificates | READ | - |
-| `purchase_supabase_ssl_cert` | Two-phase certificate purchase | DANGEROUS | - |
-| `create_supabase_eip` | Idle-first EIP provisioning | WRITE | [CreatePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=CreatePublicip) |
-| `bind_supabase_eip` | First-time EIP binding (application-level public-eip) | WRITE | [SwitchSupabaseApplicationEipBind](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationEipBind) |
-| `create_supabase_new_obs` | Create a private OBS bucket | WRITE | `KooCLI OBS mb` |
-| `change_supabase_eip` | Bind or unbind EIP | WRITE | [SwitchSupabaseApplicationEipBind](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SwitchSupabaseApplicationEipBind) |
-| `change_supabase_application_password` | Change app login password only | DANGEROUS | [ModifySupabaseApplicationPassword](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ModifySupabaseApplicationPassword) |
-| `list_supabase_security_groups` | Browse security groups | READ | [ListSecurityGroups](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ListSecurityGroups) |
-| `show_supabase_security_group` | Group details and rules | READ | [ShowSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=ShowSecurityGroup) |
-| `create_supabase_security_group` | Create tagged dedicated group | WRITE | [CreateSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=CreateSecurityGroup) |
-| `add_supabase_security_group_rule` | Add ingress/egress rules | DANGEROUS | [CreateSecurityGroupRule](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=CreateSecurityGroupRule) |
-| `delete_supabase_security_group_rule` | Delete a rule | DANGEROUS | [DeleteSecurityGroupRule](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=DeleteSecurityGroupRule) |
-| `delete_supabase_security_group` | Tag-gated group deletion | DANGEROUS | [DeleteSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/VPC/doc?api=DeleteSecurityGroup) |
-| `change_supabase_security_group` | Rebind groups; full replacement | DANGEROUS | [SetSecurityGroup](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=SetSecurityGroup) |
-| `show_operation_job_status` | Query async job status | READ | [ListJobInfo](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListJobInfo) |
-| `show_supabase_creation_progress` | Track creation phases | READ | - |
-| `wait_operation_job_complete` | Bounded wait to terminal state | READ | [ListJobInfo](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=ListJobInfo) |
-
-The full API reference is at the
-[Huawei Cloud RDS API docs](https://support.huaweicloud.com/api-rds/rds_01_0002.html);
-some Supabase APIs are newer than the published catalog — when API Explorer
-lacks one, this server's actual behavior is authoritative.
-
-## Usage guide
-
-Starting, stopping, and restarting an application are asynchronous
-operations: once accepted with a `job_id`, track it to a terminal state with
-`show_operation_job_status` and re-read the application; stopping does not
-stop the managed instance (it keeps billing) and starting does not
-start the instance; restarting briefly interrupts the service — prefer
-off-peak windows.
-
-Stopping and restarting the managed instance are asynchronous operations as
-well, tracked to a terminal state via `show_operation_job_status` and re-read
-via `show_supabase_managed_instance`: the target instance is strictly
-resolved from the application's `managed_instance` field (a bare
-`instance_id` is never accepted, preventing operations on standalone database
-instances); only pay-per-use instances on ultra-high-IO/SSD cloud disk/ESSD
-storage can be stopped (dedicated clouds unsupported) — the VM stops billing
-while EIP/storage/backup keep billing, and a default fifteen-day stop
-auto-starts in the maintenance window if not started within fifteen days;
-stopping the primary instance also stops its read replicas, and restarting
-acts on them likewise; the instance is unavailable while stopped or
-restarting, application features are affected (the application keeps failing
-requests), and a start may fail on insufficient resources. **Start the
-instance first, then the application** — starting the application does not
-pull the managed instance up automatically.
-
-### Prerequisites
-
-1. Python 3.10+ and [uv](https://docs.astral.sh/uv/).
-2. Huawei Cloud credentials with the minimal required permissions
-   (see [Permission recommendations](#permission-recommendations)).
-3. For security-group tools: KooCLI installed locally with the privacy
-   agreement accepted (see [KooCLI integration](#koocli-integration)).
-
-### Installation
-
-**Run from a checkout (recommended):**
-
-```bash
-cd server/mcp_huaweicloud_rds_supabase_mgr
-uv sync
-uv run mcp-huaweicloud-rds-supabase-mgr
-```
-
-Pin it locally with `uv tool install ./server/mcp_huaweicloud_rds_supabase_mgr`
-(re-run with `--reinstall` to update).
-
-**Clone for development:**
-
-```bash
-git clone https://github.com/huaweicloud/rds-supabase-fullstack.git
-cd rds-supabase-fullstack/server/mcp_huaweicloud_rds_supabase_mgr
-uv sync
-uv run mcp-huaweicloud-rds-supabase-mgr          # stdio (default)
-uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http
-```
-
-`mcp-huaweicloud-rds-supabase-mgr` is the canonical entry (it
-`mcp-huaweicloud-rds-supabase-mgr` is the single entry point (matching the distribution name).
-
-### Diagnostics CLI
-
-```bash
-uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics check       # config and dependency check only
-uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics offline     # offline stdio self-check
-# Auto-discover project and candidate RDS endpoints from credentials (REST token or AK/SK):
-uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover
-uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics discover --probe   # add read-only reachability probing
-# Real read-only checks, only in an authorized test environment:
-uv run python -m mcp_huaweicloud_rds_supabase_mgr.diagnostics readonly --allow-cloud-read
-```
-
-`discover` queries IAM for the project list and derives candidate endpoints
-per region, listing `suggested_env` for selection; an explicitly configured
-`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` wins. Reachability does not imply permissions or
-production acceptance. The diagnostics CLI submits no cloud writes and its
-summaries contain no resource values or credentials.
-
-## Configuration
-
-### Environment variables
-
-Credentials are always injected through Huawei Cloud SDK Core signing:
-`HUAWEICLOUD_ACCESS_KEY` and `HUAWEICLOUD_SECRET_KEY` (optional STS
-`HUAWEICLOUD_SECURITY_TOKEN`). Credentials are injected by a trusted host
-environment, never as tool parameters.
-
-| Variable | Required | Description | Default |
-|---|---|---|---|
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` | no | Native RDS HTTPS origin (no path/query/userinfo; not the Console or a /rest proxy). When absent, derived from `HUAWEICLOUD_REGION` as `https://rds.<region>.myhuaweicloud.com`; also derivable via `diagnostics discover` | derived per region |
-| `HUAWEICLOUD_PROJECT_ID` | no | Target project ID; discovered via IAM from `HUAWEICLOUD_REGION` when absent (AK/SK with project-list permission required; sub-project accounts should set it explicitly) | IAM discovery |
-| `HUAWEICLOUD_ACCESS_KEY` | yes | Account AK | - |
-| `HUAWEICLOUD_SECRET_KEY` | yes | Account SK | - |
-| `HUAWEICLOUD_SECURITY_TOKEN` | no | STS temporary-credential token | - |
-| `HUAWEICLOUD_REGION` | no | Region: shared by the security-group tools and RDS endpoint derivation; sub-project resolution stays with the hcloud profile | - |
-| `HCLOUD_BIN` | no | Explicit KooCLI binary path override | auto-located |
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES` | no | Cloud-write switch; must be `true` for cloud writes | `false` |
-| `HUAWEICLOUD_MCP_READ_ONLY` | no | `true` intercepts all WRITE/DANGEROUS tools | `false` |
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE` | no | Local execution-record (SQLite) path; keep one record across restarts | user state dir |
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE` | no | Local sensitive-request reference registry (operator-provisioned) | - |
-| `REQUESTS_CA_BUNDLE` | no | Custom trusted CA bundle (PEM file) | - |
-| `HUAWEICLOUD_MCP_PROTECTED_IDS` | no | Guardrail: protected resource IDs (comma-separated, hit = block) | empty |
-| `HUAWEICLOUD_MCP_PROTECTED_NAMES` | no | Guardrail: protected resource names (comma-separated, hit = block) | empty |
-| `HUAWEICLOUD_MCP_PROTECTED_TAGS` | no | Guardrail: protected tags (comma-separated `k` or `k=v`) | empty |
-| `HUAWEICLOUD_MCP_GUARDRAILS_CONFIG` | no | Path to a `guardrails.yaml` rules file | empty |
-| `HUAWEICLOUD_MCP_AUDIT_FILE` | no | Audit JSONL file path (audit always on; defaults to stderr) | empty |
-| `MCP_SERVER_PORT` | no | streamable-http port | `8000` |
-| `MCP_SERVER_HOST` | no | streamable-http bind address | `0.0.0.0` |
-
-### Safety guardrails
-
-Every write tool runs a preview/confirm two-phase flow: `confirm=false`
-persists a ten-minute plan and returns a `plan_id`; confirmation resubmits
-identical parameters with `confirm=true` + `plan_id`. Any change to
-parameters, project, endpoint, or credentials requires a fresh preview. The
-SQLite execution record (`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE`) registers every plan and
-execution state: on a timeout or unknown outcome, verify directly against
-the operation task and the target resource; no submitted plan may be
-resubmitted, preventing double execution.
-
-Passwords and credentials for SMTP, GitHub, and OBS never enter conversation;
-the operator pre-provisions them into the local request registry
-(`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE`) and tools reference them by alias only,
-accepting no plaintext. The cloud-write switch (`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES`,
-default off) and the read-only interception (`HUAWEICLOUD_MCP_READ_ONLY`)
-act independently, and neither can be modified by the agent itself. A
-`completed` job means the cloud API accepted the request only; re-read the
-resource to confirm the business outcome.
-
-Protection lists are configured via `HUAWEICLOUD_MCP_PROTECTED_*`
-environment variables or `guardrails.yaml`, matching by tool name, risk
-level, resource ID, name regex, or tag with block/confirm/warn actions.
-Guardrails match at the parameter level: protected attributes that exist
-only on the cloud side and never appear in tool arguments cannot match —
-configure the protection lists proactively.
-
-Example `guardrails.yaml`:
-
-```yaml
-version: 1
-rules:
-  - id: protect-prod-supabase
-    match:
-      tools: ["delete_supabase_application"]
-      risks: [DANGEROUS]
-      resources:
-        name_patterns: ["^prod-"]
-    action: block
-    message: Production Supabase applications are protected; contact ops.
-```
-
-### KooCLI integration
-
-The six VPC security-group tools (list/detail, create group, add/remove rules,
-delete group) already embed the KooCLI capability and work out of the box:
-the native RDS origin does not proxy the VPC API, so the tools call the VPC
-v3 operations through the local KooCLI (`hcloud`) internally, with credential
-injection, result parsing, preview confirmation, origin tagging, and
-wrong-deletion protection. Changing which security groups a target binds
-goes through `change_supabase_security_group` (the RDS SetSecurityGroup API,
-not via KooCLI): multiple groups with full-list replacement semantics — the
-given list is the final list, unlisted groups are detached, keep-needed
-groups must be listed, and a missing 8443/5432 allowance after replacement
-makes the application unreachable; rule add/remove within a group stays
-with the existing rule tools. Principle: prefer these tools; fall back to raw
-KooCLI commands only where they do not cover the need.
-
-| Scenario | Use |
-|---|---|
-| Every routine security-group operation (list/detail, create group, add/remove rules, delete group, rebind groups) | This service's tools |
-| Opening 0.0.0.0/0 world-wide ingress (tools refuse by design; requires explicit user confirmation) | Raw KooCLI commands |
-| Edge operations the tools deliberately do not support (e.g. address-group management) | Raw KooCLI commands |
-
-Operations-troubleshooting notes:
-
-- **Prerequisite**: hcloud installed locally with its first-run privacy agreement accepted.
-- **Binary location**: `HCLOUD_BIN` environment variable → fixed install
-  directories → PATH, re-resolved on every call; no session restart needed
-  after installation.
-- **Credential injection**: injected per command only when both
-  `HUAWEICLOUD_ACCESS_KEY` and `HUAWEICLOUD_SECRET_KEY` are set; otherwise
-  the hcloud profile is used. REST token mode requires a local hcloud
-  profile (`hcloud configure init`), or these tools report missing
-  credentials.
-- **Region and project**: region comes from `HUAWEICLOUD_REGION`; the
-  project is resolved by KooCLI as the region default project — sub-project
-  accounts must configure `--cli-project-id` in the hcloud profile.
-- **Error passthrough**: VPC backend error_code/error_msg/request_id pass
-  through verbatim; an unaccepted privacy agreement, a missing binary, and
-  timeouts each map to a dedicated error code with remediation guidance.
-- **Origin tagging**: every created group is auto-tagged AUTO_CREATE=true
-  and USE_FOR=Supabase; whole-group deletion verifies the tag pair and
-  rejects every group not created by this flow.
-
-## Running with UVX
-
-UVX stdio configuration for AgentArts and other clients:
-
-```json
-{
-  "mcpServers": {
-    "rds-supabase-mgr-mcp": {
-      "command": "uv",
-      "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
-               "run", "mcp-huaweicloud-rds-supabase-mgr"],
-      "env": {
-        "HUAWEICLOUD_ACCESS_KEY": "<AK>",
-        "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<region>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false"
-      }
-    }
-  }
-}
-```
-
-AgentArts supports stdio and Streamable HTTP. Remote mode startup:
-
-```bash
-mcp-huaweicloud-rds-supabase-mgr -t streamable-http
-```
-
-It listens on `0.0.0.0:8000` by default with the endpoint at `/mcp`; front it
-with HTTPS and client authentication in production. For installation options see
-[Installation](#installation).
-
-## Examples
-
-### Workflow 1: create a reachable application from scratch
-
-1. Call `plan_supabase_creation_arrangement(manage_type, az_code, ...)` with
-   the managed-source decision and intents (including the `needs_storage`
-   answer) to get the end-to-end arrangement baseline: consolidated
-   three-module parameters, the two independent modules (public access via EIP
-   and SSL configuration), the OBS bucket plan,
-   and the step-numbered creation flow.
-2. Execute step by step per the arrangement: network ready (create the
-   defaults per `default_create` when recommended) -> storage ready
-   (`discover_supabase_storage` to decide reuse or new,
-   `create_supabase_new_obs` when creating) -> the local request file (root
-   password, storage credentials, and other secrets).
-3. Submit with the creation tool matching the managed source (security
-   groups are auto-created and injected by the tool — no manual
-   `security_group_id`): `create_supabase_with_new_instance(request_ref,
-   confirm=false)` for a new instance (recommended), or
-   `create_supabase_link_exist_instance(request_ref, confirm=false)` to
-   attach an existing one. Preview, show the redacted parameters to the
-   user, then submit identical parameters with `confirm=true` + `plan_id`.
-4. Track the returned workflow IDs with `show_supabase_creation_progress`
-   (or `show_operation_job_status` / bounded `wait_operation_job_complete`)
-   to a terminal state.
-5. Re-read `show_supabase_application`; if public access is not open, run
-   the Scenario 3 EIP provisioning and binding and sync `api_external_url`,
-   then deliver access information via `list_supabase_api_keys` +
-   `deliver_supabase_api_key`.
-
-### Workflow 2: open security-group ports for an application
-
-1. Preview and confirm `create_supabase_security_group` — a dedicated group
-   with a purpose description.
-2. Add the 8443 ingress rule (source CIDR) and the 5432 egress rule
-   (`direction='egress'`) with `add_supabase_security_group_rule`, each
-   previewed then confirmed.
-3. Re-read with `show_supabase_security_group` and verify direction and
-   port.
-4. To revoke, use `delete_supabase_security_group_rule` (after verifying
-   the group is not shared); retire the whole group with
-   `delete_supabase_security_group` (after verifying no instance/NIC
-   references).
-
-Every write may execute asynchronously. A successful MCP call means the
-cloud API accepted the request, not that the change has completed.
 
 ## Client compatibility
 
@@ -849,6 +889,7 @@ cloud API accepted the request, not that the change has completed.
 | Remote mode | Streamable HTTP | `mcp-huaweicloud-rds-supabase-mgr -t streamable-http`, endpoint `/mcp`; front it with HTTPS and authentication in production |
 
 No legacy SSE transport is provided.
+
 
 ## Permission recommendations
 
@@ -864,6 +905,7 @@ No legacy SSE transport is provided.
 - Never configure long-lived administrator credentials to an MCP client for
   convenience; prefer temporary security credentials in production.
 
+
 ## Development, testing, and release
 
 ```bash
@@ -878,12 +920,14 @@ billable resources, always clean up on failure paths and confirm deletion
 jobs reach a terminal state. Before release, check wheel metadata, a fresh
 Python 3.10 installation, and the MCP tool list.
 
+
 ## Contributing and support
 
 Contribution workflow, security reporting, and version history live in the
 repository-root `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md`. Use
 GitHub Issues for general questions; credential leaks and security issues
 must never be filed in public issues.
+
 
 ## Further documentation
 
@@ -898,6 +942,7 @@ must never be filed in public issues.
   reference mechanism
 - [SDK mode](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/SDK.md), [migration notes](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/MIGRATION.md)
 - [docs/legacy/](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase_mgr/docs/legacy/) — archived offline Windows delivery process
+
 
 ## License
 

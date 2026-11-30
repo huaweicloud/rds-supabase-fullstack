@@ -13,7 +13,6 @@ instances/{instance_id}/public-ip) that no application ID could ever address.
 """
 
 import ipaddress
-import os
 
 from huaweicloud_mcp_core.errors import McpToolError
 
@@ -132,11 +131,6 @@ class EipBindService:
                 "warnings": warnings,
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         # Fresh read + guards immediately before submission, still before the claim.
         target = await self._read_target(application_id)
         self._assert_bindable(target)

@@ -60,7 +60,6 @@ class CleanupTestsBase(unittest.IsolatedAsyncioTestCase):
         self.env = patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         )
@@ -145,16 +144,6 @@ class DeleteEipTests(CleanupTestsBase):
         with self.assertRaises(RecoveryError):
             await self.service.delete_eip(EIP_ID, None, True, preview["plan_id"])
         self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "unknown")
-
-    async def test_readonly_gate_blocks(self):
-        preview = await self.service.delete_eip(EIP_ID)
-        with (
-            patch.dict(os.environ, {"HUAWEICLOUD_MCP_READ_ONLY": "true"}),
-            self.assertRaises(McpToolError) as ctx,
-        ):
-            await self.service.delete_eip(EIP_ID, None, True, preview["plan_id"])
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        self.assertEqual(self.koocli.api_calls, [])
 
     async def test_invalid_uuid_rejected(self):
         with self.assertRaises(McpToolError) as ctx:

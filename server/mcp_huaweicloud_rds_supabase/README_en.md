@@ -1,18 +1,11 @@
-# Huawei Cloud RDS Supabase MCP Server
+# RDS Supabase Data MCP Server
 
-[中文说明](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/README_zh.md)
-
-Data-plane MCP server for Huawei Cloud RDS Supabase — a cloud-managed,
-self-hosted Supabase deployment whose database is an RDS PostgreSQL instance
-reached through the Kong gateway (PostgREST RPC). It gives AI assistants safe
-in-database operations: SQL execution via a hardened RPC function, schema
-inspection, auth-user management, storage configuration and security checks,
-behind three-tier risk guardrails.
+> **Language:** English | [中文](./README.md)
 
 ## Version
 
 Current version: 0.1.0; Python 3.10+; MCP Python SDK 2.x; transports: stdio and
-Streamable HTTP; license: Apache-2.0 (see repository NOTICE for the MIT
+Streamable HTTP; license: MIT (see repository NOTICE for the upstream
 derivation chain of the upstream TypeScript project).
 
 ## Overview
@@ -25,8 +18,102 @@ mode, protection lists, structured audit), and a hardened in-database
 shapes and error messages are kept identical to the upstream TypeScript
 server; the adaptation adds the platform guardrail layer on top.
 
-## Installation
 
+## Category
+
+Database / self-hosted Supabase on managed PostgreSQL / operations automation.
+
+## Features
+
+- 38 tools across six families — database, project, auth users, storage,
+  platform and inspection — with stable names, parameters, defaults, return
+  shapes and error messages.
+- SQL execution over the Kong gateway via the hardened `execute_sql` RPC
+  (service-role key) with an in-database `read_only` statement whitelist;
+  direct database connections are not supported.
+- Shared-core guardrails: risk lanes per tool, read-only mode, guardrail rules
+  (block / confirm / warn), protected lists, JSONL audit, output masking.
+- Tools-config whitelist (`{"enabledTools": [...]}`) with upstream fallback
+  semantics.
+- Startup probe of the `execute_sql` function (deploy `sql/mcp-execute-sql.sql`
+  once via the management console).
+- Dual transport (stdio and Streamable HTTP) with the standard runner.
+
+
+## Available Tools
+
+| Tool | Scenario | Risk | API docs |
+|---|---|---|---|
+| `list_tables` | List accessible tables grouped by schema | READ | [Supabase REST API](https://supabase.com/docs/reference/api/introduction) |
+| `list_extensions` | List installed PostgreSQL extensions | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
+| `execute_sql` | Run arbitrary SQL via the hardened RPC (service-role key); deploys init.sql migration batches and their companion cleanup scripts (deletion scenarios, on user request) | WRITE | [Supabase RPC channel](https://supabase.com/docs/reference/api/introduction) |
+| `get_database_connections` | Active client backends from pg_stat_activity | READ | [pg_stat_activity](https://www.postgresql.org/docs/current/monitoring-stats.html) |
+| `get_database_stats` | pg_stat_database + pg_stat_bgwriter snapshot | READ | [pg_stat_database](https://www.postgresql.org/docs/current/monitoring-stats.html) |
+| `get_project_url` | Return the configured Supabase project URL | READ | [Supabase API](https://supabase.com/docs/reference/api/introduction) |
+| `generate_typescript_types` | Generate TS types via the Supabase CLI | WRITE | [Supabase CLI](https://supabase.com/docs/reference/cli/introduction) |
+| `rebuild_hooks` | Restart the pg_net worker | WRITE | [Supabase API](https://supabase.com/docs/reference/api/introduction) |
+| `verify_jwt_secret` | Check whether the JWT secret is configured | READ | [GoTrue / JWT](https://supabase.com/docs/reference/api/introduction) |
+| `list_auth_users` | List auth users via the auth admin API | READ | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
+| `get_auth_user` | Fetch one auth user by ID (auth admin API) | READ | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
+| `delete_auth_user` | Delete an auth user by ID (auth admin API) | WRITE | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
+| `create_auth_user` | Create an auth user (auth admin API, hashing by GoTrue) | WRITE | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
+| `update_auth_user` | Update auth user fields (auth admin API) | WRITE | [GoTrue Admin API](https://supabase.com/docs/reference/api/introduction) |
+| `list_storage_buckets` | List storage buckets (direct-connection channel, unavailable in this deployment) | READ | [Storage API](https://supabase.com/docs/reference/api/introduction) |
+| `list_storage_objects` | List objects in a bucket with prefix filter | READ | [Storage API](https://supabase.com/docs/reference/api/introduction) |
+| `list_realtime_publications` | List publications (direct-connection channel, unavailable in this deployment) | READ | [Realtime](https://supabase.com/docs/reference/api/introduction) |
+| `list_cron_jobs` | List pg_cron jobs (empty when not installed) | READ | [pg_cron](https://github.com/citusdata/pg_cron) |
+| `list_vector_indexes` | List ivfflat / hnsw indexes | READ | [pgvector](https://github.com/pgvector/pgvector) |
+| `get_logs` | Service logs (analytics → CSV → none cascade) | READ | [Supabase API](https://supabase.com/docs/reference/api/introduction) |
+| `get_advisors` | Security / performance advisory checks | READ | [Supabase advisors](https://supabase.com/docs/reference/api/introduction) |
+| `get_storage_config` | Storage bucket configuration | READ | [Storage API](https://supabase.com/docs/reference/api/introduction) |
+| `update_storage_config` | Update bucket limits / MIME types / visibility | WRITE | [Storage API](https://supabase.com/docs/reference/api/introduction) |
+| `list_table_columns` | Column metadata for a table | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
+| `list_indexes` | Indexes with definitions and sizes | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
+| `list_constraints` | PK / FK / UNIQUE / CHECK / EXCLUDE constraints | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
+| `list_foreign_keys` | Foreign-key relationships | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
+| `list_rls_policies` | Row Level Security policies | READ | [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) |
+| `list_triggers` | Table triggers | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
+| `list_database_functions` | User-defined functions | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
+| `get_function_definition` | Full source of a database function | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
+| `get_trigger_definition` | Full definition of a trigger | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
+| `get_rls_status` | RLS enablement status per table | READ | [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) |
+| `list_available_extensions` | Extensions available for installation | READ | [PostgreSQL catalogs](https://www.postgresql.org/docs/current/catalogs.html) |
+| `get_cron_job_history` | pg_cron job execution history | READ | [pg_cron](https://github.com/citusdata/pg_cron) |
+| `get_index_stats` | Usage statistics for one index | READ | [pg_stat_user_indexes](https://www.postgresql.org/docs/current/monitoring-stats.html) |
+| `get_vector_index_stats` | Usage statistics for vector indexes | READ | [pgvector](https://github.com/pgvector/pgvector) |
+| `explain_query` | EXPLAIN a query with optional ANALYZE | READ | [EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html) |
+
+Seven tools mutate state (`WRITE`): `execute_sql`,
+`generate_typescript_types`, `rebuild_hooks`, `delete_auth_user`,
+`create_auth_user`, `update_auth_user` and `update_storage_config`. Upstream
+tools carry no `confirm` parameter, so no tool is classified DANGEROUS — the
+default behaviour stays identical to the TypeScript server. Operators who
+want explicit confirmation can add a `confirm` guardrail rule (see
+Configuration) without changing tool signatures.
+
+
+### execute_sql channel and the hardened function
+
+`execute_sql` calls the `public.execute_sql(query, read_only)` RPC with the
+service-role key — the only supported SQL channel. The repo ships the hardened
+function definition at `sql/mcp-execute-sql.sql` (service_role-only access,
+in-database `read_only` statement whitelist, first-keyword dispatch, grants
+restricted to service_role). Deploy it once through the cloud management
+console (for example the postgres-meta `/pg/query` channel); the server probes
+for it at startup and logs a warning until it is deployed.
+
+
+## Usage Guide
+
+### Prerequisites
+
+- Python 3.10+ and [uv](https://docs.astral.sh/uv/)
+- A running RDS Supabase (or self-hosted Supabase) instance
+- An anon key plus a service-role key (SQL channel + auth admin API);
+  direct database connections are not supported
+
+
+### Installation
 Published on PyPI — one command runs it (no checkout, no pip):
 
 ```bash
@@ -48,7 +135,8 @@ uv sync --frozen
 uv run mcp-huaweicloud-rds-supabase
 ```
 
-## Quick start
+
+### Quick start
 
 ```bash
 # Read-only mode against a running instance.
@@ -121,105 +209,6 @@ Filled example (SSL disabled, EIP `123.60.101.251`, port `8443`):
 }
 ```
 
-## Category
-
-Database / self-hosted Supabase on managed PostgreSQL / operations automation.
-
-## Features
-
-- 38 tools across six families — database, project, auth users, storage,
-  platform and inspection — with stable names, parameters, defaults, return
-  shapes and error messages.
-- SQL execution over the Kong gateway via the hardened `execute_sql` RPC
-  (service-role key) with an in-database `read_only` statement whitelist;
-  direct database connections are not supported.
-- Shared-core guardrails: risk lanes per tool, read-only mode, guardrail rules
-  (block / confirm / warn), protected lists, JSONL audit, output masking.
-- Tools-config whitelist (`{"enabledTools": [...]}`) with upstream fallback
-  semantics.
-- Startup probe of the `execute_sql` function (deploy `sql/mcp-execute-sql.sql`
-  once via the management console).
-- Dual transport (stdio and Streamable HTTP) with the standard runner.
-
-## Available Tools
-
-| Tool | Purpose | Risk |
-|---|---|---|
-| `list_tables` | List accessible tables grouped by schema | READ |
-| `list_extensions` | List installed PostgreSQL extensions | READ |
-| `execute_sql` | Run arbitrary SQL via the hardened RPC (service-role key); deploys init.sql migration batches and their companion cleanup scripts (deletion scenarios, on user request) | WRITE |
-| `get_database_connections` | Active client backends from pg_stat_activity | READ |
-| `get_database_stats` | pg_stat_database + pg_stat_bgwriter snapshot | READ |
-| `get_project_url` | Return the configured Supabase project URL | READ |
-| `generate_typescript_types` | Generate TS types via the Supabase CLI | WRITE |
-| `rebuild_hooks` | Restart the pg_net worker | WRITE |
-| `verify_jwt_secret` | Check whether the JWT secret is configured | READ |
-| `list_auth_users` | List auth users via the auth admin API | READ |
-| `get_auth_user` | Fetch one auth user by ID (auth admin API) | READ |
-| `delete_auth_user` | Delete an auth user by ID (auth admin API) | WRITE |
-| `create_auth_user` | Create an auth user (auth admin API, hashing by GoTrue) | WRITE |
-| `update_auth_user` | Update auth user fields (auth admin API) | WRITE |
-| `list_storage_buckets` | List storage buckets (direct-connection channel, unavailable in this deployment) | READ |
-| `list_storage_objects` | List objects in a bucket with prefix filter | READ |
-| `list_realtime_publications` | List publications (direct-connection channel, unavailable in this deployment) | READ |
-| `list_cron_jobs` | List pg_cron jobs (empty when not installed) | READ |
-| `list_vector_indexes` | List ivfflat / hnsw indexes | READ |
-| `get_logs` | Service logs (analytics → CSV → none cascade) | READ |
-| `get_advisors` | Security / performance advisory checks | READ |
-| `get_storage_config` | Storage bucket configuration | READ |
-| `update_storage_config` | Update bucket limits / MIME types / visibility | WRITE |
-| `list_table_columns` | Column metadata for a table | READ |
-| `list_indexes` | Indexes with definitions and sizes | READ |
-| `list_constraints` | PK / FK / UNIQUE / CHECK / EXCLUDE constraints | READ |
-| `list_foreign_keys` | Foreign-key relationships | READ |
-| `list_rls_policies` | Row Level Security policies | READ |
-| `list_triggers` | Table triggers | READ |
-| `list_database_functions` | User-defined functions | READ |
-| `get_function_definition` | Full source of a database function | READ |
-| `get_trigger_definition` | Full definition of a trigger | READ |
-| `get_rls_status` | RLS enablement status per table | READ |
-| `list_available_extensions` | Extensions available for installation | READ |
-| `get_cron_job_history` | pg_cron job execution history | READ |
-| `get_index_stats` | Usage statistics for one index | READ |
-| `get_vector_index_stats` | Usage statistics for vector indexes | READ |
-| `explain_query` | EXPLAIN a query with optional ANALYZE | READ |
-
-Seven tools mutate state (`WRITE`): `execute_sql`,
-`generate_typescript_types`, `rebuild_hooks`, `delete_auth_user`,
-`create_auth_user`, `update_auth_user` and `update_storage_config`. Upstream
-tools carry no `confirm` parameter, so no tool is classified DANGEROUS — the
-default behaviour stays identical to the TypeScript server. Operators who
-want explicit confirmation can add a `confirm` guardrail rule (see
-Configuration) without changing tool signatures.
-
-### execute_sql channel and the hardened function
-
-`execute_sql` calls the `public.execute_sql(query, read_only)` RPC with the
-service-role key — the only supported SQL channel. The repo ships the hardened
-function definition at `sql/mcp-execute-sql.sql` (service_role-only access,
-in-database `read_only` statement whitelist, first-keyword dispatch, grants
-restricted to service_role). Deploy it once through the cloud management
-console (for example the postgres-meta `/pg/query` channel); the server probes
-for it at startup and logs a warning until it is deployed.
-
-## Usage Guide
-
-### Prerequisites
-
-- Python 3.10+ and [uv](https://docs.astral.sh/uv/)
-- A running RDS Supabase (or self-hosted Supabase) instance
-- An anon key plus a service-role key (SQL channel + auth admin API);
-  direct database connections are not supported
-
-### Installation
-
-```bash
-# from a checkout
-uv run mcp-huaweicloud-rds-supabase
-
-# pip from a checkout
-pip install ./server/mcp_huaweicloud_rds_supabase
-```
 
 ## Configuration
 
@@ -259,18 +248,68 @@ rules:
       tools: ["execute_sql"]
 ```
 
-## Run with UVX
+
+### Running
+
+#### Method 1: run with the stdio protocol (recommended for local use)
+
+The Agent spawns the local process directly. Once the package is published, uvx
+resolves it; with OpenCode as the example:
+
+```json
+{
+  "mcpServers": {
+    "rds-supabase": {
+      "command": [
+        "uvx",
+        "mcp-huaweicloud-rds-supabase@latest"
+      ],
+      "env": {
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
+      }
+    }
+  }
+}
+```
+
+Replace the variables with real values; pin an exact version instead of
+`@latest` in production. Before the package is published, or for local
+debugging, run from a checkout (see the Quick start section above).
+
+#### Method 2: run as a Streamable HTTP service
 
 ```bash
 MCP_SERVER_HOST=0.0.0.0 MCP_SERVER_PORT=8000 \
 uv run mcp-huaweicloud-rds-supabase -t streamable-http
 ```
 
-The Streamable HTTP endpoint is `/mcp`. Protect it at the network layer: the
-upstream TypeScript HTTP auth middleware (JWT bearer, role privileges, CORS,
-rate limiting) is not part of this port — stdio is the primary transport.
+The endpoint is `/mcp` (bound to `0.0.0.0:8000` by default). The upstream
+TypeScript HTTP authentication middleware (JWT bearer, role permissions,
+CORS, rate limiting) is out of scope for this port — stdio is the primary
+transport; protect the HTTP mode at the network layer and front it with HTTPS
+and client authentication in production.
+
+Notes
+- Agent configuration fields differ across hosts; follow each Agent's official documentation.
+- The service-role key bypasses RLS: install it only in trusted environments, never in repositories or conversations.
+- Prefer stdio for local development; use Streamable HTTP for remote access with network-layer hardening.
 
 ## Examples
+
+### Cursor / Claude Desktop / Trae
+
+Fill the JSON configuration into the MCP client, add credentials, then use natural language:
+
+- "Show me the tables in the database" → `list_tables`
+- "Deploy this init.sql migration for me" → `execute_sql` (migration batches)
+- "Check whether row-level security is enabled" → `get_rls_status` + `get_advisors` (security lint)
+- "Create a test user" → `create_auth_user`
+- "Why is this SQL slow? Show the execution plan" → `explain_query`
+
+### Workflow: survey the schema, then verify RLS
+
 
 Inspect schema, then verify RLS posture:
 
@@ -278,6 +317,7 @@ Inspect schema, then verify RLS posture:
 2. `get_rls_status` → check whether RLS is enabled
 3. `get_advisors` with `type="security"` → review advisory issues
 4. `execute_sql` with `read_only=true` for further SELECT investigation
+
 
 ## Client compatibility
 
@@ -303,9 +343,6 @@ uv run --package mcp-huaweicloud-rds-supabase pytest server/mcp_huaweicloud_rds_
 uv build --package huaweicloud-mcp-core && uv build --package mcp-huaweicloud-rds-supabase
 ```
 
-241 tests, coverage gate 90% (currently 94%). E2E validation evidence lives
-in `docs/validation/` at the repository root.
-
 ## Contributing and support
 
 See the repository root CONTRIBUTING.md. Report security issues privately via
@@ -313,5 +350,5 @@ SECURITY.md; never paste keys into issues.
 
 ## License
 
-Apache License 2.0. The Python implementation derives from the MIT-licensed
-upstream `rds-supabase-mcp` (HenkDz and contributors); see NOTICE.
+MIT. The Python implementation derives from the MIT-licensed upstream
+`rds-supabase-mcp` (HenkDz and contributors); see NOTICE.

@@ -28,7 +28,6 @@ class RequestReferenceTests(unittest.IsolatedAsyncioTestCase):
             {
                 "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE": str(self.registry),
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
             },
         )
         self.env.start()

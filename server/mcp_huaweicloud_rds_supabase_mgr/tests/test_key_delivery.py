@@ -26,7 +26,6 @@ class KeyDeliveryTests(unittest.IsolatedAsyncioTestCase):
             os.environ,
             {
                 "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE": str(self.registry),
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         )

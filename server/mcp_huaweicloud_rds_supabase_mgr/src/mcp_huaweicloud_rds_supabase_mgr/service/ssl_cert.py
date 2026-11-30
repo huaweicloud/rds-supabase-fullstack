@@ -3,7 +3,6 @@
 
 """SCM SSL certificate inventory and purchase via KooCLI (hcloud SCM), pinned to cn-north-4."""
 
-import os
 import re
 import time
 
@@ -329,11 +328,6 @@ class SslCertService:
                 ],
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         self.plans.claim(plan_id, digest)
         try:
             data = await self.koocli.call(

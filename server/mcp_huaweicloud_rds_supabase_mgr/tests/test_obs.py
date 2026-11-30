@@ -74,7 +74,6 @@ class ObsServiceTests(unittest.IsolatedAsyncioTestCase):
         os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE"] = str(
             Path(self.tmp.name) / "state.db"
         )
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "true"
         os.environ["HUAWEICLOUD_MCP_READ_ONLY"] = "false"
         self.addCleanup(lambda: os.environ.clear() or os.environ.update(self.env))
         self.koocli = FakeObsCli()
@@ -398,20 +397,6 @@ class ObsServiceTests(unittest.IsolatedAsyncioTestCase):
                 await self.service.create_bucket(**case)
             self.assertEqual(ctx.exception.code, "MCP_INVALID_ARGS")
         self.assertEqual(self.koocli.calls, [])
-
-    async def test_write_gate_blocks_execution(self):
-        preview = await self.service.create_bucket("My App")
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "false"
-        with self.assertRaises(McpToolError) as ctx:
-            await self.service.create_bucket("My App", confirm=True, plan_id=preview["plan_id"])
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "true"
-        os.environ["HUAWEICLOUD_MCP_READ_ONLY"] = "true"
-        with self.assertRaises(McpToolError) as ctx:
-            await self.service.create_bucket("My App", confirm=True, plan_id=preview["plan_id"])
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        self.assertEqual(self.koocli.calls, [])
-        self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "prepared")
 
     async def test_broken_plan_refused_and_left_prepared(self):
         preview = await self.service.create_bucket("My App")

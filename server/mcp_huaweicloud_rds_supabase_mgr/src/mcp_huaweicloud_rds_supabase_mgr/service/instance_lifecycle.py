@@ -6,7 +6,6 @@ the application's managed_instance binding; bare instance ids are never accepted
 so independent database instances cannot be touched by mistake. These native RDS
 endpoints answer 200 with a job_id (not 202)."""
 
-import os
 import re
 
 from huaweicloud_mcp_core.errors import McpToolError
@@ -147,11 +146,6 @@ async def lifecycle(service, application_id, action, confirm=False, plan_id=None
             "Unsupported managed-instance lifecycle action",
             hint="action must be one of stop, start, restart.",
         )
-    if confirm and (
-        os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-        or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-    ):
-        raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
     target, instance_id = await _resolve_managed(service, application_id)
     row = await _probe_instance(service, instance_id)
     status = row.get("instance_status")

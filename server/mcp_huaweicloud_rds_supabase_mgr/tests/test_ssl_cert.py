@@ -84,7 +84,6 @@ class SslCertServiceTests(unittest.IsolatedAsyncioTestCase):
         os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE"] = str(
             Path(self.tmp.name) / "state.db"
         )
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "true"
         os.environ["HUAWEICLOUD_MCP_READ_ONLY"] = "false"
         self.addCleanup(lambda: os.environ.clear() or os.environ.update(self.env))
         self.koocli = FakeScmCli()
@@ -414,20 +413,6 @@ class SslCertServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("rejected", result["apply"]["error"])
         self.assertIn("申请提交失败", result["note"])
         self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "accepted")
-
-    async def test_write_gate_blocks_execution(self):
-        preview = await self.purchase()
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "false"
-        with self.assertRaises(McpToolError) as ctx:
-            await self.purchase(confirm=True, plan_id=preview["plan_id"])
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        os.environ["HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES"] = "true"
-        os.environ["HUAWEICLOUD_MCP_READ_ONLY"] = "true"
-        with self.assertRaises(McpToolError) as ctx:
-            await self.purchase(confirm=True, plan_id=preview["plan_id"])
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        self.assertEqual(self.koocli.calls, [])
-        self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "prepared")
 
     async def test_broken_or_changed_plan_refused_and_left_prepared(self):
         preview = await self.purchase()

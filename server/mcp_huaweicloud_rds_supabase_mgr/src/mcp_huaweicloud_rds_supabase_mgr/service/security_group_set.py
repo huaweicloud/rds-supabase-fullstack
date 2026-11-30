@@ -10,7 +10,6 @@ The endpoint answers 200 with workflowId - not job_id - queryable through
 show_operation_job_status."""
 
 import contextlib
-import os
 import re
 
 from huaweicloud_mcp_core.errors import McpToolError
@@ -175,11 +174,6 @@ async def change(
                 hint="提供待挂载 PG 实例的 instance_id。",
             )
     security_group_ids = _group_ids(security_group_ids)
-    if confirm and (
-        os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-        or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-    ):
-        raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
     context, target_id, current = await _resolve_target(
         service, target, application_id, instance_id
     )

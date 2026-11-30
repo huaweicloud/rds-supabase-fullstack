@@ -107,7 +107,6 @@ class BillingTests(unittest.IsolatedAsyncioTestCase):
         self.env = patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
                 "HUAWEICLOUD_ACCESS_KEY": "AK",
             },
@@ -321,24 +320,6 @@ class BillingTests(unittest.IsolatedAsyncioTestCase):
                 plan_id=preview["plan_id"],
             )
         self.assertEqual(ops.plans.inspect(preview["plan_id"])["state"], "unknown")
-
-    async def test_pay_readonly_gate_blocks_before_write(self):
-        ops, fake = self.ops([response(), response()])
-        preview = await ops.pay_order(order_id=ORDER, expected_amount="130.00", currency="CNY")
-        with (
-            patch.dict(os.environ, {"HUAWEICLOUD_MCP_READ_ONLY": "true"}),
-            self.assertRaises(McpToolError) as ctx,
-        ):
-            await ops.pay_order(
-                order_id=ORDER,
-                expected_amount="130.00",
-                currency="CNY",
-                confirm=True,
-                plan_id=preview["plan_id"],
-            )
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        self.assertNotIn("pay", [c[0] for c in fake.calls])
-        self.assertEqual(ops.plans.inspect(preview["plan_id"])["state"], "prepared")
 
     async def test_cancel_flow_preview_confirm_and_idempotent(self):
         ops, fake = self.ops([response()])

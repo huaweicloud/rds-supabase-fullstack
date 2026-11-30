@@ -53,7 +53,6 @@ uv run mcp-huaweicloud-rds-supabase-mgr          # stdio（默认）
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
         "HUAWEICLOUD_SECURITY_TOKEN": "<临时密钥才有，永久密钥删掉此行>",
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false"
       }
     }
   }
@@ -73,7 +72,6 @@ opencode 项目 `opencode.json` 等价写法（V2 结构：服务器条目位于
           "HUAWEICLOUD_REGION": "<区域，如 cn-east-3>",
           "HUAWEICLOUD_ACCESS_KEY": "<AK>",
           "HUAWEICLOUD_SECRET_KEY": "<SK>",
-          "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false"
         }
       }
     }
@@ -81,7 +79,7 @@ opencode 项目 `opencode.json` 等价写法（V2 结构：服务器条目位于
 }
 ```
 
-**只读防护由客户自主控制**：`HUAWEICLOUD_MCP_READ_ONLY` 默认 `false`；客户出于安全场景考虑可自行设为 `true` 拦截所有写工具。放开写操作是**两个变量一起改**：`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES=true` 且 `HUAWEICLOUD_MCP_READ_ONLY=false`，改完重启 MCP（只改一个会继续被拦）。凭据值从项目配置/秘密存储注入进程，不进对话、不进代码仓。
+**只读防护由客户自主控制**：`HUAWEICLOUD_MCP_READ_ONLY` 默认 `false`；客户出于安全场景考虑可自行设为 `true` 拦截所有写工具，改完重启 MCP。凭据值从项目配置/秘密存储注入进程，不进对话、不进代码仓。
 
 ### 会话内使能（动态安装后免重启）
 
@@ -102,11 +100,11 @@ opencode 项目 `opencode.json` 等价写法（V2 结构：服务器条目位于
 | 变量 | 何时必填 | 说明 |
 |---|---|---|
 | `HUAWEICLOUD_REGION` | 推荐恒配置 | 区域：RDS 服务入口推导、IAM 项目自动发现与安全组工具共用；缺省时入口无法推导、项目须显式配置 |
+| `HUAWEICLOUD_IAM_ENDPOINT` | 否 | IAM 服务端点（私有化部署自定义 IAM 时覆盖），默认 `https://iam.myhuaweicloud.com` |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` | 否 | 原生 RDS HTTPS 端点（非 Console、非 /rest 代理）；缺省按 `HUAWEICLOUD_REGION` 推导，也可由 `diagnostics discover` 推导 |
 | `HUAWEICLOUD_PROJECT_ID` | 否 | 目标项目 ID；缺省经 IAM 按区域自动发现（AK/SK 需项目列表权限；子项目账号显式配置） |
 | `HUAWEICLOUD_ACCESS_KEY` / `HUAWEICLOUD_SECRET_KEY` | 必填 | 访问密钥（SDK Core 签名） |
 | `HUAWEICLOUD_SECURITY_TOKEN` | 临时密钥必填 | STS Token |
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES` | 需写操作时 =true | 默认 false，云写总开关 |
 | `HUAWEICLOUD_MCP_READ_ONLY` | 客户自主 | 默认 false；true 拦截所有写工具（安全场景自行开启） |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE` | 走请求别名机制时 | 本地请求文件绝对路径（操作员预置） |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE` | 可选 | 本地执行记录库路径；跨重启保持同一路径 |

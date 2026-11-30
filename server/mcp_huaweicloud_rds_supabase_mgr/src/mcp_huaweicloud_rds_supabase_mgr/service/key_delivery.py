@@ -57,13 +57,6 @@ async def deliver(service, application_id, key_id, delivery_ref, confirm=False, 
             ],
             **service.plans.issue(digest),
         }
-    if (
-        os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-        or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-    ):
-        raise McpToolError(
-            "MCP_READ_ONLY", "Sensitive local delivery requires explicit write permission"
-        )
     _, target = await service.client.request("GET", service.app(application_id))
     if (
         not isinstance(target, dict)

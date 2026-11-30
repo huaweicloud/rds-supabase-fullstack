@@ -7,6 +7,29 @@ semantic versioning.
 
 ### Changed
 
+- The management-plane cloud-write switch is retired: write gating is unified
+  on the shared guardrail `HUAWEICLOUD_MCP_READ_ONLY` (default `false`,
+  customer-controlled) plus the two-phase confirm protocol, matching the
+  upstream model. `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES` and its
+  service-layer checks are removed everywhere (code, tests, docs, examples,
+  skills); the write-gate test suite is retired with the mechanism.
+
+- IAM endpoint configuration is aligned with the GaussDB sibling convention:
+  `service/discovery.py` now honors `HUAWEICLOUD_IAM_ENDPOINT` (previously
+  hardcoded while `client/project.py` already read it), and the variable is
+  documented in the README and skill environment tables.
+
+- All four package READMEs are restructured onto the upstream
+  `huaweicloud-mcp` fixed section skeleton (Version / Overview / Category /
+  Features / Available Tools with per-tool official API links / Usage Guide /
+  Configuration with Environment variables and Running / Examples with
+  natural-language tool mappings / License) while preserving every existing
+  content section; the Running section documents both the published uvx
+  channel (`@latest`, effective once the upstream publisher releases the
+  packages) and the local checkout channel, mirroring the RFS / ECS reference
+  READMEs. Stale editorial lines (test counts, the pre-0.1.0 Apache license
+  statements in the data-plane READMEs) are removed or corrected to MIT.
+
 - Both MCP servers are realigned to the upstream `huaweicloud-mcp` development
   specification (docs/development) as a preparation for contributing the two
   packages upstream; PyPI publishing is discontinued and releases will be

@@ -76,7 +76,6 @@ class DiagnosticsTests(unittest.TestCase):
                 "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT": "https://example.invalid",
                 "HUAWEICLOUD_ACCESS_KEY": "private-ak",
                 "HUAWEICLOUD_SECRET_KEY": "private-sk",
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "true",
             },
         )

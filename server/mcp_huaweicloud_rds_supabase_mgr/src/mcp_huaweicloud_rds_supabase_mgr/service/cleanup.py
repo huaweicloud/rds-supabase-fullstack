@@ -20,7 +20,6 @@ plan always reaches a terminal state.
 """
 
 import contextlib
-import os
 import re
 
 from huaweicloud_mcp_core.errors import McpToolError
@@ -136,13 +135,6 @@ class CleanupService:
             }
         )
 
-    def _write_gate(self):
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
-
     def _require_ledger(self):
         if self.ledger is None:
             raise McpToolError(
@@ -241,7 +233,6 @@ class CleanupService:
                 **notices,
                 **self.plans.issue(digest),
             }
-        self._write_gate()
         check = await self._verify_eip(public_ip_id, public_ip)
         self.plans.claim(plan_id, digest)
         try:
@@ -324,7 +315,6 @@ class CleanupService:
                 **notices,
                 **self.plans.issue(digest),
             }
-        self._write_gate()
         check = await self._verify_bucket(bucket)
         if not check["exists"]:
             return {
@@ -433,7 +423,6 @@ class CleanupService:
                 **notices,
                 **self.plans.issue(digest),
             }
-        self._write_gate()
         check = await self._verify_workspace(bucket, application_id)
         if not check["bucket_exists"]:
             return {
@@ -784,7 +773,6 @@ class CleanupService:
                 "one_click": "确认后按清单一次清理全部所选类别：逐项守卫复检，被拦项跳过并如实报告，资源记录回写。",
                 **self.plans.issue(digest),
             }
-        self._write_gate()
         self.plans.claim(plan_id, digest)
         results = {}
         try:

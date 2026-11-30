@@ -119,22 +119,10 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         # No token header is ever sent: the SDK transport signs requests instead.
         self.assertIsNone(Handler.calls[0][3])
 
-    async def test_preview_and_write_gate(self):
-        result = await self.execute("app", "ssl", {"enable_ssl": False}, False)
-        self.assertEqual(result["changes"]["cert_id"], None)
-        self.assertEqual(Handler.calls, [])
-        with (
-            patch.dict(os.environ, {"HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false"}),
-            self.assertRaises(McpToolError),
-        ):
-            await self.execute("app", "delete", None, True)
-        self.assertEqual(Handler.calls, [])
-
     async def test_actual_ssl_request(self):
         with patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         ):
@@ -150,7 +138,6 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         ):
@@ -165,7 +152,6 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
             patch.dict(
                 os.environ,
                 {
-                    "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                     "HUAWEICLOUD_MCP_READ_ONLY": "false",
                 },
             ),
@@ -190,7 +176,6 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         ):
@@ -201,7 +186,6 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         ):
@@ -214,39 +198,11 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(Handler.calls[-1][2])["public_ip_address"], "192.0.2.1")
         self.assertTrue(Handler.calls[-1][1].endswith("/public-eip"))
 
-    async def test_wrong_target_and_readonly_block(self):
-        with (
-            patch.dict(
-                os.environ,
-                {
-                    "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
-                    "HUAWEICLOUD_MCP_READ_ONLY": "true",
-                },
-            ),
-            self.assertRaises(McpToolError),
-        ):
-            await self.execute("app", "delete", None, True)
-        self.assertEqual(Handler.calls, [])
-        Handler.payload = {"id": "different-app", "status": "normal"}
-        with (
-            patch.dict(
-                os.environ,
-                {
-                    "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
-                    "HUAWEICLOUD_MCP_READ_ONLY": "false",
-                },
-            ),
-            self.assertRaises(McpToolError),
-        ):
-            await self.execute("app", "delete", None, True)
-        self.assertEqual(len(Handler.calls), 1)
-
     async def test_plan_binding_and_no_replay_over_http(self):
         preview = await self.service.mutate("app", "ssl", {"enable_ssl": False})
         with patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         ):
@@ -281,7 +237,6 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
             patch.dict(
                 os.environ,
                 {
-                    "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                     "HUAWEICLOUD_MCP_READ_ONLY": "false",
                 },
             ),
@@ -432,7 +387,6 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
                     patch.dict(
                         os.environ,
                         {
-                            "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                             "HUAWEICLOUD_MCP_READ_ONLY": "false",
                         },
                     ),
@@ -450,7 +404,6 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         ):
@@ -509,7 +462,6 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
             patch.dict(
                 os.environ,
                 {
-                    "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                     "HUAWEICLOUD_MCP_READ_ONLY": "false",
                 },
             ),

@@ -199,14 +199,6 @@ def _check_payment_amount(info: dict[str, Any], amount: Decimal, currency: str) 
         )
 
 
-def _writes_enabled() -> None:
-    if (
-        os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-        or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-    ):
-        raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
-
-
 class BillingOperations:
     def __init__(self, bss: BssOrderClient | None = None, plans: PlanStore | None = None) -> None:
         self._bss = bss
@@ -331,7 +323,6 @@ class BillingOperations:
                         "query the order and the application to verify provisioning."
                     ],
                 }
-            _writes_enabled()
             self.plans.claim(plan_id, digest)
             unknown = RecoveryError(
                 "MCP_SDK_ERROR",
@@ -438,7 +429,6 @@ class BillingOperations:
                 "plan_id": None,
                 **self.plans.issue(digest),
             }
-        _writes_enabled()
         total = response.get("total_count")
         if type(total) is not int or not 1 <= total <= 1000 or not items or len(items) > total:
             raise _invalid("Cannot verify all order lines within the 1000-line cancellation limit.")

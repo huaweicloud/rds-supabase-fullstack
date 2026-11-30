@@ -4,7 +4,6 @@
 """Implemented operations only; unsupported actions stay explicit."""
 
 import asyncio
-import os
 import re
 import time
 
@@ -192,11 +191,6 @@ class Operations:
                 **notices,
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         # Read the real target immediately before mutation. Deletion does not require
         # the normal status: stopped and removed applications stay deletable - only
         # in-flight actions block the mutation; the cloud stays authoritative for
@@ -454,11 +448,6 @@ class Operations:
                 **notices,
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         _, target = await self.client.request("GET", self.app(application_id))
         if not isinstance(target, dict) or target.get("id") != application_id:
             raise McpToolError(
@@ -601,11 +590,6 @@ class Operations:
                 **notices,
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         self.plans.claim(plan_id, digest)
         unknown = RecoveryError(
             "MCP_SDK_ERROR",
@@ -1027,11 +1011,6 @@ class Operations:
                 **notices,
                 **self.plans.issue(digest),
             }
-        if (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         # Read the real target immediately before mutation. Unknown/active states fail closed.
         _, target = await self.client.request("GET", path)
         if (
@@ -1141,11 +1120,6 @@ class Operations:
                 hint="action must be one of start, stop, restart.",
             )
         path = ROOT + "/" + application_id + "/" + action
-        if confirm and (
-            os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES") != "true"
-            or os.getenv("HUAWEICLOUD_MCP_READ_ONLY", "false").lower() == "true"
-        ):
-            raise McpToolError("MCP_READ_ONLY", "Writes are disabled")
         _, target = await self.client.request("GET", self.app(application_id))
         if not isinstance(target, dict) or target.get("id") != application_id:
             raise McpToolError(

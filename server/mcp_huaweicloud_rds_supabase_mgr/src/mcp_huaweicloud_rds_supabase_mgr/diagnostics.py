@@ -112,7 +112,6 @@ async def protocol_report(mode, application_id=None, job_id=None):
             env = {k: v for k, v in env.items() if not k.startswith(("HUAWEICLOUD_", "SUPABASE_"))}
         env.update(
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "false",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false" if offline else "true",
                 "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_STATE_FILE": str(Path(directory) / "plans.db"),
             }

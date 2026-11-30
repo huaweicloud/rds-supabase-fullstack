@@ -64,7 +64,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 
 ## 安全硬约束与责任边界
 
-- **只读默认**：`HUAWEICLOUD_MCP_READ_ONLY` 与 `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES` 独立生效，均不可由 Agent 自行修改；被拦截时交操作员处理，不绕过。
+- **只读防护由客户自主控制**：`HUAWEICLOUD_MCP_READ_ONLY` 默认 `false`，客户按安全场景自行开启，不可由 Agent 自行修改；被拦截时交操作员处理，不绕过。
 - **写操作两段式**：先预览（`confirm=false`）返回 `plan_id`（10 分钟有效、单次使用、参数变更即失效），把目标、参数、影响、费用展示给用户；用户明确确认后才以相同参数 `confirm=true` + `plan_id` 提交。
 - **敏感字段只经本地请求文件**：应用密码、数据库密码、存储 AK/SK、SMTP 密码、GitHub client secret 一律由操作方预先写入本地请求文件，工具仅凭 `request_ref` 别名引用；预览自动脱敏为“已在本地配置”，明文不进对话、不回显。
 - **Key 值只入受保护本地文件**：`deliver_supabase_api_key` 将密钥值写入操作员预置的新文件（独占创建 0600），永不进入对话。
@@ -80,7 +80,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 2. MCP 客户端已注册本服务。安装、宿主注册模板、凭据模式与会话内使能见[安装手册](references/install.md)（安装异常或注册不确定时先读）。来源锁定：服务端从本仓检出运行（合入上游后的发布由专人负责）；PyPI 同名第三方包不是本服务，禁止安装。
 3. 凭据一律经华为云 SDK Core 签名：`HUAWEICLOUD_ACCESS_KEY`/`HUAWEICLOUD_SECRET_KEY`（临时密钥另加 `HUAWEICLOUD_SECURITY_TOKEN`）。`HUAWEICLOUD_REGION` 驱动 RDS 端点推导、项目 IAM 自动发现与安全组工具；子项目账号显式配置 `HUAWEICLOUD_PROJECT_ID`。
 4. 安全组 VPC 六个工具（查列表/查详情、建组、增删规则、删组）依赖本机 KooCLI（`hcloud`）并已接受首次运行隐私协议；换绑安全组的 `change_supabase_security_group` 经 RDS 接口，无 KooCLI 依赖。探测与安装方法见技能根目录 `INSTALL.md` 第四节。
-5. 首次接入保持只读：`HUAWEICLOUD_MCP_READ_ONLY=true`、`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES=false`；只读验证通过后由操作员按需放开——两个变量一起改并重启 MCP，Agent 不得自行修改。
+5. 只读防护默认关闭：`HUAWEICLOUD_MCP_READ_ONLY` 默认 `false`，客户按安全场景自行开启并重启 MCP，Agent 不得自行修改。
 6. 不要求用户在对话中粘贴 AK/SK、密码或任何凭据；敏感字段一律经本地请求文件别名引用（组装请求文件前读[本地请求与字段契约](references/local-requests.md)）。
 
 ## 工作流通用纪律
@@ -249,7 +249,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 |---|---|---|
 | MCP_INVALID_ARGS | 参数不对——本地校验指明具体字段（如 `ha.mode`、`volume.size`、`password`、`period_type`）；后端 400 拒绝时附后端 error_code/error_msg | 按指明内容修正后重新预览提交；后端拒绝如实转述 |
 | MCP_PERMISSION_DENIED | 凭据缺失/无效（401/403） | 核对 `HUAWEICLOUD_ACCESS_KEY`/`HUAWEICLOUD_SECRET_KEY` 是否注入且有效；凭据问题交操作员，不在对话收凭据 |
-| MCP_READ_ONLY | 写开关未开或只读拦截开着 | 操作员同时核对 `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES=true` 且 `HUAWEICLOUD_MCP_READ_ONLY=false`，改完重启 MCP |
+| MCP_READ_ONLY | 只读拦截开启 | 核对 `HUAWEICLOUD_MCP_READ_ONLY` 是否为 `true`，客户按需关闭并重启 MCP |
 | MCP_GUARDRAIL_BLOCKED | 护栏拒绝（状态不对/重复提交/保护名单/目标不符） | 按提示核对，不绕过 |
 | MCP_SDK_ERROR | 传输/超时/5xx——结果不明 | 查任务与资源核对，**禁止重新提交**；修正参数后重新预览提交不算重放 |
 | MCP_NOT_FOUND | 计划不存在（本地）或云端目标不存在（404） | 计划问题核对 `plan_id`；云端 404 不等于删除成功，回查资源再下结论 |

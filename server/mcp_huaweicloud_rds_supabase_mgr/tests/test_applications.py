@@ -455,7 +455,6 @@ class ManagedInstanceDeleteTests(unittest.IsolatedAsyncioTestCase):
         self.env = patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         )
@@ -706,19 +705,6 @@ class ManagedInstanceDeleteTests(unittest.IsolatedAsyncioTestCase):
             await self.ops.delete_managed_instance(APP_ID, INSTANCE_ID, True, preview["plan_id"])
         self.assertEqual(ctx.exception.code, "MCP_GUARDRAIL_BLOCKED")
 
-    async def test_readonly_gate_blocks_before_any_call(self):
-        import os
-        from unittest.mock import patch
-
-        preview = await self.ops.delete_managed_instance(APP_ID, INSTANCE_ID)
-        with (
-            patch.dict(os.environ, {"HUAWEICLOUD_MCP_READ_ONLY": "true"}),
-            self.assertRaises(McpToolError) as ctx,
-        ):
-            await self.ops.delete_managed_instance(APP_ID, INSTANCE_ID, True, preview["plan_id"])
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        self.client.request.assert_not_awaited()
-
 
 class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
     APP = "ad9079c304464c33a4f2fd516d4a3b16in32"
@@ -737,7 +723,6 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
         self.env = patch.dict(
             os.environ,
             {
-                "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENABLE_WRITES": "true",
                 "HUAWEICLOUD_MCP_READ_ONLY": "false",
             },
         )
@@ -942,19 +927,6 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
             await self.ops.delete_application(self.APP, True, True, preview["plan_id"])
         self.assertEqual(ctx.exception.code, "MCP_GUARDRAIL_BLOCKED")
         self.assertIn("not verifiable", ctx.exception.message)
-
-    async def test_readonly_gate_blocks_before_any_write(self):
-        import os
-        from unittest.mock import patch
-
-        preview = await self.ops.delete_application(self.APP, False)
-        with (
-            patch.dict(os.environ, {"HUAWEICLOUD_MCP_READ_ONLY": "true"}),
-            self.assertRaises(McpToolError) as ctx,
-        ):
-            await self.ops.delete_application(self.APP, False, True, preview["plan_id"])
-        self.assertEqual(ctx.exception.code, "MCP_READ_ONLY")
-        self.assertEqual(self.client.request.await_count, 0)
 
     async def test_replay_rejected(self):
         preview = await self.ops.delete_application(self.APP, False)

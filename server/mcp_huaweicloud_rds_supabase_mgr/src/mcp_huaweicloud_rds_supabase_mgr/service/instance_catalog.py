@@ -354,9 +354,17 @@ class InstanceCatalog:
         # The remaining sources run concurrently; a single failure degrades only its own section.
         # Network placement and the security-group plan belong to discover_network_for_create
         # (same scenario values as manage_type); this tool no longer touches either.
+
+        async def _storage_probe():
+            # highest is None (engine-version query failed or empty): the storage probe
+            # is skipped via a real coroutine — a bare None argument would crash gather.
+            if highest is None:
+                return None
+            return await self.list_storage_types(highest, storage_mode)
+
         flavors_result, storage_result, eps_result = await asyncio.gather(
             self.list_flavors(),
-            self.list_storage_types(highest, storage_mode) if highest is not None else None,
+            _storage_probe(),
             _eps_field(self.eps_koocli),
             return_exceptions=True,
         )

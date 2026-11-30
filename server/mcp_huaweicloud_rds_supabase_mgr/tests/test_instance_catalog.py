@@ -542,6 +542,19 @@ class InstanceCatalogTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(options["availability_zone"]["values"], [])
         self.assertTrue(all(value == "ok" for value in result["discovery_status"].values()))
 
+    async def test_engine_versions_empty_degrades_without_crash(self):
+        # F-30 regression: engine-version discovery yields nothing (for example an
+        # unsupported region) — the tool must degrade per-source, never crash gather.
+        self._push_sources(versions=[])
+        result = await self.catalog.discover_db_instance_for_create("newly_instance", "Single")
+        options = result["managed_instance_field_options"]
+        self.assertEqual(options["datastore.version"]["values"], [])
+        self.assertIsNone(options["datastore.version"]["recommended"])
+        self.assertEqual(
+            result["discovery_status"]["storage_types"],
+            "error: skipped - engine version unavailable",
+        )
+
     async def test_flavor_values_are_not_truncated_and_match_groups(self):
         flavors = [
             {

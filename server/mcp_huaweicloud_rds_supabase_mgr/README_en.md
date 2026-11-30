@@ -103,7 +103,7 @@ pre-provisioned into a local request file and referenced by alias.
 | `delete_supabase_eip` | Delete the EIP, post-deletion cleanup | DANGEROUS | [DeletePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=DeletePublicip) (KooCLI) |
 | `clean_supabase_obs_ws` | Empty and delete the application-ID folder at the bucket root | DANGEROUS | KooCLI `hcloud OBS rm` (folder-level, emptied then removed) |
 | `delete_supabase_obs` | Delete the OBS bucket | DANGEROUS | KooCLI `hcloud OBS rm` (bucket) |
-| `show_supabase_residuals` | Residual inventory (ledger + live checks, scenario 7 entry) | READ | ledger + EIP/OBS/VPC/RDS reads |
+| `show_supabase_residuals` | Residual inventory (ledger + live checks, scenario 8 entry) | READ | ledger + EIP/OBS/VPC/RDS reads |
 | `cleanup_supabase_residuals` | One-click cleanup of four residual categories (mandatory booleans) | DANGEROUS | ledger + EIP/OBS/VPC deletions |
 | `start_supabase_application` | Start a stopped application | DANGEROUS | [StartSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartSupabaseApplication) |
 | `stop_supabase_application` | Stop app; instance keeps billing | DANGEROUS | [StopSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StopSupabaseApplication) |
@@ -723,7 +723,7 @@ via `delete_supabase_security_group` behind the tag gate: only groups bearing
 the `AUTO_CREATE=true`/`USE_FOR=Supabase` tag pair and free of references
 may be deleted.
 
-### Scenario 5 supplement: post-deletion resource cleanup (explicit or linked)
+### Scenario 6: Post-deletion resource cleanup (explicit or linked)
 
 Three dedicated cleanup tools follow the application deletion, each two-phase
 with live verification before submission:
@@ -748,7 +748,7 @@ with live verification before submission:
   `clean_supabase_obs_ws` first, review anything else manually); a missing
   bucket returns `already_absent` idempotently.
 
-### Scenario 6: Purchase modes
+### Scenario 7: Purchase modes
 
 The RDS Supabase application is free during public beta; charges arise only
 from the managed instance. The billing mode is fixed to on-demand in
@@ -811,7 +811,7 @@ from the managed instance. The billing mode is fixed to on-demand in
    go through the console unsubscription workflow, which this tool does not
    handle.
 
-### Scenario 7: Resource cleanup and retention
+### Scenario 8: Resource cleanup and retention
 
 Decommissioning when the full Supabase capability is no longer needed: after the
 application deletion (the PG-instance choice stays mandatory - the
@@ -860,7 +860,7 @@ auto-created groups become unbound residuals).
 
 **Single-item tools** (partial cleanup): `delete_supabase_eip`,
 `delete_supabase_obs`, `clean_supabase_obs_ws`,
-`delete_supabase_security_group` (scenario 5 supplement).
+`delete_supabase_security_group` (scenario 6).
 
 
 ## Client compatibility

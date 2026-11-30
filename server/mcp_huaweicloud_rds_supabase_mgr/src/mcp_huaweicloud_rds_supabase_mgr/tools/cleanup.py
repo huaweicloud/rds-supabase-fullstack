@@ -97,7 +97,7 @@ async def clean_supabase_obs_ws(
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def show_supabase_residuals(application_id: str) -> dict:
-    """Show an application's related-resource residual inventory (scenario 7).
+    """Show an application's related-resource residual inventory (scenario 8).
 
     Scenario: user takes an application offline and wants to know exactly
     what is left behind. Combines the resource ledger scope with a live cloud
@@ -132,7 +132,7 @@ async def cleanup_supabase_residuals(
 ) -> dict:
     """Clean up all related resources of one application with one call.
 
-    Scenario: the one-shot path of scenario 7. The four category switches are
+    Scenario: the one-shot path of scenario 8. The four category switches are
     all mandatory booleans (all true cleans everything on the residual list in
     one pass; false keeps that category). One confirmation, one plan. During
     execution each item is re-checked by its guard (referenced EIP blocked,

@@ -220,7 +220,7 @@ class PlanningService:
                         else (
                             {"enabled": False}
                             if needs_storage is False
-                            else "决策点：强烈建议创建时当场确认——业务确认需要文件存储就当场启用，避免遗漏与流程拉长；事后可经场景五补开对接"
+                            else "决策点：强烈建议创建时当场确认——业务确认需要文件存储就当场启用，避免遗漏与流程拉长；事后可经 `update_supabase_storage` 补开对接"
                         )
                     ),
                     "password": "经本地请求文件提供（8-32 位三类字符，dashboard 登录用户 supabase）",
@@ -620,7 +620,7 @@ class PlanningService:
                     if needs_storage is True
                     else "（enabled:false）"
                     if needs_storage is False
-                    else "（决策点：强烈建议创建时当场确认；事后可经场景五补开对接）"
+                    else "（决策点：强烈建议创建时当场确认；事后可经 `update_supabase_storage` 补开对接）"
                 ),
                 note="敏感字段（应用密码/数据库密码/存储 AK/SK）只进文件，不进对话",
             )
@@ -774,7 +774,7 @@ class PlanningService:
             decision_points.append("az_code：可售 AZ 待选（list_supabase_flavors_with_azs）")
         if needs_storage is None:
             decision_points.append(
-                "needs_storage：是否存在大文件存储场景（图片/视频/大文件）——强烈建议创建时当场确认（业务需要就当场启用，避免遗漏与流程拉长；事后可经场景五补开对接）"
+                "needs_storage：是否存在大文件存储场景（图片/视频/大文件）——强烈建议创建时当场确认（业务需要就当场启用，避免遗漏与流程拉长；事后可经 `update_supabase_storage` 补开对接）"
             )
         if needs_public_access is None:
             decision_points.append("needs_public_access：公网访问（建议启用）")

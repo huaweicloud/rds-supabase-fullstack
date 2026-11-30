@@ -83,7 +83,7 @@
 | `delete_supabase_eip` | 删 EIP，应用删除后按需清理 | DANGEROUS | [DeletePublicip](https://console.huaweicloud.com/apiexplorer/#/openapi/EIP/doc?api=DeletePublicip)（KooCLI） |
 | `clean_supabase_obs_ws` | 清空并删除桶根目录下应用 ID 子文件夹（不动桶与其他目录） | DANGEROUS | KooCLI `hcloud OBS rm`（文件夹级，清空并删除） |
 | `delete_supabase_obs` | 删 OBS 桶 | DANGEROUS | KooCLI `hcloud OBS rm`（桶级） |
-| `show_supabase_residuals` | 残留清单（资源记录+实时核对，场景七入口） | READ | 资源记录 + EIP/OBS/VPC/RDS 只读 |
+| `show_supabase_residuals` | 残留清单（资源记录+实时核对，场景八入口） | READ | 资源记录 + EIP/OBS/VPC/RDS 只读 |
 | `cleanup_supabase_residuals` | 一键清理四类残留（必选布尔开关） | DANGEROUS | 资源记录 + EIP/OBS/VPC 删除 |
 | `start_supabase_application` | 启动已停止的应用 | DANGEROUS | [StartSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StartSupabaseApplication) |
 | `stop_supabase_application` | 停止应用，实例继续计费 | DANGEROUS | [StopSupabaseApplication](https://console.huaweicloud.com/apiexplorer/#/openapi/RDS/doc?api=StopSupabaseApplication) |
@@ -451,7 +451,7 @@ URL/JSON 转义与人工抄录错误——预览时若含字母/数字/`-`/`_` �
    uuid）；全部回填注入后一次提交。
 6. 回显 `application_id`/`instance_id` 与双工作流 ID，经
    `show_supabase_creation_progress` 持续查询：整体约 20-30 分钟，实例先就绪、
-   应用任务才开始；预付费按场景六支付订单后才开始建资源。
+   应用任务才开始；预付费按场景七支付订单后才开始建资源。
 7. `show_supabase_application` 验证就绪，随后按需执行公网开通（场景三）、SSL
    （证书三路径：复用/购买/导入自有）、登录配置与接入信息交付。
 
@@ -557,7 +557,7 @@ ID，经 `wait_operation_job_complete` 跟踪到终态并复查资源。
 四层校验（计费模式门禁同样适用：仅按需实例可直删，包周期走控制台退订）。自动创建的安全组经 `delete_supabase_security_group` 按标签门清理：仅
 允许删除带 `AUTO_CREATE=true`/`USE_FOR=Supabase` 双标签且无引用的安全组。
 
-### 场景五补：删除后关联资源清理（按需显式或联动触发）
+### 场景六：删除后关联资源清理（按需显式或联动触发）
 
 应用删除后三类残留各有专用清理工具，均两段式提交、提交前实时校验：
 
@@ -574,7 +574,7 @@ ID，经 `wait_operation_job_complete` 跟踪到终态并复查资源。
   `storage_component` 引用拦截；非空拦截（先 `clean_supabase_obs_ws` 清各应用
   目录，其余对象人工核对）；桶不存在幂等返回 `already_absent`。
 
-### 场景六：购买方式
+### 场景七：购买方式
 
 RDS Supabase 应用公测期间免费，费用仅产生于托管实例；购买方式在创建请求
 `managed_instance.charge_info` 中确定。
@@ -618,7 +618,7 @@ RDS Supabase 应用公测期间免费，费用仅产生于托管实例；购买�
 3. 返回 `cancellation_verified`；为 false 时继续用 `get_supabase_order` 查询，
    不盲目重复提交。已支付资源须走控制台退订流程，本工具不受理。
 
-### 场景七：资源清理与保留
+### 场景八：资源清理与保留
 
 用户不再需要 Supabase 完整能力时的下线清理：应用删除（PG 实例去留必选——新建实例
 场景建议同步删除，避免残留）之后，对关联资源做确认式清理。**全流程保护机制（资源
@@ -647,7 +647,7 @@ cleanup_obs_workspace, cleanup_security_groups, confirm, plan_id)`（DANGEROUS�
 组换绑的全量替换语义会同步更新资源记录（被摘除的自动创建组转为未绑定残留）。
 
 **单项工具**（部分清理）：`delete_supabase_eip`、`delete_supabase_obs`、
-`clean_supabase_obs_ws`、`delete_supabase_security_group`（场景五补）。
+`clean_supabase_obs_ws`、`delete_supabase_security_group`（场景六）。
 
 
 ## 客户端兼容性

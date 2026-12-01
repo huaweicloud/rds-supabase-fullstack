@@ -41,6 +41,15 @@ semantic versioning.
   webapp-gate.py sibling-skill heuristic. Dated research/plan/validation
   records and changelog history keep the old names.
 
+- The four huawei-cloud-* supabase skills are now self-contained for
+  standalone publication: the "position in the skill family" paragraphs
+  routing to sibling skills (web-build, usage, best-practices,
+  function-graph) were removed from the data-plane, usage and
+  best-practices SKILL.md files — usage and best-practices keep a one-line
+  standalone scope statement instead. The mgr SKILL.md carried no
+  cross-skill references. Orchestration pointers live solely in the
+  web-build router, which composes the family.
+
 ### Security
 
 - Depth and complexity now also hold under the stricter scanner metric

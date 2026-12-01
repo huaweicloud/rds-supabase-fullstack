@@ -17,7 +17,7 @@ metadata:
 
 源自 Supabase 维护的通用 Postgres 规则库（"for Postgres running anywhere"），针对华为云 RDS Supabase 自建部署适配（身份判定、参数通道、扩展可用性），并新增 rds- 分区承载部署专属规则。每条规则含 Incorrect/Correct 对照与量化收益。**先按下方索引定位规则文件，再按规则修改 SQL。**
 
-在技能族中的位置：本技能是只读规则库，不执行任何云操作、与 MCP/KooCLI 无直接依赖——全栈编排技能 rds-supabase-web-build 在步骤五生成 init.sql 前将其设为强制门逐条对照；规则内容服务一切在本部署上编写或修改 SQL 的场景。
+本技能是只读规则库，不执行任何云操作、与 MCP/KooCLI 无直接依赖；规则内容服务一切在本部署上编写或修改 SQL 的场景。
 
 典型用例：
 

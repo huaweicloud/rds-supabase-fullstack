@@ -174,7 +174,7 @@
 **动作序列**：
 
 1. 声明步骤四
-2. 按 `huawei-cloud-rds-supabase 技能 references/install.md` 动态安装；**来源**：本仓 `server/mcp_huaweicloud_rds_supabase/` 检出运行——完整命令：`uv run --directory server/mcp_huaweicloud_rds_supabase mcp-huaweicloud-rds-supabase`（服务器文档：https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/README.md ）。**网络逃生通道**：检出或依赖拉取失败或停滞（含代理后仍不通；连续失败 2 次或 30 秒无进展即判失败）→ **立即切换** ZIP 归档（`TMP=$(mktemp -d)`，`curl -L --fail --max-time 120 -o "$TMP/rds.zip" https://github.com/huaweicloud/rds-supabase-fullstack/archive/refs/heads/main.zip && unzip -q "$TMP/rds.zip" -d "$TMP"`；浏览器直接下载该 URL 亦**保存到临时目录**）+ 本地模板 `uv run --directory "$TMP/rds-supabase-fullstack-main/server/mcp_huaweicloud_rds_supabase" mcp-huaweicloud-rds-supabase`——**下载物一律保存到唯一临时目录（mktemp -d），不污染项目目录/家目录；MCP 运行期间保留、停止后清理**——ZIP 属本仓官方源，不违反来源锁定；近名第三方包禁止安装。**网络纪律同步骤三**：默认直连不走代理（禁止一开始就配置代理）；装后以既有验证项（`get_project_url` / `list_tables`，一个查询即可）确认连接 OK；直连失败才考虑代理
+2. 动态安装数据面 MCP；**来源**：本仓 `server/mcp_huaweicloud_rds_supabase/` 检出运行——完整命令：`uv run --directory server/mcp_huaweicloud_rds_supabase mcp-huaweicloud-rds-supabase`（服务器文档：https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/README.md ）。**网络逃生通道**：检出或依赖拉取失败或停滞（含代理后仍不通；连续失败 2 次或 30 秒无进展即判失败）→ **立即切换** ZIP 归档（`TMP=$(mktemp -d)`，`curl -L --fail --max-time 120 -o "$TMP/rds.zip" https://github.com/huaweicloud/rds-supabase-fullstack/archive/refs/heads/main.zip && unzip -q "$TMP/rds.zip" -d "$TMP"`；浏览器直接下载该 URL 亦**保存到临时目录**）+ 本地模板 `uv run --directory "$TMP/rds-supabase-fullstack-main/server/mcp_huaweicloud_rds_supabase" mcp-huaweicloud-rds-supabase`——**下载物一律保存到唯一临时目录（mktemp -d），不污染项目目录/家目录；MCP 运行期间保留、停止后清理**——ZIP 属本仓官方源，不违反来源锁定；近名第三方包禁止安装。**网络纪律同步骤三**：默认直连不走代理（禁止一开始就配置代理）；装后以既有验证项（`get_project_url` / `list_tables`，一个查询即可）确认连接 OK；直连失败才考虑代理
 3. 凭据注入（**来源与作用域**）：数据面**无 `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_TRANSPORT` 参数、不使用华为云 AK/SK**——凭据为网关三件套（`HUAWEICLOUD_MCP_RDS_SUPABASE_URL` + 两把 Key），**值一律取自项目内 `.hwsupabase/secrets/`**（半自动路径：agent 生成含占位符的 mcpServers 配置模板 → 用户从**项目内**受保护文件复制实际值填入 → 客户端重载；agent 全程不接触明文；**不从会话/全局环境读取**）。**注入作用域限于 MCP 进程**（进程 env 或项目内 0600 凭据文件）——不 `export` 到 shell 会话、不写入 shell profile 或任何全局/个人级配置
 4. **访问协议跟随实例 SSL 状态**（`HUAWEICLOUD_MCP_RDS_SUPABASE_URL` 取值规则）：开启 SSL → `https://`；未开启 → `http://`（**不强制 HTTPS 交互**；步骤三已将 `instance.ssl_enabled` 记入 webapp.json，gate `--verify` 对 `ssl_enabled=false` 放行 http）
 5. **注册纪律（与步骤三同表同禁令）**：数据面 MCP **只注册进当前项目的项目级 MCP 配置**（宿主仅有用户级机制 → 停止并报告，不注册；含凭据的配置文件列入 `.gitignore`、0600）；注册后核验 → 客户端重载 → 写 webapp.json `mcp.config_paths.data`
@@ -187,7 +187,7 @@
 
 **黄金路径**：
 ```
-声明步骤四 → 渲染 install.md 模板（占位符）→ 用户从受保护文件复制实际值填入 → 客户端重载
+声明步骤四 → 渲染数据面 MCP 注册模板（占位符）→ 用户从受保护文件复制实际值填入 → 客户端重载
 → 数据面 MCP 注册进项目级配置（如 .opencode/mcp.json）+ 核验未触碰用户级/系统级
 → get_project_url == https://gw.example:8443 ✓（本例 SSL 开启；未开启时为 http://，gate 按 ssl_enabled=false 放行）→ list_tables 应答 ✓
 → 写 webapp.json(mcp_connected, mcp.config_paths.data) → gate PASS → 步骤报告（步骤四）

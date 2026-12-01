@@ -17,6 +17,16 @@ semantic versioning.
   rds-supabase-mcp repository name in NOTICE/package READMEs) intentionally
   keep the old name.
 
+- The two renamed skill packages no longer ship INSTALL.md, README.md,
+  README_en.md or references/install.md (skill packaging spec): they remain
+  local-only working copies behind a skills-level .gitignore. Skill docs
+  now point to the pushed authorities instead — the data-plane skill to
+  references/mcp-installation-guide.md, the management-plane skill to the
+  server README (KooCLI section) and docs/USER_GUIDE.md, and web-build's
+  data-plane install pointers were inlined into its workflow-stages.md.
+  The mgr skill-lint reference check now validates the git-tracked set,
+  so gitignored local copies never count.
+
 ### Security
 
 - Depth and complexity now also hold under the stricter scanner metric

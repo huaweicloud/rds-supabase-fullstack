@@ -100,7 +100,7 @@
 |---|---|---|---|
 | `rds-supabase-web-build` | 顶层编排 | 全程 | 九步状态机与断点续作（`last_completed_stage`）、gate 机械核验、单步推进纪律、路由分发——只编排不复制专项细节 |
 | `huawei-cloud-rds-supabase-mgr` | 管理面技能 | 步骤三 | 实例全生命周期场景编排（创建编排/资源准备/Key 交付纪律/订单/删除）；步骤三显式遵循其场景一~七，本技能不复述不改写 |
-| `huawei-cloud-rds-supabase` | 数据面技能 | 步骤四起 | 数据面 MCP 安装指南（`references/install.md`）、init.sql 编写规范与五步部署、部署验证方法、单工具数据操作 |
+| `huawei-cloud-rds-supabase` | 数据面技能 | 步骤四起 | 数据面 MCP 动态安装（命令内联于 web-build workflow-stages.md 步骤四）、init.sql 编写规范与五步部署、部署验证方法、单工具数据操作 |
 | `rds-supabase-postgres-best-practices` | SQL 质量门 | **步骤五强制门** | DDL/列类型/RLS/索引/触发器/函数/主键选型规则库——init.sql 生成前逐条对照，gate 校验对照表；修复批次同样重过 |
 | `rds-supabase-usage` | SDK 用法门 | **步骤五/六** | supabase-js / @supabase/ssr 正确用法、auth 流、RLS 客户端消费视角、REST 行为与报错速查——前端生成前必读 |
 | `rds-supabase-frontend` | 前端专项 | 步骤三 / 八 | 构建环境、OBS 静态托管（对象级公共读）+ CDN、版本记录与回退、入口域名（临时访问/正式上线两场景） |

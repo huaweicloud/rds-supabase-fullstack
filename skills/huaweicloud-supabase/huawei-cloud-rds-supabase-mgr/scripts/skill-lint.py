@@ -11,7 +11,8 @@ Guards the v2.0.0 scenario-based restructure against regressions:
      mcp_huaweicloud_rds_supabase_mgr pyproject version; stable (0.4.0) and
      pre-release (0.4.0a8) forms both supported, stable sorts newer
   4. every relative markdown link in every skill file resolves on disk,
-     and the references directory holds exactly the expected five files
+     and the git-tracked reference files are exactly the expected four
+     (gitignored local-only working copies are ignored)
   5. frontmatter carries a top-level semver `version` that equals the
      prose "版本 x.y.z" declaration (skill-version drift guard, mirroring
      the repo-level validator's top-level/metadata rule)
@@ -23,6 +24,7 @@ also verifies that it actually bites (jargon and version-drift fixtures).
 """
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -45,7 +47,7 @@ SCENARIOS = [
 ]
 JARGON_BLACKLIST = ("台账", "账本", "码道", "未决", "对账", "落盘", "兜底", "打标", "拉起", "采购",
                     "硬试", "硬删", "话术", "顺带", "不许", "干净收尾", "闭环", "一句话")
-EXPECTED_REFERENCES = {"scenarios.md", "acceptance.md", "local-requests.md", "install.md", "commands.md"}
+EXPECTED_REFERENCES = {"scenarios.md", "acceptance.md", "local-requests.md", "commands.md"}
 VERSION_RE = re.compile(r"mcp_huaweicloud_rds_supabase_mgr\s*≥\s*(\d+)\.(\d+)\.(\d+)(?:a(\d+))?")
 PYPROJECT_RE = re.compile(r'^version\s*=\s*"(\d+)\.(\d+)\.(\d+)(?:a(\d+))?"', re.MULTILINE)
 FRONT_VERSION_RE = re.compile(r'^version:\s*"(\d+\.\d+\.\d+)"\s*$', re.MULTILINE)
@@ -70,6 +72,22 @@ def declared_version(text):
     return _version(match.groups()) if match else None
 
 
+def _tracked_reference_files(refs_dir):
+    """Reference files that ship with the skill: git-tracked ones only, so
+    gitignored local-only working copies (install.md etc.) never count."""
+    try:
+        listing = subprocess.run(
+            ["git", "ls-files", "--", str(refs_dir.relative_to(REPO_ROOT))],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {p.name for p in refs_dir.rglob("*.md")}
+    return {Path(line).name for line in listing.splitlines() if line.endswith(".md")}
+
+
 def main():
     missing = []
     skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
@@ -80,7 +98,7 @@ def main():
 
     texts = {"SKILL.md": skill}
     refs_dir = SKILL_DIR / "references"
-    actual_refs = {p.name for p in refs_dir.rglob("*.md")}
+    actual_refs = _tracked_reference_files(refs_dir)
     for name in sorted(EXPECTED_REFERENCES - actual_refs):
         missing.append(f"references/{name} missing (expected exactly {sorted(EXPECTED_REFERENCES)})")
     for name in sorted(actual_refs - EXPECTED_REFERENCES):

@@ -72,7 +72,7 @@
     <circle cx="840" cy="190" r="12" fill="#7c3aed"/><text x="840" y="194" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">四</text>
     <text x="840" y="224" text-anchor="middle" class="stageT">数据面接入</text>
     <text x="840" y="242" text-anchor="middle" class="sub">动态安装数据面 MCP</text>
-    <text x="840" y="258" text-anchor="middle" class="sub">（install.md）</text>
+    <text x="840" y="258" text-anchor="middle" class="sub">（动态安装）</text>
 
     <rect class="stageB" x="940" y="168" width="160" height="96" rx="10"/>
     <circle cx="1020" cy="190" r="12" fill="#7c3aed"/><text x="1020" y="194" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">五</text>
@@ -162,7 +162,7 @@
   <rect x="761" y="287" width="158" height="3" fill="#7c3aed"/>
   <text x="840" y="307" text-anchor="middle" font-size="9" fill="#94a3b8">步骤路由</text>
   <rect class="datB" x="775" y="318" width="130" height="20" rx="6"/><text class="datT" x="840" y="331" text-anchor="middle">数据面 MCP</text>
-  <text x="840" y="356" text-anchor="middle" class="cap">install.md 动态安装</text>
+  <text x="840" y="356" text-anchor="middle" class="cap">命令内联动态安装</text>
   <text x="840" y="372" text-anchor="middle" class="cap">env：SUPABASE_URL 等</text>
   <text x="840" y="388" text-anchor="middle" class="cap">连通复验 get_project_url</text>
   <rect x="775" y="404" width="130" height="20" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.1" stroke-dasharray="4 3"/>

@@ -1,6 +1,6 @@
 ---
 name: huawei-cloud-rds-supabase
-description: '华为云 RDS Supabase 管理技能：管理部署在华为云 RDS PostgreSQL 上的自建 Supabase 平台（Kong 网关、PostgREST、GoTrue、Storage、Realtime）。Web 应用开发中，后端代码以 init.sql 迁移脚本（DDL、GRANT 等初始化 SQL）形式存在，经本技能部署为数据库层定义，前端经 REST API 直接消费。Use when：RDS Supabase 实例创建完成或选定后，动态安装本 MCP 服务器（凭网关 URL 与 API Key，见 references/install.md）；开发中执行后端代码 init.sql 迁移脚本（建表、授权、RLS、函数）；查询数据库结构与数据；管理登录用户；配置存储桶；检查行级安全（RLS）与安全建议；排查连接与执行计划。本 MCP 服务器基于 HenkDz/selfhosted-supabase-mcp 改进。
+description: '华为云 RDS Supabase 管理技能：管理部署在华为云 RDS PostgreSQL 上的自建 Supabase 平台（Kong 网关、PostgREST、GoTrue、Storage、Realtime）。Web 应用开发中，后端代码以 init.sql 迁移脚本（DDL、GRANT 等初始化 SQL）形式存在，经本技能部署为数据库层定义，前端经 REST API 直接消费。Use when：RDS Supabase 实例创建完成或选定后，动态安装本 MCP 服务器（凭网关 URL 与 API Key）；开发中执行后端代码 init.sql 迁移脚本（建表、授权、RLS、函数）；查询数据库结构与数据；管理登录用户；配置存储桶；检查行级安全（RLS）与安全建议；排查连接与执行计划。本 MCP 服务器基于 HenkDz/selfhosted-supabase-mcp 改进。
   English triggers: install supabase mcp server, run init.sql migration, execute_sql deployment, read_only query, manage auth users, rls advisors security check, storage bucket config, troubleshoot slow queries.'
 license: MIT
 version: "2.8.0"
@@ -16,7 +16,7 @@ metadata:
 
 华为云 RDS Supabase 是运行在华为云 RDS PostgreSQL 之上的自建 Supabase 平台。Supabase 提供后端即服务（BaaS）能力：Kong 网关统一入口，PostgREST 将数据库表发布为 REST API，GoTrue 负责用户认证，Storage 与 Realtime 开箱即用，应用端无需自建后端服务。
 
-在 Web 全栈开发流程中，本技能承担后端环节，按两个阶段展开。**实例接入**：RDS Supabase 实例由流程动态创建或选定，实例就绪后配置信息（网关 URL 与 API Key）方可获得，此时按 references/install.md 以单条命令完成 MCP 服务器的动态安装。**后端开发**：Web 应用的后端代码以 init.sql 迁移脚本（DDL、GRANT 等初始化 SQL）形式组织，经 `execute_sql` 部署为数据库层的定义与配置（表结构、授权、行级安全策略、函数），前端经 REST API 直接消费。
+在 Web 全栈开发流程中，本技能承担后端环节，按两个阶段展开。**实例接入**：RDS Supabase 实例由流程动态创建或选定，实例就绪后配置信息（网关 URL 与 API Key）方可获得，此时凭三项配置信息以单条命令完成 MCP 服务器的动态安装（完整命令与配置说明见 references/mcp-installation-guide.md）。**后端开发**：Web 应用的后端代码以 init.sql 迁移脚本（DDL、GRANT 等初始化 SQL）形式组织，经 `execute_sql` 部署为数据库层的定义与配置（表结构、授权、行级安全策略、函数），前端经 REST API 直接消费。
 
 自建 Supabase 不提供云平台控制台，日常管理缺少工具支持。本 MCP 服务器（`mcp-huaweicloud-rds-supabase`，衍生自 MIT 许可的 HenkDz/selfhosted-supabase-mcp，见仓库 NOTICE）将数据库结构查询、SQL 执行、用户管理、存储配置、安全检查等数据面能力封装为 MCP 工具，供 AI 助手调用。核心设计：
 
@@ -24,13 +24,13 @@ metadata:
 - SQL 经由 PostgREST RPC 执行；用户管理经由 GoTrue 管理 API 完成（密码哈希与邮箱确认由 GoTrue 统一处理，不直接写 `auth.users` 表）
 - 安全管控：工具按读/写分级；支持只读模式、操作拦截与二次确认规则、调用审计日志、敏感信息脱敏
 
-完整链路：Web 全栈开发流程（实例创建 / 选定）→ 动态安装（references/install.md）→ AI 助手 → MCP 工具 → service 层 → client（PostgREST RPC / GoTrue 管理 API）。
+完整链路：Web 全栈开发流程（实例创建 / 选定）→ 动态安装 → AI 助手 → MCP 工具 → service 层 → client（PostgREST RPC / GoTrue 管理 API）。
 
-在技能族中的位置：本技能承担数据面管理环节——全栈编排技能 rds-supabase-web-build 在其步骤四按本技能 references/install.md 动态接入数据面；init.sql 质量规则对照 rds-supabase-postgres-best-practices 技能，客户端（supabase-js）用法见 rds-supabase-usage 技能，云函数侧服务端逻辑见 rds-supabase-function-graph 技能。
+在技能族中的位置：本技能承担数据面管理环节——全栈编排技能 rds-supabase-web-build 在其步骤四动态接入数据面（安装命令内联于 web-build 技能的 workflow-stages.md 步骤四）；init.sql 质量规则对照 rds-supabase-postgres-best-practices 技能，客户端（supabase-js）用法见 rds-supabase-usage 技能，云函数侧服务端逻辑见 rds-supabase-function-graph 技能。
 
 典型用例：
 
-1. 实例接入：实例创建或选定后，凭网关 URL 与 API Key 按 references/install.md 动态安装 → `get_project_url` 验证
+1. 实例接入：实例创建或选定后，凭网关 URL 与 API Key 动态安装（命令与注册模板见 references/mcp-installation-guide.md）→ `get_project_url` 验证
 2. 了解现状：`list_tables` → `list_table_columns` → `get_rls_status`
 3. 部署后端定义：AI 生成 init.sql（建表、授权、RLS 策略、函数）→ `execute_sql` 执行 → 查询确认；init.sql 成稿时同步产出清理脚本 cleanup.sql（强烈建议，删除场景按需执行）
 4. 安全检查：`get_advisors` + `get_rls_status` 核查对外表的权限与 RLS 覆盖
@@ -41,7 +41,7 @@ metadata:
 
 **触发条件**（满足任一即启用本技能）：
 
-1. Web 全栈开发流程中，RDS Supabase 实例创建完成或选定，需要动态安装本 MCP 服务器（references/install.md）
+1. Web 全栈开发流程中，RDS Supabase 实例创建完成或选定，需要动态安装本 MCP 服务器
 2. Web 应用开发中执行后端代码：init.sql 迁移脚本（DDL、GRANT 等初始化 SQL）的编写与部署
 3. 查询或修改 RDS Supabase 实例的数据库结构与数据
 4. 管理平台登录用户
@@ -53,7 +53,7 @@ metadata:
 | 任务 | 归属 |
 |---|---|
 | 实例开通、续费、规格变更、备份策略 | 云平台控制台（本 MCP 不涉及） |
-| MCP 服务器动态安装与配置（实例创建/选定后） | references/install.md（单命令动态安装）；references/mcp-installation-guide.md（完整指南） |
+| MCP 服务器动态安装与配置（实例创建/选定后） | references/mcp-installation-guide.md（单命令安装、注册模板与完整指南） |
 | `public.migrations` 表 | 平台内部对象：不读、不写、不依赖 |
 
 ## 安全硬约束与责任边界
@@ -69,7 +69,7 @@ metadata:
 
 ## 前置条件
 
-1. RDS Supabase 实例已创建完成或选定，三项配置信息已从开发流程获得：`HUAWEICLOUD_MCP_RDS_SUPABASE_URL`（网关地址）、`HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY`、`HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY`（SQL 执行与用户管理所必需）；据此按 references/install.md 动态安装本 MCP 服务器
+1. RDS Supabase 实例已创建完成或选定，三项配置信息已从开发流程获得：`HUAWEICLOUD_MCP_RDS_SUPABASE_URL`（网关地址）、`HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY`、`HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY`（SQL 执行与用户管理所必需）；据此动态安装本 MCP 服务器（命令与注册模板见 references/mcp-installation-guide.md）
 2. 数据库已部署 `execute_sql` 加固 RPC 方法（仅 service_role 可调用，`read_only` 语句白名单）
 3. 仅需只读访问时，建议设置 `HUAWEICLOUD_MCP_READ_ONLY=true`
 
@@ -77,7 +77,7 @@ metadata:
 
 ### 实例接入（动态安装）
 
-Web 全栈开发流程中实例创建或选定后执行一次：从流程获得 `HUAWEICLOUD_MCP_RDS_SUPABASE_URL`、`HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY`、`HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY` → 按 references/install.md 写入客户端 MCP 配置并重载 → `get_project_url` 返回值与网关地址一致、`list_tables` 正常应答，即接入完成，进入开发工作流。
+Web 全栈开发流程中实例创建或选定后执行一次：从流程获得 `HUAWEICLOUD_MCP_RDS_SUPABASE_URL`、`HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY`、`HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY` → 按 references/mcp-installation-guide.md 的注册模板写入客户端 MCP 配置并重载 → `get_project_url` 返回值与网关地址一致、`list_tables` 正常应答，即接入完成，进入开发工作流。
 
 ### 通用流程
 
@@ -199,8 +199,7 @@ NOTIFY pgrst, 'reload schema';            -- PostgREST 立即感知结构变更�
 
 ## 参考文档
 
-- references/install.md（实例创建/选定后的动态安装：凭三项配置信息一句话完成接入）
 - references/init-sql-guide.md（init.sql 编写规范；部署后端定义前读）
 - references/verification-method.md（验证方法；部署后核验结构与安全项时读）
 - references/related-tools.md（工具分组、访问通道与错误格式；选择工具或遇工具报错时查）
-- references/mcp-installation-guide.md（服务器安装与配置；install.md 单命令不足、需完整配置说明时读）
+- references/mcp-installation-guide.md（服务器安装与配置：动态安装单命令、客户端注册模板与环境变量清单）

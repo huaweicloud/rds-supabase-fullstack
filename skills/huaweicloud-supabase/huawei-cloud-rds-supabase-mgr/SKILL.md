@@ -77,9 +77,9 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 ## 前置条件
 
 1. Python 3.10+ 与 `uv` 已安装；管理面 MCP 服务端 `mcp_huaweicloud_rds_supabase_mgr ≥ 0.1.0`，以运行时 `tools/list` 返回的清单为准，不把文档中的工具数量当作固定上限。
-2. MCP 客户端已注册本服务。安装、宿主注册模板、凭据模式与会话内使能见[安装手册](references/install.md)（安装异常或注册不确定时先读）。来源锁定：服务端从本仓检出运行（合入上游后的发布由专人负责）；PyPI 同名第三方包不是本服务，禁止安装。
+2. MCP 客户端已注册本服务。安装、宿主注册模板、凭据模式与会话内使能见服务端用户指南（本仓 `server/mcp_huaweicloud_rds_supabase_mgr/docs/USER_GUIDE.md`；安装异常或注册不确定时先读）。来源锁定：服务端从本仓检出运行（合入上游后的发布由专人负责）；PyPI 同名第三方包不是本服务，禁止安装。
 3. 凭据一律经华为云 SDK Core 签名：`HUAWEICLOUD_ACCESS_KEY`/`HUAWEICLOUD_SECRET_KEY`（临时密钥另加 `HUAWEICLOUD_SECURITY_TOKEN`）。`HUAWEICLOUD_REGION` 驱动 RDS 端点推导、项目 IAM 自动发现与安全组工具；子项目账号显式配置 `HUAWEICLOUD_PROJECT_ID`。
-4. 安全组 VPC 六个工具（查列表/查详情、建组、增删规则、删组）依赖本机 KooCLI（`hcloud`）并已接受首次运行隐私协议；换绑安全组的 `change_supabase_security_group` 经 RDS 接口，无 KooCLI 依赖。探测与安装方法见技能根目录 `INSTALL.md` 第四节。
+4. 安全组 VPC 六个工具（查列表/查详情、建组、增删规则、删组）依赖本机 KooCLI（`hcloud`）并已接受首次运行隐私协议；换绑安全组的 `change_supabase_security_group` 经 RDS 接口，无 KooCLI 依赖。探测与安装方法见本仓 `server/mcp_huaweicloud_rds_supabase_mgr/README.md`「KooCLI 协同」节。
 5. 只读防护默认关闭：`HUAWEICLOUD_MCP_READ_ONLY` 默认 `false`，客户按安全场景自行开启并重启 MCP，Agent 不得自行修改。
 6. 不要求用户在对话中粘贴 AK/SK、密码或任何凭据；敏感字段一律经本地请求文件别名引用（组装请求文件前读[本地请求与字段契约](references/local-requests.md)）。
 
@@ -253,7 +253,7 @@ tags: [huawei-cloud, rds, supabase, mcp, lifecycle]
 | MCP_GUARDRAIL_BLOCKED | 护栏拒绝（状态不对/重复提交/保护名单/目标不符） | 按提示核对，不绕过 |
 | MCP_SDK_ERROR | 传输/超时/5xx——结果不明 | 查任务与资源核对，**禁止重新提交**；修正参数后重新预览提交不算重放 |
 | MCP_NOT_FOUND | 计划不存在（本地）或云端目标不存在（404） | 计划问题核对 `plan_id`；云端 404 不等于删除成功，回查资源再下结论 |
-| MCP_CLI_ERROR | KooCLI 通道失败（隐私协议未接受/二进制缺失/超时） | 按 hint 核对 hcloud 安装与隐私协议（技能根目录 `INSTALL.md` 第四节） |
+| MCP_CLI_ERROR | KooCLI 通道失败（隐私协议未接受/二进制缺失/超时） | 按 hint 核对 hcloud 安装与隐私协议（方法见 mgr 服务端 README「KooCLI 协同」节） |
 
 三条总规则：读操作可以改参数重试；写操作结果不明就查任务与本地执行记录、绝不重放；用户说“清理一下”“你看着办”不能当成高风险操作的授权。
 
@@ -326,7 +326,7 @@ Key 值：已按别名交付到本地受保护文件，向操作员索取，不�
 
 ## 验证方法
 
-1. 安装三层验证：进程层（`diagnostics check`/`offline`，不碰云）→ 注册层（`get_supabase_capabilities` 能返回且 mode 与预期传输一致）→ 云端层（`list_supabase_applications` limit=1 返回真实数据）。详见[安装手册](references/install.md)第七节。
+1. 安装三层验证：进程层（`diagnostics check`/`offline`，不碰云）→ 注册层（`get_supabase_capabilities` 能返回且 mode 与预期传输一致）→ 云端层（`list_supabase_applications` limit=1 返回真实数据）。详见服务端用户指南 `server/mcp_huaweicloud_rds_supabase_mgr/docs/USER_GUIDE.md` 验证章节。
 2. 业务验收按[验收手册](references/acceptance.md)执行：创建后应用 status 就绪、公网可达、存储桶挂载、登录可用、Key 落文件；删除后应用与实例消失、安全组按标签门清理。
 3. 每次写操作以“任务终态+资源回查”双证据收尾；业务可用性（登录/发信/上传/连通）单独验证并如实标注。
 
@@ -340,7 +340,7 @@ Key 值：已按别名交付到本地受保护文件，向操作员索取，不�
 
 ## 参考文档
 
-- [安装手册](references/install.md)：来源锁定、安装方式、宿主注册模板、凭据模式与环境变量清单。
+- 服务端用户指南：本仓 `server/mcp_huaweicloud_rds_supabase_mgr/docs/USER_GUIDE.md`（来源锁定、安装方式、宿主注册模板、凭据模式与环境变量清单）。
 - [场景手册](references/scenarios.md)：各场景详细操作参考（步骤/工具/参数/校验点）、创建请求体与预览前核对清单、失败处置——执行任一场景前读对应节。
 - [工具全表](references/commands.md)：58 个工具按六组分列的用途与风险名册——核对工具与风险分级时读。
 - [本地请求与字段契约](references/local-requests.md)：请求文件机制与各工具敏感字段级契约。

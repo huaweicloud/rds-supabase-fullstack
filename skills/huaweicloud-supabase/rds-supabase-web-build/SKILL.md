@@ -23,7 +23,7 @@ RDS Supabase 全栈开发的**顶层编排技能**：用户以单句自然语言
                 ↳ 环境四项：凭据 · Region · RDS/OBS 接入点 · PROJECT_ID（缺失显式提醒用户设置）
  步骤五 后端生成部署 → 步骤六 前端生成 → 步骤七 本地测试验证 → 步骤八 构建与托管 → 步骤九 端到端上线
                 ↳ 步骤三动态启动管理面 MCP（实例/EIP/安全组/SSL/密钥）+ OBS 租户桶
-                ↳ 步骤四动态安装数据面 MCP（install.md）
+                ↳ 步骤四动态安装数据面 MCP（命令内联 workflow-stages.md）
  步骤八↻ 回调回路：域名确定 → 管理面配置 site_url/redirect_uris → 前端重建
 
 【生命周期循环】（独立工作流）
@@ -59,7 +59,7 @@ RDS Supabase 全栈开发的**顶层编排技能**：用户以单句自然语言
 |---|---|
 | 环境检查与配置（步骤一：Region / RDS·OBS 接入点 / PROJECT_ID / 凭据） | web-build 自身 + 管理面 `diagnostics discover` |
 | 实例创建/配置（EIP/安全组/SSL）/密钥交付/删除 | huawei-cloud-rds-supabase-mgr 技能 + 管理面 MCP |
-| 数据面 MCP 动态安装 | huawei-cloud-rds-supabase 技能 references/install.md |
+| 数据面 MCP 动态安装 | huawei-cloud-rds-supabase 技能（命令内联于本技能 workflow-stages.md 步骤四） |
 | init.sql 质量规则（步骤五强制门） | rds-supabase-postgres-best-practices 技能 |
 | 前端 supabase-js SDK 用法（步骤六强制门；步骤五消费视角） | rds-supabase-usage 技能 |
 | 前端构建/OBS 发布/CDN/版本回退 | rds-supabase-frontend 技能 |

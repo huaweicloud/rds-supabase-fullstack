@@ -106,7 +106,7 @@
   <text x="90" y="347" text-anchor="middle" font-size="10" font-weight="700" fill="#1E293B">huawei-cloud-rds-supabase</text>
   <text x="90" y="360" text-anchor="middle" font-size="8.5" fill="#64748B">数据面安装 · 部署</text>
   <rect x="640" y="335" width="144" height="32" rx="6" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.5"/>
-  <text x="712" y="348" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0C4A6E">install.md 安装</text>
+  <text x="712" y="348" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0C4A6E">动态安装</text>
   <text x="712" y="360" text-anchor="middle" font-size="9" fill="#075985">部署验证方法</text>
   <rect x="792" y="335" width="144" height="32" rx="6" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.5"/>
   <text x="864" y="348" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0C4A6E">init.sql 规范</text>

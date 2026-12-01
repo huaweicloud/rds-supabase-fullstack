@@ -70,7 +70,7 @@ class RdsSupabaseClient:
         if resp.status_code != 200:
             try:
                 body: dict[str, Any] = resp.json()
-            except Exception:
+            except ValueError:
                 body = {}
             return {
                 "error": {
@@ -82,7 +82,7 @@ class RdsSupabaseClient:
             }
         try:
             data: Any = resp.json()
-        except Exception:
+        except ValueError:
             data = None
         if isinstance(data, list):
             return data
@@ -189,7 +189,7 @@ class RdsSupabaseClient:
             return
         try:
             body: dict[str, Any] = resp.json()
-        except Exception:
+        except ValueError:
             body = {}
         code = body.get("code")
         if code not in ("42883", "PGRST202"):

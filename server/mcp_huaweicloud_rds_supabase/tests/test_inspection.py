@@ -1352,14 +1352,12 @@ class DelegationStubService:
 
 
 def _patched_inspection_service(monkeypatch):
-    from mcp_huaweicloud_rds_supabase.tools import inspection as inspection_tools
-
     monkeypatch.setattr(inspection_tools, "InspectionService", DelegationStubService)
     return inspection_tools
 
 
 async def test_structure_tools_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
-    inspection_tools = _patched_inspection_service(monkeypatch)
+    _patched_inspection_service(monkeypatch)
     assert json.loads(await inspection_tools.list_table_columns(table="t")) == [
         {"schema": "public", "table": "t"}
     ]
@@ -1391,7 +1389,7 @@ async def test_structure_tools_delegate(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 async def test_relation_tools_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
-    inspection_tools = _patched_inspection_service(monkeypatch)
+    _patched_inspection_service(monkeypatch)
     assert json.loads(await inspection_tools.list_foreign_keys()) == [
         {"schema": None, "table": None, "include_system": False}
     ]
@@ -1411,7 +1409,7 @@ async def test_relation_tools_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def test_definition_tools_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
-    inspection_tools = _patched_inspection_service(monkeypatch)
+    _patched_inspection_service(monkeypatch)
     assert json.loads(await inspection_tools.list_database_functions()) == [
         {"schema": None, "name_pattern": None, "language": None}
     ]
@@ -1443,7 +1441,7 @@ async def test_definition_tools_delegate(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 async def test_status_and_extensions_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
-    inspection_tools = _patched_inspection_service(monkeypatch)
+    _patched_inspection_service(monkeypatch)
     assert json.loads(await inspection_tools.get_rls_status()) == [{"schema": None, "table": None}]
     assert json.loads(await inspection_tools.get_rls_status("s", "t")) == [
         {"schema": "s", "table": "t"}
@@ -1463,7 +1461,7 @@ async def test_status_and_extensions_delegate(monkeypatch: pytest.MonkeyPatch) -
 
 
 async def test_stats_and_explain_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
-    inspection_tools = _patched_inspection_service(monkeypatch)
+    _patched_inspection_service(monkeypatch)
     assert await inspection_tools.get_index_stats(index_name="i") == {
         "schema": "public",
         "index_name": "i",

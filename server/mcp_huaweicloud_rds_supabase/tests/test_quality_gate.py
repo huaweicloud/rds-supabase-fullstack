@@ -121,9 +121,19 @@ def _require_open_mode(path):
                 )
 
 
-def test_no_local_import_shadows_module_import():
-    for path in _src_files():
+def test_no_local_import_shadows_module_binding():
+    for path in _all_files():
         _require_no_import_shadow(path)
+
+
+def test_no_local_assignment_shadows_module_import():
+    for path in _all_files():
+        _require_no_assignment_shadow(path)
+
+
+def test_no_silently_suppressed_broad_except():
+    for path in _all_files():
+        _require_no_silent_broad_except(path)
 
 
 def test_branch_return_type_consistency():
@@ -191,14 +201,26 @@ def _require_consistent_returns(path):
             )
 
 
-def _require_no_import_shadow(path):
-    tree = ast.parse(path.read_text())
-    module_names = set()
+def _module_level_bindings(tree):
+    """Every name bound at module scope: imports, assignments, defs and classes."""
+    names = set()
     for node in tree.body:
         if isinstance(node, ast.Import):
-            module_names.update(a.asname or a.name.split(".")[0] for a in node.names)
+            names.update(a.asname or a.name.split(".")[0] for a in node.names)
         elif isinstance(node, ast.ImportFrom):
-            module_names.update(a.asname or a.name for a in node.names)
+            names.update(a.asname or a.name for a in node.names)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.Assign):
+            names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+    return names
+
+
+def _require_no_import_shadow(path):
+    tree = ast.parse(path.read_text())
+    module_names = _module_level_bindings(tree)
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
@@ -211,9 +233,88 @@ def _require_no_import_shadow(path):
             for name in names:
                 if name in module_names:
                     pytest.fail(
-                        f"{path.relative_to(SRC)}:{stmt.lineno} local import "
-                        f"{name} shadows the module-level import"
+                        f"{path.relative_to(SRC.parent)}:{stmt.lineno} local import "
+                        f"{name} shadows the module-level identifier"
                     )
+
+
+def _require_no_assignment_shadow(path):
+    tree = ast.parse(path.read_text())
+    module_imports = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            module_imports.update(a.asname or a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            module_imports.update(a.asname or a.name for a in node.names)
+    if not module_imports:
+        return
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for stmt in ast.walk(node):
+            targets = []
+            if isinstance(stmt, ast.Assign):
+                targets = [t for t in stmt.targets if isinstance(t, ast.Name)]
+            elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+                targets = [stmt.target]
+            for target in targets:
+                if target.id in module_imports:
+                    pytest.fail(
+                        f"{path.relative_to(SRC.parent)}:{stmt.lineno} local assignment "
+                        f"shadows the module-level import '{target.id}'"
+                    )
+
+
+_LOG_CALL_NAMES = {
+    "log",
+    "debug",
+    "info",
+    "warning",
+    "warn",
+    "error",
+    "exception",
+    "critical",
+    "_log",
+    "print",
+}
+
+
+def _require_no_silent_broad_except(path):
+    tree = ast.parse(path.read_text())
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ExceptHandler) or not _is_broad_except(node):
+            continue
+        scope = ast.Module(body=node.body, type_ignores=[])
+        has_raise = any(isinstance(stmt, ast.Raise) for stmt in ast.walk(scope))
+        uses_exc = bool(node.name) and any(
+            isinstance(stmt, ast.Name) and stmt.id == node.name for stmt in ast.walk(scope)
+        )
+        has_log = any(
+            isinstance(stmt, ast.Call) and _call_name(stmt) in _LOG_CALL_NAMES
+            for stmt in ast.walk(scope)
+        )
+        if has_raise or uses_exc or has_log:
+            continue
+        label = "bare except" if node.type is None else f"except {node.type.id}"
+        pytest.fail(
+            f"{path.relative_to(SRC.parent)}:{node.lineno} {label} silently suppresses "
+            "the exception; capture it, log the root cause, or re-raise"
+        )
+
+
+def _is_broad_except(handler):
+    if handler.type is None:
+        return True
+    return isinstance(handler.type, ast.Name) and handler.type.id in ("Exception", "BaseException")
+
+
+def _call_name(call):
+    func = call.func
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    if isinstance(func, ast.Name):
+        return func.id
+    return ""
 
 
 def _all_files():

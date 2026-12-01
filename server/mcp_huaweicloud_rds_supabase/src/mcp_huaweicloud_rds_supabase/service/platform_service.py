@@ -3,6 +3,7 @@
 
 """Realtime, cron, vector, edge function, advisor and storage config services."""
 
+import logging
 from typing import Any, Literal
 
 from huaweicloud_mcp_core import McpToolError
@@ -10,6 +11,8 @@ from huaweicloud_mcp_core import McpToolError
 from ..client.rds_supabase_client import RdsSupabaseClient
 from ..settings import RdsSupabaseSettings
 from .support import is_sql_error_response, rows_or_raise
+
+logger = logging.getLogger(__name__)
 
 AdvisorType = Literal["security", "performance"]
 
@@ -346,7 +349,8 @@ class PlatformService:
                 if isinstance(result, list):
                     for row in result:
                         all_issues.append(_advisor_issue(row, check_name))
-            except Exception:
+            except Exception as exc:
+                logger.warning("advisor check %s failed and was skipped: %s", check_name, exc)
                 continue
         all_issues.sort(key=lambda issue: _LEVEL_ORDER[issue["level"]])
         return {"issues": all_issues, "type": type, "total_count": len(all_issues)}

@@ -1267,9 +1267,7 @@ class DelegationStubService:
     ) -> list[dict[str, Any]]:
         return [{"schema": schema, "table": table}]
 
-    async def list_triggers(
-        self, *, schema: str | None, table: str | None
-    ) -> list[dict[str, Any]]:
+    async def list_triggers(self, *, schema: str | None, table: str | None) -> list[dict[str, Any]]:
         return [{"schema": schema, "table": table}]
 
     async def list_database_functions(
@@ -1351,8 +1349,6 @@ class DelegationStubService:
             "timing": timing,
             "settings": settings,
         }
-
-
 
 
 def _patched_inspection_service(monkeypatch):

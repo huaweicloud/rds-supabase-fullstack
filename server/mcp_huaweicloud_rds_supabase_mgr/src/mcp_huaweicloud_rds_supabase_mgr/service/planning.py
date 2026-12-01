@@ -89,12 +89,20 @@ _SSL_ACQUISITION_OPTIONS = [
 ]
 
 
+_STORAGE_ENABLED_NOTE = "桶名与持久 AK/SK 经本地请求文件"
+_STORAGE_DISABLED_NOTE = "不启用；创建请求仍须显式携带 enabled=false（不可整个省略）"
+_STORAGE_DECISION_NOTE = (
+    "决策点：强烈建议创建时当场确认——业务确认需要文件存储就当场启用，"
+    "避免遗漏与流程拉长；事后可经 `update_supabase_storage` 补开对接"
+)
+
+
 def _storage_component(needs_storage):
     if needs_storage is True:
-        return {"enabled": True, "note": "桶名与持久 AK/SK 经本地请求文件"}
+        return {"enabled": True, "note": _STORAGE_ENABLED_NOTE}
     if needs_storage is False:
-        return {"enabled": False}
-    return "决策点：强烈建议创建时当场确认——业务确认需要文件存储就当场启用，避免遗漏与流程拉长；事后可经 `update_supabase_storage` 补开对接"
+        return {"enabled": False, "note": _STORAGE_DISABLED_NOTE}
+    return {"enabled": None, "note": _STORAGE_DECISION_NOTE}
 
 
 def _app_flavor_entry(spec_code, group_type, spec):

@@ -126,6 +126,71 @@ def test_no_local_import_shadows_module_import():
         _require_no_import_shadow(path)
 
 
+def test_branch_return_type_consistency():
+    for path in _src_files():
+        _require_consistent_returns(path)
+
+
+_NESTED_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+
+
+def _own_returns(func):
+    """Return statements of one function, excluding nested function scopes."""
+    returns = []
+
+    def visit(node):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, _NESTED_SCOPES):
+                continue
+            if isinstance(child, ast.Return):
+                returns.append(child)
+            visit(child)
+
+    visit(func)
+    return returns
+
+
+def _return_shape(node):
+    """Statically classifiable return shape; None means compatible/ignorable."""
+    if node is None:
+        return None
+    if isinstance(node, ast.Constant):
+        if node.value is None:
+            return None
+        return f"const:{type(node.value).__name__}"
+    if isinstance(node, ast.JoinedStr):
+        return "const:str"
+    if isinstance(node, ast.Dict):
+        return "dict"
+    if isinstance(node, ast.List):
+        return "list"
+    if isinstance(node, ast.Set):
+        return "set"
+    if isinstance(node, ast.Tuple):
+        return f"tuple:{len(node.elts)}"
+    return None
+
+
+def _require_consistent_returns(path):
+    tree = ast.parse(path.read_text())
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        seen = {}
+        for ret in _own_returns(node):
+            label = _return_shape(ret.value)
+            if label is None:
+                continue
+            seen.setdefault(label, ret.lineno)
+        if len(seen) >= 2:
+            detail = ", ".join(f"{shape} at line {line}" for shape, line in sorted(seen.items()))
+            pytest.fail(
+                f"{path.relative_to(SRC)}:{node.lineno} {node.name}: branches return "
+                f"inconsistent shapes ({detail}); keep the return type and value "
+                "count identical across all branches"
+            )
+
+
 def _require_no_import_shadow(path):
     tree = ast.parse(path.read_text())
     module_names = set()

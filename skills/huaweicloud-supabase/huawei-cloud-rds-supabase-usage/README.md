@@ -1,4 +1,4 @@
-# rds-supabase-usage（华为云 RDS Supabase 应用开发技能）
+# huawei-cloud-rds-supabase-usage（华为云 RDS Supabase 应用开发技能）
 
 面向运行在华为云 RDS PostgreSQL 上的自建 Supabase 栈（Kong 网关、PostgREST 数据 API、GoTrue 认证、Storage、Realtime、pgvector）的应用开发技能。覆盖六类任务：supabase-js / @supabase/ssr 客户端库与 Next.js、React、SvelteKit、Astro、Remix 框架集成；认证与会话排查（登录登出、JWT、Cookie、getSession/getUser、RLS 相关报错）；schema 变更与 init.sql 部署纪律；REST/Data API 行为异常（permission denied、schema cache、42501、超时、表不可见）；Storage 与 Realtime 故障；向量检索与服务端计算选型。
 
@@ -20,7 +20,7 @@
 
 ## 安装
 
-快速安装：`npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-usage`（Node.js ≥ 22.20；详见 [INSTALL.md](INSTALL.md)）。
+快速安装：`npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase-usage`（Node.js ≥ 22.20；详见 [INSTALL.md](INSTALL.md)）。
 
 ## 使用
 

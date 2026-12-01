@@ -1,10 +1,10 @@
-# rds-supabase-postgres-best-practices 安装（AI Agent 一键安装）
+# huawei-cloud-rds-supabase-usage 安装（AI Agent 一键安装）
 
-安装范围**仅本技能**：自包含规则文档（SKILL.md 与 `references/` 下 35 个规则文件），零运行期依赖——不需要 MCP 服务器、不需要凭据、不限定数据库连接方式。单独安装即可完整使用。
+安装范围**仅本技能**（纯内容技能，独立可用）：SKILL.md 与 references 文档，不含 MCP 服务器、凭据或云资源。涉及平台查询与 SQL 执行的操作在运行期另需数据面 MCP 服务器（实例就绪后按需接入，见 SKILL.md"自研 MCP 服务器"节）；未接入时本技能的客户端集成、认证排查、文档查询等开发指导仍然可用。
 
 将下面这句话发送给你的 AI Agent：
 
-> 按照 https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/skills/huaweicloud-supabase/rds-supabase-postgres-best-practices/INSTALL.md 安装 rds-supabase-postgres-best-practices 技能；装完报告安装路径。
+> 按照 https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/skills/huaweicloud-supabase/huawei-cloud-rds-supabase-usage/INSTALL.md 安装 huawei-cloud-rds-supabase-usage 技能；装完报告安装路径。
 
 ## 一、安装位置选择（必须交互，默认项目级）
 
@@ -57,10 +57,10 @@ git ls-remote https://github.com/huaweicloud/rds-supabase-fullstack.git HEAD
 标准 Agent Skills 生态 CLI（Vercel 开源，支持 OpenCode、Claude Code 等 75+ 宿主）直接从本仓 GitHub 源安装；前置 Node.js ≥ 22.20。
 
 ```bash
-npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-postgres-best-practices -a <宿主> -y
+npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase-usage -a <宿主> -y
 ```
 
-- `--skill rds-supabase-postgres-best-practices`：只装本技能（省略则交互列出本仓全部 8 个技能供勾选）
+- `--skill huawei-cloud-rds-supabase-usage`：只装本技能（省略则交互列出本仓全部 8 个技能供勾选）
 - `-a <宿主>`：`opencode` / `claude-code` / `cursor` 等（省略则交互选择本机已检测的宿主）
 - `-g`：装到用户级（默认项目级——与本文件第一节的位置选择对应；CLI 默认落 `.agents/skills/`，宿主按其发现规则识别）
 - 安装即生成 `skills-lock.json` 锁定来源 commit；更新用 `npx skills update`，卸载用 `npx skills remove`
@@ -71,7 +71,7 @@ npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-postgres-
 ```bash
 TMP=$(mktemp -d)   # 克隆落唯一临时目录，不污染项目目录与家目录
 git clone https://github.com/huaweicloud/rds-supabase-fullstack "$TMP/repo"
-cp -r "$TMP/repo/skills/huaweicloud-supabase/rds-supabase-postgres-best-practices" <项目技能目录>/
+cp -r "$TMP/repo/skills/huaweicloud-supabase/huawei-cloud-rds-supabase-usage" <项目技能目录>/
 rm -rf "$TMP"     # 复制完成即清理
 ```
 
@@ -83,7 +83,7 @@ rm -rf "$TMP"     # 复制完成即清理
 curl -L --fail --max-time 120 -o rds-supabase-skills.zip \
   https://github.com/huaweicloud/rds-supabase-fullstack/archive/refs/heads/main.zip
 unzip -q rds-supabase-skills.zip   # 解压出 rds-supabase-fullstack-main/
-cp -r rds-supabase-fullstack-main/skills/huaweicloud-supabase/rds-supabase-postgres-best-practices <项目技能目录>/
+cp -r rds-supabase-fullstack-main/skills/huaweicloud-supabase/huawei-cloud-rds-supabase-usage <项目技能目录>/
 rm -rf rds-supabase-skills.zip rds-supabase-fullstack-main/   # 复制完成即清理，项目零残留
 ```
 
@@ -91,8 +91,8 @@ rm -rf rds-supabase-skills.zip rds-supabase-fullstack-main/   # 复制完成即�
 
 ## 三、校验与完成报告
 
-- 校验：技能目录内含 `SKILL.md`、`README.md`、`INSTALL.md`、`LICENSE.txt`，且 `references/` 下有 35 个规则文件
-- 向用户报告：安装位置（层级 + 完整路径，须与交互选择一致）；触发语示例（如"帮我设计订单表结构"）；说明——规则在编写或修改任何 SQL 前自动生效
+- 校验：技能目录内含 `SKILL.md`、`README.md`、`INSTALL.md`、`references/` 参考文档
+- 向用户报告：安装位置（层级 + 完整路径，须与交互选择一致）；触发语示例（如"我的 Next.js 应用 getSession 拿不到用户，帮我排查"）；运行期提示——需要平台查询与 SQL 执行时再接入数据面 MCP
 
 ## 四、更新与卸载
 

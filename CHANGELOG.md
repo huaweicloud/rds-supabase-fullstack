@@ -27,6 +27,20 @@ semantic versioning.
   The mgr skill-lint reference check now validates the git-tracked set,
   so gitignored local copies never count.
 
+- More skills renamed to the huawei-cloud-* convention: rds-supabase-usage
+  → huawei-cloud-rds-supabase-usage, and rds-supabase-postgres-best-practices
+  → huawei-cloud-rds-supabase-best-practices (the "postgres" segment dropped
+  to keep the directory name short; the upstream package it derives from is
+  still named skills/supabase-postgres-best-practices in UPSTREAM.md).
+  Renamed in sync: skill directories, frontmatter names, npx install
+  selectors and cp paths, cross-references from web-build (routing table,
+  mandatory-gate rows, workflow stages, showcase, INSTALL/README install
+  lists and three visual assets), frontend and data-plane SKILL pointers,
+  the repo README skill tables, UPSTREAM local paths, validate_skills.py
+  EXPECTED_SKILLS plus the A8 file-limit deviation key, and the
+  webapp-gate.py sibling-skill heuristic. Dated research/plan/validation
+  records and changelog history keep the old names.
+
 ### Security
 
 - Depth and complexity now also hold under the stricter scanner metric

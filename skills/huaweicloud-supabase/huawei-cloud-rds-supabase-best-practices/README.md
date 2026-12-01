@@ -1,4 +1,4 @@
-# rds-supabase-postgres-best-practices（Postgres 最佳实践规则库）
+# huawei-cloud-rds-supabase-best-practices（Postgres 最佳实践规则库）
 
 Postgres 规则库技能，源自 Supabase 维护的通用规则集（"for Postgres running anywhere"），针对华为云 RDS Supabase 自建部署适配（JWT claims 身份判定、RDS 参数模板通道、扩展可用性、PostgREST 暴露面），并新增 `rds-` 前缀分区承载部署专属规则。共 35 个规则文件、九个分区，每条规则含 Incorrect/Correct 对照与量化收益。
 
@@ -26,7 +26,7 @@ Postgres 规则库技能，源自 Supabase 维护的通用规则集（"for Postg
 
 ## 安装
 
-快速安装：`npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-postgres-best-practices`（Node.js ≥ 22.20；详见 [INSTALL.md](INSTALL.md)）。
+快速安装：`npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase-best-practices`（Node.js ≥ 22.20；详见 [INSTALL.md](INSTALL.md)）。
 
 ## 使用
 

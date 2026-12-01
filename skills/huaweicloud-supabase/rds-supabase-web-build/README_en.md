@@ -19,8 +19,8 @@ Quick install (**with all companion skills - the seven skills under `skills/huaw
 ```bash
 npx skills add huaweicloud/rds-supabase-fullstack \
   --skill rds-supabase-web-build --skill huawei-cloud-rds-supabase-mgr --skill huawei-cloud-rds-supabase \
-  --skill rds-supabase-usage --skill rds-supabase-frontend \
-  --skill rds-supabase-postgres-best-practices --skill rds-supabase-function-graph \
+  --skill huawei-cloud-rds-supabase-usage --skill rds-supabase-frontend \
+  --skill huawei-cloud-rds-supabase-best-practices --skill rds-supabase-function-graph \
   -a <agent> -y
 ```
 

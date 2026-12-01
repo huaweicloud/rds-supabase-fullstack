@@ -39,8 +39,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_ROOT / "skills"
 EXPECTED_SKILLS = {
     "huawei-cloud-rds-supabase",
-    "rds-supabase-usage",
-    "rds-supabase-postgres-best-practices",
+    "huawei-cloud-rds-supabase-usage",
+    "huawei-cloud-rds-supabase-best-practices",
     "rds-supabase-frontend",
     "rds-supabase-web-build",
     "rds-supabase-function-graph",
@@ -73,7 +73,7 @@ BANNED_TERMS = ("台账", "账本", "话术", "落盘", "打标", "拉起", "硬
 # registered per skill instead of weakening the global limit.
 FILE_LIMIT_DEFAULT = 40
 FILE_LIMIT_DEVIATIONS = {
-    "rds-supabase-postgres-best-practices": {
+    "huawei-cloud-rds-supabase-best-practices": {
         "limit": 45,
         "reason": "38 个规则文件是症状路由功能本体（渐进式披露正向实践），合并将破坏能力——记录为对规范 3.1 的显式偏离",
     }

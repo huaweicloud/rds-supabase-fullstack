@@ -26,7 +26,7 @@ metadata:
 
 完整链路：Web 全栈开发流程（实例创建 / 选定）→ 动态安装 → AI 助手 → MCP 工具 → service 层 → client（PostgREST RPC / GoTrue 管理 API）。
 
-在技能族中的位置：本技能承担数据面管理环节——全栈编排技能 rds-supabase-web-build 在其步骤四动态接入数据面（安装命令内联于 web-build 技能的 workflow-stages.md 步骤四）；init.sql 质量规则对照 rds-supabase-postgres-best-practices 技能，客户端（supabase-js）用法见 rds-supabase-usage 技能，云函数侧服务端逻辑见 rds-supabase-function-graph 技能。
+在技能族中的位置：本技能承担数据面管理环节——全栈编排技能 rds-supabase-web-build 在其步骤四动态接入数据面（安装命令内联于 web-build 技能的 workflow-stages.md 步骤四）；init.sql 质量规则对照 huawei-cloud-rds-supabase-best-practices 技能，客户端（supabase-js）用法见 huawei-cloud-rds-supabase-usage 技能，云函数侧服务端逻辑见 rds-supabase-function-graph 技能。
 
 典型用例：
 

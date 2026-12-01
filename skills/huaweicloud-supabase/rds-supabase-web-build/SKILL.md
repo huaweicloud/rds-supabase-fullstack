@@ -1,6 +1,6 @@
 ---
 name: rds-supabase-web-build
-description: 'RDS Supabase 全栈开发编排技能：AI Agent 通过自然语言创建并托管 Web 应用网站的端到端工作流——需求澄清与设计、前端代码生成、后端声明式配置（DDL/GRANT/RLS/RPC）生成与部署、本地 L0 测试验证、前端静态资源 OBS+CDN 全托管、端到端上线与生命周期管理（更新/回滚/下线）。Use when：创建 Web 网站、搭建 AI 应用、全栈应用从零到上线、已有 RDS Supabase 应用的迭代更新与托管维护。编排管理面与数据面两台 MCP（均由工作流步骤动态安装：管理面→步骤三、数据面→步骤四）及 huawei-cloud-rds-supabase-mgr / huawei-cloud-rds-supabase / rds-supabase-usage / rds-supabase-frontend / rds-supabase-postgres-best-practices / rds-supabase-function-graph 六个专项技能。v1 后端边界为数据层；复杂业务逻辑由 function-graph 技能（云函数）承接，SSR 后端部署不支持。
+description: 'RDS Supabase 全栈开发编排技能：AI Agent 通过自然语言创建并托管 Web 应用网站的端到端工作流——需求澄清与设计、前端代码生成、后端声明式配置（DDL/GRANT/RLS/RPC）生成与部署、本地 L0 测试验证、前端静态资源 OBS+CDN 全托管、端到端上线与生命周期管理（更新/回滚/下线）。Use when：创建 Web 网站、搭建 AI 应用、全栈应用从零到上线、已有 RDS Supabase 应用的迭代更新与托管维护。编排管理面与数据面两台 MCP（均由工作流步骤动态安装：管理面→步骤三、数据面→步骤四）及 huawei-cloud-rds-supabase-mgr / huawei-cloud-rds-supabase / huawei-cloud-rds-supabase-usage / rds-supabase-frontend / huawei-cloud-rds-supabase-best-practices / rds-supabase-function-graph 六个专项技能。v1 后端边界为数据层；复杂业务逻辑由 function-graph 技能（云函数）承接，SSR 后端部署不支持。
   English triggers: build a website from scratch, fullstack web app, ai app hosting, deploy frontend and backend, obs cdn static site, update rollback teardown.'
 license: MIT
 version: "0.12.6"
@@ -60,8 +60,8 @@ RDS Supabase 全栈开发的**顶层编排技能**：用户以单句自然语言
 | 环境检查与配置（步骤一：Region / RDS·OBS 接入点 / PROJECT_ID / 凭据） | web-build 自身 + 管理面 `diagnostics discover` |
 | 实例创建/配置（EIP/安全组/SSL）/密钥交付/删除 | huawei-cloud-rds-supabase-mgr 技能 + 管理面 MCP |
 | 数据面 MCP 动态安装 | huawei-cloud-rds-supabase 技能（命令内联于本技能 workflow-stages.md 步骤四） |
-| init.sql 质量规则（步骤五强制门） | rds-supabase-postgres-best-practices 技能 |
-| 前端 supabase-js SDK 用法（步骤六强制门；步骤五消费视角） | rds-supabase-usage 技能 |
+| init.sql 质量规则（步骤五强制门） | huawei-cloud-rds-supabase-best-practices 技能 |
+| 前端 supabase-js SDK 用法（步骤六强制门；步骤五消费视角） | huawei-cloud-rds-supabase-usage 技能 |
 | 前端构建/OBS 发布/CDN/版本回退 | rds-supabase-frontend 技能 |
 | init.sql 五步部署/单工具数据操作 | huawei-cloud-rds-supabase 技能 |
 | SSR 后端部署 | 不支持（静态导出为边界，继承 frontend 技能策略） |
@@ -351,8 +351,8 @@ environment_ready → requirements_confirmed → instance_ready → mcp_connecte
 | 首次读写 webapp.json 前 | references/project-state.md | 契约字段与不变量 |
 | 进入任一步骤（步骤一–八）执行前 | references/workflow-stages.md 对应步骤小节 | 该步骤输入/动作/通过条件/失败处置 |
 | 任务归属技能/文档不明时 | references/routing-table.md | 正向/负向路由矩阵 |
-| 步骤五 生成 init.sql 前 | 【强制门】rds-supabase-postgres-best-practices 技能（+ init-sql-guide） | 质量规则逐条对照 |
-| 步骤六 生成前端前 | 【强制门】rds-supabase-usage 技能 | SDK 正确用法，避免运行时报错 |
+| 步骤五 生成 init.sql 前 | 【强制门】huawei-cloud-rds-supabase-best-practices 技能（+ init-sql-guide） | 质量规则逐条对照 |
+| 步骤六 生成前端前 | 【强制门】huawei-cloud-rds-supabase-usage 技能 | SDK 正确用法，避免运行时报错 |
 | 步骤九 上线验证前 | references/launch-checklist.md | 三层清单与上线报告格式 |
 | 每步骤完成前 | scripts/webapp-gate.py（check-stage；步骤五、六、七另跑 check-gate --number 3|4|5） | 🤖 断言机械核验，PASS 才算完成 |
 | launched 之后的更新/回滚/下线/密钥轮换 | references/lifecycle.md | 生命周期工作流 |

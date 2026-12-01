@@ -1,6 +1,6 @@
 English | [中文](README.md)
 
-# rds-supabase-usage (Huawei Cloud RDS Supabase Application Development Skill)
+# huawei-cloud-rds-supabase-usage (Huawei Cloud RDS Supabase Application Development Skill)
 
 An application development skill for the self-hosted Supabase stack running on Huawei Cloud RDS PostgreSQL (Kong gateway, PostgREST Data API, GoTrue auth, Storage, Realtime, pgvector). It covers six task categories: supabase-js / @supabase/ssr client libraries and framework integration with Next.js, React, SvelteKit, Astro, and Remix; authentication and session troubleshooting (sign-in and sign-out, JWT, cookies, getSession/getUser, RLS-related errors); schema changes and init.sql deployment discipline; REST/Data API anomalies (permission denied, schema cache, 42501, timeouts, tables not visible); Storage and Realtime failures; vector search and server-side compute selection.
 
@@ -22,7 +22,7 @@ For execution logic, see [SKILL.md](SKILL.md).
 
 ## Installation
 
-Quick install: `npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-usage` (Node.js >= 22.20; see [INSTALL.md](INSTALL.md) for details).
+Quick install: `npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase-usage` (Node.js >= 22.20; see [INSTALL.md](INSTALL.md) for details).
 
 
 See [INSTALL.md](INSTALL.md).

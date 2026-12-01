@@ -22,8 +22,8 @@ Agent 按本文四节执行。安装范围是 **`skills/huaweicloud-supabase/` �
 | `rds-supabase-web-build` | 顶层编排：九步状态机（本技能） |
 | `huawei-cloud-rds-supabase-mgr` | 管理面场景编排（步骤三） |
 | `huawei-cloud-rds-supabase` | 数据面安装 · init.sql 规范与五步部署（步骤四起） |
-| `rds-supabase-postgres-best-practices` | SQL 质量强制门（步骤五） |
-| `rds-supabase-usage` | SDK 用法强制门（步骤五/六） |
+| `huawei-cloud-rds-supabase-best-practices` | SQL 质量强制门（步骤五） |
+| `huawei-cloud-rds-supabase-usage` | SDK 用法强制门（步骤五/六） |
 | `rds-supabase-frontend` | 前端构建与 OBS 托管（步骤三/八） |
 | `rds-supabase-function-graph` | 云函数扩展（复杂业务逻辑按需） |
 
@@ -81,8 +81,8 @@ git ls-remote https://github.com/huaweicloud/rds-supabase-fullstack.git HEAD
 ```bash
 npx skills add huaweicloud/rds-supabase-fullstack \
   --skill rds-supabase-web-build --skill huawei-cloud-rds-supabase-mgr --skill huawei-cloud-rds-supabase \
-  --skill rds-supabase-usage --skill rds-supabase-frontend \
-  --skill rds-supabase-postgres-best-practices --skill rds-supabase-function-graph \
+  --skill huawei-cloud-rds-supabase-usage --skill rds-supabase-frontend \
+  --skill huawei-cloud-rds-supabase-best-practices --skill rds-supabase-function-graph \
   -a <宿主> -y
 ```
 

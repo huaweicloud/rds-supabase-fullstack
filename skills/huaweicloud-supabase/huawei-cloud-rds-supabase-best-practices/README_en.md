@@ -1,6 +1,6 @@
 English | [中文](README.md)
 
-# rds-supabase-postgres-best-practices (Postgres Best-Practices Rule Library)
+# huawei-cloud-rds-supabase-best-practices (Postgres Best-Practices Rule Library)
 
 A Postgres rules-library skill, derived from the general-purpose ruleset maintained by Supabase ("for Postgres running anywhere"), adapted for self-hosted Huawei Cloud RDS Supabase deployments (JWT claims identity resolution, the RDS parameter-template channel, extension availability, the PostgREST exposure surface), and extended with a new `rds-` prefixed category for deployment-specific rules. It contains 35 rule files across nine categories; every rule ships with Incorrect/Correct contrasts and quantified benefits.
 
@@ -28,7 +28,7 @@ Usage: while performing SQL-related tasks, the agent locates the relevant rule f
 
 ## Installation
 
-Quick install: `npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-postgres-best-practices` (Node.js >= 22.20; see [INSTALL.md](INSTALL.md) for details).
+Quick install: `npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase-best-practices` (Node.js >= 22.20; see [INSTALL.md](INSTALL.md) for details).
 
 
 See [INSTALL.md](INSTALL.md).

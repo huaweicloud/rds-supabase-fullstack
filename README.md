@@ -51,8 +51,8 @@ npx skills add huaweicloud/rds-supabase-fullstack --skill <技能名>   # 主路
 |---|---|
 | [huawei-cloud-rds-supabase-mgr](skills/huaweicloud-supabase/huawei-cloud-rds-supabase-mgr/SKILL.md) | 管理面 MCP 操作指引——十大场景工作流、参数契约速查与安全纪律 |
 | [huawei-cloud-rds-supabase](skills/huaweicloud-supabase/huawei-cloud-rds-supabase/SKILL.md) | 数据面 MCP 使用技能——安装配置、工具用法与 init.sql 五步部署 |
-| [rds-supabase-usage](skills/huaweicloud-supabase/rds-supabase-usage/SKILL.md) | 平台应用开发——客户端集成、认证排查、Data API 诊断、计算选型 |
-| [rds-supabase-postgres-best-practices](skills/huaweicloud-supabase/rds-supabase-postgres-best-practices/SKILL.md) | Postgres 规则库——按症状直达规则，含 RDS 部署专属规则 |
+| [huawei-cloud-rds-supabase-usage](skills/huaweicloud-supabase/huawei-cloud-rds-supabase-usage/SKILL.md) | 平台应用开发——客户端集成、认证排查、Data API 诊断、计算选型 |
+| [huawei-cloud-rds-supabase-best-practices](skills/huaweicloud-supabase/huawei-cloud-rds-supabase-best-practices/SKILL.md) | Postgres 规则库——按症状直达规则，含 RDS 部署专属规则 |
 | [rds-supabase-web-build](skills/huaweicloud-supabase/rds-supabase-web-build/SKILL.md) | 全栈总指挥——一句话触发八步流水线（资源→数据面→后端→前端→托管→上线） |
 | [rds-supabase-frontend](skills/huaweicloud-supabase/rds-supabase-frontend/SKILL.md) | 静态前端部署——公开读 OBS 桶、版本发布、回退与真实入口验收 |
 | [rds-supabase-function-graph](skills/huaweicloud-supabase/rds-supabase-function-graph/SKILL.md) | FunctionGraph 云函数——外部对接与高安全处理的服务端承载与验证 |

@@ -204,7 +204,7 @@
 **动作序列**：
 
 1. 声明步骤五
-2. **【强制门】读 rds-supabase-postgres-best-practices 技能**（按症状/任务索引规则文件）+ rds-supabase-usage 客户端消费视角
+2. **【强制门】读 huawei-cloud-rds-supabase-best-practices 技能**（按症状/任务索引规则文件）+ huawei-cloud-rds-supabase-usage 客户端消费视角
 3. 生成 init.sql（表/索引/RLS 策略/GRANT/种子/RPC；可重复执行写法 `IF NOT EXISTS`/`CREATE OR REPLACE`/`ON CONFLICT`；pgvector → 向量列+索引+相似度 RPC）
 4. **同步生成一键清理脚本** `.hwsupabase/teardown.sql`（与 init.sql 同源产出，供下线/换实例时一键执行）：
    - **单事务包裹**（BEGIN/COMMIT）、**全语句幂等**（`DROP ... IF EXISTS`），无需人工改写即可整体执行
@@ -240,7 +240,7 @@
 **动作序列**：
 
 1. 声明步骤六
-2. **【强制门】读 rds-supabase-usage 技能**（SDK 正确用法：会话管理、RLS 语义、错误契约 `{"error":{code,message,hint}}`）
+2. **【强制门】读 huawei-cloud-rds-supabase-usage 技能**（SDK 正确用法：会话管理、RLS 语义、错误契约 `{"error":{code,message,hint}}`）
 3. 生成源码（默认 React+Vite+TS + supabase-js；用户已指定框架则沿用其静态导出方案）；anon key 经 env 注入构建；凭据仅 anon key 进产物
 4. **产出 SDK 契约对照表** `.hwsupabase/gates/4-sdk-contract-checklist.md`：usage 契约点 → 代码位置映射（会话管理/RLS 语义/错误契约/env 注入/Realtime 清理，≥5 条）——**gate 校验，缺即拦下**
 5. `npm run build` → 本地冒烟（首页渲染 + 1 条 RLS 查询 + 1 次 auth 流）——按等待协议处理构建耗时

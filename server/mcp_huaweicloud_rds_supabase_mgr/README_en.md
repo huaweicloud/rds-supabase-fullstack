@@ -27,9 +27,7 @@ interception (`HUAWEICLOUD_MCP_READ_ONLY`, off by default) for their own
 security scenarios.
 Discovery and arrangement results carry chart-rendered output (visual) for
 direct inspection. This server covers the control plane only and performs
-no SQL or data operations; the data plane is a separate service,
-`server/mcp_huaweicloud_rds_supabase`, delivered separately — neither substitutes
-for the other.
+no SQL or data operations.
 
 
 ## Category

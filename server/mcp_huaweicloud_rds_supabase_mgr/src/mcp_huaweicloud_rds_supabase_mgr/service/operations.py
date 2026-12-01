@@ -39,6 +39,16 @@ _DEFINITE_REJECTIONS = {
 }
 _JOB_FOLLOW_UP = "任务已受理（异步）：用 show_operation_job_status(job_id) 查询任务状态直至终态；wait_operation_job_complete(job_id) 可有界等待；终态后回查资源确认业务结果"
 _DUAL_JOB_FOLLOW_UP = "任务已受理（异步）：job_id 与 instance_job_id 是两个独立任务，用 show_operation_job_status 分别查询直至终态；wait_operation_job_complete(job_id) 可有界等待；终态后回查应用列表与实例清单确认业务结果"
+_INSTANCE_DELETE_WARNINGS = [
+    "Deleting the managed PostgreSQL instance destroys all its data irreversibly; export first if anything must survive.",
+    "If the Supabase application still exists it loses its database - delete the application first when possible; the backend may reject a bound instance.",
+    "Pay-per-use instances only: yearly/monthly instances are rejected here and must be unsubscribed in the console.",
+]
+_INSTANCE_DELETE_FOLLOW_UP = (
+    "Track the returned job with show_operation_job_status; a completed job still "
+    "requires re-reading the instance inventory to confirm removal. This record "
+    "remains non-replayable."
+)
 _LIFECYCLE_WARNINGS = {
     "start": [
         "仅可对已停止的应用执行启动；运行中（normal）的应用无需启动。",
@@ -546,26 +556,39 @@ class Operations:
         instance_id = segment(instance_id)
         path = "/v3/{project}/instances/" + instance_id
         digest = self.intent_digest("DELETE", path, {"application_id": application_id})
-        notices = {
-            "warnings": [
-                "Deleting the managed PostgreSQL instance destroys all its data irreversibly; export first if anything must survive.",
-                "If the Supabase application still exists it loses its database - delete the application first when possible; the backend may reject a bound instance.",
-                "Pay-per-use instances only: yearly/monthly instances are rejected here and must be unsubscribed in the console.",
-            ],
-            "completion_verified": False,
-            "follow_up": "Track the returned job with show_operation_job_status; a completed job still requires re-reading the instance inventory to confirm removal. This record remains non-replayable.",
-        }
         if not confirm:
-            return {
-                "status": "confirmation_required",
-                "execution": "not_executed",
-                "application_id": application_id,
-                "instance_id": instance_id,
-                "action": "delete_instance",
-                "resource_path": path,
-                **notices,
-                **self.plans.issue(digest),
-            }
+            return self._instance_delete_preview(application_id, instance_id, path, digest)
+        row = await self._verify_deletable_instance(application_id, instance_id)
+        self.plans.claim(plan_id, digest)
+        unknown = RecoveryError(
+            "MCP_SDK_ERROR",
+            "Instance deletion result unknown",
+            "submission_unknown",
+            "Inspect the plan and the instance inventory; never blindly repeat the deletion.",
+            plan_id,
+        )
+        status, data = await self._submit_instance_delete(path, plan_id, unknown)
+        return self._instance_delete_result(
+            application_id, instance_id, row, plan_id, status, data, unknown
+        )
+
+    def _instance_delete_preview(self, application_id, instance_id, path, digest):
+        return {
+            "status": "confirmation_required",
+            "execution": "not_executed",
+            "application_id": application_id,
+            "instance_id": instance_id,
+            "action": "delete_instance",
+            "resource_path": path,
+            "warnings": list(_INSTANCE_DELETE_WARNINGS),
+            "completion_verified": False,
+            "follow_up": _INSTANCE_DELETE_FOLLOW_UP,
+            **self.plans.issue(digest),
+        }
+
+    async def _verify_deletable_instance(self, application_id, instance_id):
+        from huaweicloud_mcp_core.guardrails import assert_not_protected
+
         _, target = await self.client.request("GET", self.app(application_id))
         if not isinstance(target, dict) or target.get("id") != application_id:
             raise McpToolError(
@@ -573,8 +596,6 @@ class Operations:
                 "Application not found; the managed-instance binding cannot be verified",
                 hint="This tool only deletes instances whose binding to the named application is verifiable now. For an already-deleted application, verify residuals and delete the instance from the console.",
             )
-        from huaweicloud_mcp_core.guardrails import assert_not_protected
-
         assert_not_protected(target)
         managed = target.get("managed_instance")
         if not isinstance(managed, dict) or managed.get("id") != instance_id:
@@ -585,6 +606,13 @@ class Operations:
             )
         assert_not_protected({"id": instance_id, "name": managed.get("name")})
         await self._assert_instance_unshared(instance_id, application_id)
+        row = await self._instance_inventory_row(instance_id)
+        # Billing gate: direct deletion only targets on-demand instances; yearly/
+        # monthly instances are unsubscribed console-side.
+        self._assert_instance_directly_deletable(row, cascade=False)
+        return row
+
+    async def _instance_inventory_row(self, instance_id):
         _, listing = await self.client.request(
             "GET", "/v3/{project}/instances", query={"id": instance_id}
         )
@@ -600,17 +628,9 @@ class Operations:
                 "Instance not found or not unique in the inventory",
                 hint="A missing instance does not prove deletion; inspect the console before any retry.",
             )
-        # Billing gate: direct deletion only targets on-demand instances; yearly/
-        # monthly instances are unsubscribed console-side.
-        self._assert_instance_directly_deletable(rows[0], cascade=False)
-        self.plans.claim(plan_id, digest)
-        unknown = RecoveryError(
-            "MCP_SDK_ERROR",
-            "Instance deletion result unknown",
-            "submission_unknown",
-            "Inspect the plan and the instance inventory; never blindly repeat the deletion.",
-            plan_id,
-        )
+        return rows[0]
+
+    async def _submit_instance_delete(self, path, plan_id, unknown):
         try:
             status, data = await self.client.request("DELETE", path)
         except RecoveryError as error:
@@ -625,6 +645,11 @@ class Operations:
         except BaseException:
             self.plans.finish(plan_id, "unknown")
             raise unknown from None
+        return status, data
+
+    def _instance_delete_result(
+        self, application_id, instance_id, row, plan_id, status, data, unknown
+    ):
         try:
             job_id = data.get("job_id") if isinstance(data, dict) else None
             if (
@@ -639,10 +664,12 @@ class Operations:
                 "job_id": job_id,
                 "application_id": application_id,
                 "instance_id": instance_id,
-                "instance_name": rows[0].get("name"),
+                "instance_name": row.get("name"),
                 "plan_id": plan_id,
                 "job_follow_up": _JOB_FOLLOW_UP,
-                **notices,
+                "warnings": list(_INSTANCE_DELETE_WARNINGS),
+                "completion_verified": False,
+                "follow_up": _INSTANCE_DELETE_FOLLOW_UP,
             }
         except BaseException:
             self.plans.finish(plan_id, "unknown")

@@ -34,6 +34,9 @@ def _bypass_proxy_for_loopback():
 _bypass_proxy_for_loopback()
 
 
+_WRITE_ENABLED = {"HUAWEICLOUD_MCP_READ_ONLY": "false"}
+
+
 class Handler(BaseHTTPRequestHandler):
     calls: ClassVar[list] = []
     code: ClassVar[int] = 200
@@ -384,12 +387,7 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
                 Handler.keys_payload = response
                 preview = await self.service.mutate("app", "reset_key", {"key_id": "key-1"})
                 with (
-                    patch.dict(
-                        os.environ,
-                        {
-                            "HUAWEICLOUD_MCP_READ_ONLY": "false",
-                        },
-                    ),
+                    patch.dict(os.environ, _WRITE_ENABLED),
                     self.assertRaises(McpToolError),
                 ):
                     await self.service.mutate(

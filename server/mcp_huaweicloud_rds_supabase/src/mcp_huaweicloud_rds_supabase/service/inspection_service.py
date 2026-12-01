@@ -471,6 +471,12 @@ def _detect_write_query(sql: str) -> tuple[bool, str, str]:
     return False, "SELECT", "low"
 
 
+def _plan_timings(plan_obj):
+    if not isinstance(plan_obj, dict):
+        return _UNSET, _UNSET
+    return plan_obj.get("Planning Time", _UNSET), plan_obj.get("Execution Time", _UNSET)
+
+
 class InspectionService:
     """Implementations of the inspection tool group."""
 
@@ -993,11 +999,7 @@ class InspectionService:
                 if isinstance(query_plan, list):
                     plan = query_plan
                     plan_obj = query_plan[0] if query_plan else None
-                    if isinstance(plan_obj, dict):
-                        if "Planning Time" in plan_obj:
-                            planning_time = plan_obj["Planning Time"]
-                        if "Execution Time" in plan_obj:
-                            execution_time = plan_obj["Execution Time"]
+                    planning_time, execution_time = _plan_timings(plan_obj)
                 else:
                     plan = query_plan
         else:

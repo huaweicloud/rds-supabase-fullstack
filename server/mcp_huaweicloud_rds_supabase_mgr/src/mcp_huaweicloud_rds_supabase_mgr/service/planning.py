@@ -48,6 +48,64 @@ SCENARIOS = {
 }
 
 
+_OBS_ACQUISITION_OPTIONS = [
+    {
+        "key": "reuse",
+        "name": "复用已有桶",
+        "note": "私有桶优先；公共桶提示匿名公开风险尽量不用；无可选则转新建",
+    },
+    {"key": "new", "name": "新建桶", "note": "全新私有桶，完全隔离，安全可靠"},
+]
+
+_EIP_PURCHASE_METHOD_OPTIONS = [
+    {
+        "method": "bandwidth",
+        "name": "按带宽计费",
+        "note": "带宽费按带宽峰值×时长（不限流量），流量大或访问量稳定场景更优；阶梯计费：0-5M 统一单价、超 5M 按每 Mbps 计费（官方示例 6Mbps≈0.565 元/小时）",
+    },
+    {
+        "method": "traffic",
+        "name": "按流量计费",
+        "note": "流量费按出云流量 GB 计费（入云不计），带宽仅作峰值限速，流量低或波动大场景更优；官方示例 0.64 元/GB；单 EIP 峰值上限 300Mbps、同账号区域峰值总和 ≤5Gbps（2026-04 起官方约束）",
+    },
+]
+
+_SSL_ACQUISITION_OPTIONS = [
+    {
+        "key": "reuse",
+        "name": "复用已有证书",
+        "note": "list_ssl_certificates 盘点账号已有证书（账号级 SCM 资源），取其 id 作 change_supabase_ssl 的 cert_id",
+    },
+    {
+        "key": "purchase",
+        "name": "MCP 工具购买+申请（推荐）",
+        "note": "purchase_supabase_ssl_cert 两段式：SCM 订阅+申请一次完成；推荐免费档 DV_SSL_CERT_BASIC（有域名时）；付费 DV/OV/EV 按需",
+    },
+    {
+        "key": "import_own",
+        "name": "导入自有证书",
+        "note": "控制台/ImportCertificate 导入第三方证书后取 id",
+    },
+]
+
+
+def _storage_component(needs_storage):
+    if needs_storage is True:
+        return {"enabled": True, "note": "桶名与持久 AK/SK 经本地请求文件"}
+    if needs_storage is False:
+        return {"enabled": False}
+    return "决策点：强烈建议创建时当场确认——业务确认需要文件存储就当场启用，避免遗漏与流程拉长；事后可经 `update_supabase_storage` 补开对接"
+
+
+def _app_flavor_entry(spec_code, group_type, spec):
+    return {
+        "spec_code": spec_code,
+        "group_type": group_type,
+        "vcpus": spec.get("vcpus"),
+        "ram": spec.get("ram"),
+    }
+
+
 class PlanningService:
     PAGE_SIZE = 20
 
@@ -167,6 +225,19 @@ class PlanningService:
             return int(left) == int(right)
         except (TypeError, ValueError):
             return str(left) == str(right)
+
+    def _same_spec(self, spec, app_flavor):
+        return str(spec.get("vcpus")) == str(app_flavor["vcpus"]) and self._same_number(
+            spec.get("ram"), app_flavor["ram"]
+        )
+
+    @staticmethod
+    def _spec_sort_key(spec):
+        return (
+            PlanningService._number_key(spec.get("vcpus")),
+            PlanningService._number_key(spec.get("ram")),
+            str(spec.get("spec_code")),
+        )
 
     @staticmethod
     def _number_key(value):
@@ -298,6 +369,7 @@ class PlanningService:
                 block = options.get(field) if isinstance(options.get(field), dict) else {}
                 return block.get("suggested") or block.get("recommended")
 
+            storage_component = _storage_component(needs_storage)
             module_basics = {
                 "source_tool": "discover_supabase_create_basic_options",
                 "status": "fixed",
@@ -307,15 +379,7 @@ class PlanningService:
                     "mode": _pick("mode"),
                     "flavor_ref": _pick("flavor_ref"),
                     "availability_zone": az_code,
-                    "storage_component": (
-                        {"enabled": True, "note": "桶名与持久 AK/SK 经本地请求文件"}
-                        if needs_storage is True
-                        else (
-                            {"enabled": False}
-                            if needs_storage is False
-                            else "决策点：强烈建议创建时当场确认——业务确认需要文件存储就当场启用，避免遗漏与流程拉长；事后可经 `update_supabase_storage` 补开对接"
-                        )
-                    ),
+                    "storage_component": storage_component,
                     "password": "经本地请求文件提供（8-32 位三类字符，dashboard 登录用户 supabase）",
                 },
                 "flavor_interaction": "应用规格单独询问：展示全部可售规格（按规格类型分组、含 vCPU/内存），供用户选择或自定义输入；推荐通用型 2U4G",
@@ -324,14 +388,8 @@ class PlanningService:
             app_baseline_flavor = module_basics["baseline"]["flavor_ref"]
             if app_baseline_flavor:
                 for group_type, spec in self._flavor_entries(options.get("flavor_ref")):
-                    if spec.get("spec_code") == app_baseline_flavor:
-                        if group_type:
-                            app_flavor = {
-                                "spec_code": app_baseline_flavor,
-                                "group_type": group_type,
-                                "vcpus": spec.get("vcpus"),
-                                "ram": spec.get("ram"),
-                            }
+                    if spec.get("spec_code") == app_baseline_flavor and group_type:
+                        app_flavor = _app_flavor_entry(app_baseline_flavor, group_type, spec)
                         break
         return module_basics, app_flavor
 
@@ -401,26 +459,14 @@ class PlanningService:
             if same_group:
                 if app_flavor["vcpus"] is not None and app_flavor["ram"] is not None:
                     exact = sorted(
-                        (
-                            spec
-                            for spec in same_group
-                            if str(spec.get("vcpus")) == str(app_flavor["vcpus"])
-                            and self._same_number(spec.get("ram"), app_flavor["ram"])
-                        ),
+                        (spec for spec in same_group if self._same_spec(spec, app_flavor)),
                         key=lambda spec: str(spec.get("spec_code")),
                     )
                     if exact:
                         matched = exact[0]
                         match_basis = "group_type+vcpus+ram"
                 if matched is None:
-                    matched = sorted(
-                        same_group,
-                        key=lambda spec: (
-                            self._number_key(spec.get("vcpus")),
-                            self._number_key(spec.get("ram")),
-                            str(spec.get("spec_code")),
-                        ),
-                    )[0]
+                    matched = sorted(same_group, key=self._spec_sort_key)[0]
                     match_basis = "group_type"
             if matched is not None:
                 flavor_baseline = matched.get("spec_code")
@@ -572,14 +618,7 @@ class PlanningService:
             module_obs = {
                 "source_tool": "discover_supabase_storage",
                 "acquisition": {
-                    "options": [
-                        {
-                            "key": "reuse",
-                            "name": "复用已有桶",
-                            "note": "私有桶优先；公共桶提示匿名公开风险尽量不用；无可选则转新建",
-                        },
-                        {"key": "new", "name": "新建桶", "note": "全新私有桶，完全隔离，安全可靠"},
-                    ],
+                    "options": _OBS_ACQUISITION_OPTIONS,
                     "recommended": "new",
                 },
                 "new_bucket_spec": obs.new_bucket_spec(obs.bucket_name_for(suggested), "multi_az"),
@@ -600,18 +639,7 @@ class PlanningService:
                     "scenario_doc": "计费方式适用场景：https://support.huaweicloud.com/price-eip/eip_billing_0005.html",
                 },
                 "purchase_method": {
-                    "options": [
-                        {
-                            "method": "bandwidth",
-                            "name": "按带宽计费",
-                            "note": "带宽费按带宽峰值×时长（不限流量），流量大或访问量稳定场景更优；阶梯计费：0-5M 统一单价、超 5M 按每 Mbps 计费（官方示例 6Mbps≈0.565 元/小时）",
-                        },
-                        {
-                            "method": "traffic",
-                            "name": "按流量计费",
-                            "note": "流量费按出云流量 GB 计费（入云不计），带宽仅作峰值限速，流量低或波动大场景更优；官方示例 0.64 元/GB；单 EIP 峰值上限 300Mbps、同账号区域峰值总和 ≤5Gbps（2026-04 起官方约束）",
-                        },
-                    ],
+                    "options": _EIP_PURCHASE_METHOD_OPTIONS,
                     "method_decision": "计费方式由用户根据场景选择（无默认）",
                 },
                 "bandwidth": {
@@ -642,23 +670,7 @@ class PlanningService:
                 ],
                 "status": "planned",
                 "acquisition": {
-                    "options": [
-                        {
-                            "key": "reuse",
-                            "name": "复用已有证书",
-                            "note": "list_ssl_certificates 盘点账号已有证书（账号级 SCM 资源），取其 id 作 change_supabase_ssl 的 cert_id",
-                        },
-                        {
-                            "key": "purchase",
-                            "name": "MCP 工具购买+申请（推荐）",
-                            "note": "purchase_supabase_ssl_cert 两段式：SCM 订阅+申请一次完成；推荐免费档 DV_SSL_CERT_BASIC（有域名时）；付费 DV/OV/EV 按需",
-                        },
-                        {
-                            "key": "import_own",
-                            "name": "导入自有证书",
-                            "note": "控制台/ImportCertificate 导入第三方证书后取 id",
-                        },
-                    ],
+                    "options": _SSL_ACQUISITION_OPTIONS,
                     "recommended": "purchase",
                 },
                 "domain_note": "域名与 IP 前提：证书绑定域名；当前访问地址为 https://<EIP>:8443 形式时——纯 EIP 无域名可申请公网 IP 证书（仅文件 File 验证）；有域名则 DNS 验证最顺且华为云 DNS 可自动推送（auto_dns_auth）",

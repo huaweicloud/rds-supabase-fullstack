@@ -37,6 +37,12 @@ def detail(**overrides):
     return record
 
 
+INSTANCE_PAGE = {
+    "total_count": 1,
+    "instances": [{"id": INSTANCE_ID, "name": "pg-1", "charge_info": {"charge_mode": "postPaid"}}],
+}
+
+
 class LifecycleTestCase(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -239,19 +245,7 @@ class JobFollowUpTests(LifecycleTestCase):
                     "data": [{"id": APP_ID, "managed_instance": {"id": INSTANCE_ID}}],
                 },
             ),
-            (
-                200,
-                {
-                    "total_count": 1,
-                    "instances": [
-                        {
-                            "id": INSTANCE_ID,
-                            "name": "pg-1",
-                            "charge_info": {"charge_mode": "postPaid"},
-                        }
-                    ],
-                },
-            ),
+            (200, INSTANCE_PAGE),
             (202, {"job_id": "job-app"}),
             (200, {"job_id": "job-inst"}),
         ]
@@ -272,19 +266,7 @@ class JobFollowUpTests(LifecycleTestCase):
                     "data": [{"id": APP_ID, "managed_instance": {"id": INSTANCE_ID}}],
                 },
             ),
-            (
-                200,
-                {
-                    "total_count": 1,
-                    "instances": [
-                        {
-                            "id": INSTANCE_ID,
-                            "name": "pg-1",
-                            "charge_info": {"charge_mode": "postPaid"},
-                        }
-                    ],
-                },
-            ),
+            (200, INSTANCE_PAGE),
             (200, {"job_id": "job-77"}),
         ]
         result = await self.ops.delete_managed_instance(

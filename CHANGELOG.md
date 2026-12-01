@@ -7,6 +7,15 @@ semantic versioning.
 
 ### Security
 
+- Depth and complexity now also hold under the stricter scanner metric
+  (indentation-level depth, which counts data-literal nesting): every
+  function across all four server packages' src and tests stays within 6
+  indentation levels, and the remaining complexity hotspots were removed
+  (the data-plane delegation test was split into five table-driven tests;
+  the rfs diagnose_stack analysis/hints chains became helpers; rds_pg
+  fixture literals and odd continuations were reflowed). The pytest quality
+  gate now enforces the indentation limit and scans tests/ alongside src/.
+
 - Hardened coding standards, enforced by the quality gate: production code
   must not use assert (explicit raises instead - the shipped smoke script
   and the data-plane client precheck were converted), os.open must always

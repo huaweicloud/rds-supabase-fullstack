@@ -200,18 +200,7 @@ class DeleteBucketTests(CleanupTestsBase):
         preview = await self.service.delete_bucket(BUCKET, False)
         self.koocli.push_obs("stat ok")
         self.client.request.side_effect = [
-            (
-                200,
-                self.apps_page(
-                    [
-                        {
-                            "id": APP,
-                            "name": "web",
-                            "storage_component": {"enabled": True, "bucket": BUCKET},
-                        }
-                    ]
-                ),
-            )
+            (200, self.apps_page([storage_app_row()])),
         ]
         with self.assertRaises(McpToolError) as ctx:
             await self.service.delete_bucket(BUCKET, True, preview["plan_id"])
@@ -329,6 +318,26 @@ class ConfinementParsingTests(unittest.TestCase):
         self.assertEqual(deletion_counts("Succeeded number: 3, Failed number: 1"), (3, 1))
         self.assertEqual(deletion_counts("Succeeded count: 2\nFailed count: 0"), (2, 0))
         self.assertEqual(deletion_counts("nothing matched"), (None, None))
+
+
+def managed_group(group_id):
+    return {
+        "security_group": {
+            "id": group_id,
+            "tags": [
+                {"key": "AUTO_CREATE", "value": "true"},
+                {"key": "USE_FOR", "value": "Supabase"},
+            ],
+        }
+    }
+
+
+def storage_app_row():
+    return {
+        "id": APP,
+        "name": "web",
+        "storage_component": {"enabled": True, "bucket": BUCKET},
+    }
 
 
 class ResidualsAndBatchTests(CleanupTestsBase):
@@ -481,17 +490,7 @@ class ResidualsAndBatchTests(CleanupTestsBase):
         # security groups: verify + delete_group_now re-verify + delete, per group
         for group_id in (self.APP_SG, self.DB_SG):
             for _ in range(2):
-                self.koocli.push_api(
-                    {
-                        "security_group": {
-                            "id": group_id,
-                            "tags": [
-                                {"key": "AUTO_CREATE", "value": "true"},
-                                {"key": "USE_FOR", "value": "Supabase"},
-                            ],
-                        }
-                    }
-                )
+                self.koocli.push_api(managed_group(group_id))
             self.koocli.push_api({})
         result = await self.service.cleanup_all(
             APP, True, True, True, True, True, preview["plan_id"]
@@ -514,17 +513,7 @@ class ResidualsAndBatchTests(CleanupTestsBase):
         self.inventory_fixtures()
         self.client.request.side_effect = [self.instances_page(exists=True)]
         for _ in range(2):  # app group verify + re-verify
-            self.koocli.push_api(
-                {
-                    "security_group": {
-                        "id": self.APP_SG,
-                        "tags": [
-                            {"key": "AUTO_CREATE", "value": "true"},
-                            {"key": "USE_FOR", "value": "Supabase"},
-                        ],
-                    }
-                }
-            )
+            self.koocli.push_api(managed_group(self.APP_SG))
         self.koocli.push_api({})  # DeleteSecurityGroup/v3
         result = await self.service.cleanup_all(
             APP, False, False, False, True, True, preview["plan_id"]

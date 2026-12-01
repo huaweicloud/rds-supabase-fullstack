@@ -290,6 +290,18 @@ def _first_row_truthy(result: Any, key: str = "exists") -> bool:
     return isinstance(result, list) and len(result) > 0 and bool(result[0].get(key))
 
 
+def _advisor_issue(row, check_name):
+    return {
+        "code": str(row.get("code") or ""),
+        "name": str(row.get("name") or check_name),
+        "level": "warning" if row.get("level") is None else row.get("level"),
+        "description": str(row.get("description") or ""),
+        "detail": str(row["detail"]) if row.get("detail") else None,
+        "remediation": str(row["remediation"]) if row.get("remediation") else None,
+        "affected_object": str(row["affected_object"]) if row.get("affected_object") else None,
+    }
+
+
 class PlatformService:
     """Implementations of the platform tool group."""
 
@@ -333,24 +345,7 @@ class PlatformService:
                     continue
                 if isinstance(result, list):
                     for row in result:
-                        level = row.get("level")
-                        all_issues.append(
-                            {
-                                "code": str(row.get("code") or ""),
-                                "name": str(row.get("name") or check_name),
-                                "level": "warning" if level is None else level,
-                                "description": str(row.get("description") or ""),
-                                "detail": str(row["detail"]) if row.get("detail") else None,
-                                "remediation": (
-                                    str(row["remediation"]) if row.get("remediation") else None
-                                ),
-                                "affected_object": (
-                                    str(row["affected_object"])
-                                    if row.get("affected_object")
-                                    else None
-                                ),
-                            }
-                        )
+                        all_issues.append(_advisor_issue(row, check_name))
             except Exception:
                 continue
         all_issues.sort(key=lambda issue: _LEVEL_ORDER[issue["level"]])

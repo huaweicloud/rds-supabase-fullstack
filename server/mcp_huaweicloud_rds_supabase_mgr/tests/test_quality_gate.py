@@ -10,7 +10,7 @@ import pytest
 from radon.visitors import Function
 
 MAX_COMPLEXITY = 20
-MAX_DEPTH = 7
+MAX_DEPTH = 6
 SRC = Path(__file__).resolve().parent.parent / "src"
 
 FUNCTIONS = sorted(SRC.rglob("*.py"))
@@ -85,9 +85,6 @@ def test_complexity_and_depth_limits(file, name, complexity, depth):
     assert depth <= MAX_DEPTH, f"{file}:{name} nesting depth {depth} exceeds {MAX_DEPTH}"
 
 
-MAX_DEPTH = 7
-
-
 def _src_files():
     return sorted(SRC.rglob("*.py"))
 
@@ -104,48 +101,77 @@ def test_no_assert_statements_in_production_code():
 
 def test_os_open_specifies_file_mode():
     for path in _src_files():
-        for node in ast.walk(ast.parse(path.read_text())):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "open"
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id == "os"
-            ):
-                has_mode = len(node.args) >= 3 or any(kw.arg == "mode" for kw in node.keywords)
-                if not has_mode:
-                    pytest.fail(
-                        f"{path.relative_to(SRC)}:{node.lineno} os.open without an "
-                        "explicit file mode; pass the least privilege mode (e.g. 0o600)"
-                    )
+        _require_open_mode(path)
+
+
+def _require_open_mode(path):
+    for node in ast.walk(ast.parse(path.read_text())):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "open"
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "os"
+        ):
+            has_mode = len(node.args) >= 3 or any(kw.arg == "mode" for kw in node.keywords)
+            if not has_mode:
+                pytest.fail(
+                    f"{path.relative_to(SRC)}:{node.lineno} os.open without an "
+                    "explicit file mode; pass the least privilege mode (e.g. 0o600)"
+                )
 
 
 def test_no_local_import_shadows_module_import():
     for path in _src_files():
-        tree = ast.parse(path.read_text())
-        module_names = set()
-        for node in tree.body:
-            if isinstance(node, ast.Import):
-                module_names.update(a.asname or a.name.split(".")[0] for a in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                module_names.update(a.asname or a.name for a in node.names)
-        for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            for stmt in ast.walk(node):
-                if isinstance(stmt, ast.Import):
-                    for a in stmt.names:
-                        name = a.asname or a.name.split(".")[0]
-                        if name in module_names:
-                            pytest.fail(
-                                f"{path.relative_to(SRC)}:{stmt.lineno} local import "
-                                f"{name} shadows the module-level import"
-                            )
-                elif isinstance(stmt, ast.ImportFrom):
-                    for a in stmt.names:
-                        name = a.asname or a.name
-                        if name in module_names:
-                            pytest.fail(
-                                f"{path.relative_to(SRC)}:{stmt.lineno} local import "
-                                f"{name} shadows the module-level import"
-                            )
+        _require_no_import_shadow(path)
+
+
+def _require_no_import_shadow(path):
+    tree = ast.parse(path.read_text())
+    module_names = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            module_names.update(a.asname or a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            module_names.update(a.asname or a.name for a in node.names)
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for stmt in ast.walk(node):
+            names = []
+            if isinstance(stmt, ast.Import):
+                names = [a.asname or a.name.split(".")[0] for a in stmt.names]
+            elif isinstance(stmt, ast.ImportFrom):
+                names = [a.asname or a.name for a in stmt.names]
+            for name in names:
+                if name in module_names:
+                    pytest.fail(
+                        f"{path.relative_to(SRC)}:{stmt.lineno} local import "
+                        f"{name} shadows the module-level import"
+                    )
+
+
+def _all_files():
+    return (
+        sorted(SRC.parent.rglob("*.py"))
+        if False
+        else sorted(
+            list((SRC.parent / "src").rglob("*.py")) + list((SRC.parent / "tests").rglob("*.py"))
+        )
+    )
+
+
+def test_max_indentation_depth():
+    for path in _all_files():
+        deepest, current = 0, None
+        for line in path.read_text().split("\n"):
+            stripped = line.lstrip(" ")
+            if stripped.startswith(("def ", "async def ", "class ")):
+                current = True
+            if current and stripped and not stripped.startswith("#"):
+                deepest = max(deepest, (len(line) - len(stripped)) // 4)
+        if deepest > MAX_DEPTH:
+            pytest.fail(
+                f"{path.relative_to(SRC.parent)}: indentation reaches {deepest} levels "
+                f"(limit {MAX_DEPTH}); hoist nested literals or split the function"
+            )

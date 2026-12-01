@@ -120,8 +120,12 @@ class FakeVpcChannel:
                 "remote_ip_prefix": remote_ip_prefix,
             }
         )
-        return {"security_group_rule": {"id": "rule-new",
-                                        "remote_ip_prefix": remote_ip_prefix}}
+        return {
+            "security_group_rule": {
+                "id": "rule-new",
+                "remote_ip_prefix": remote_ip_prefix,
+            }
+        }
 
 
 class FakeEipChannel:
@@ -130,16 +134,24 @@ class FakeEipChannel:
         self.tags: list[dict[str, Any]] = []
         self.deleted: list[str] = []
         self.publicips: dict[str, dict[str, Any]] = {
-            "eip-1": {"id": "eip-1", "public_ip_address": "10.2.3.4",
-                      "status": "UNBOUND"},
+            "eip-1": {
+                "id": "eip-1",
+                "public_ip_address": "10.2.3.4",
+                "status": "UNBOUND",
+            },
         }
 
     async def create_publicip(
-        self, *, alias: str, charge_mode: str, bandwidth_size: int,
+        self,
+        *,
+        alias: str,
+        charge_mode: str,
+        bandwidth_size: int,
         bandwidth_name: str,
     ) -> dict[str, Any]:
-        self.created.append({"alias": alias, "charge_mode": charge_mode,
-                             "bandwidth_size": bandwidth_size})
+        self.created.append(
+            {"alias": alias, "charge_mode": charge_mode, "bandwidth_size": bandwidth_size}
+        )
         eip_id = f"eip-new-{len(self.created)}"
         self.publicips[eip_id] = {
             "id": eip_id, "public_ip_address": "10.6.7.8", "status": "UNBOUND",

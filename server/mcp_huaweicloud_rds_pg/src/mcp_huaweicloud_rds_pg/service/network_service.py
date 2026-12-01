@@ -550,9 +550,7 @@ class NetworkService:
                         "cidr": s.get("cidr"),
                         "availability_zone": s.get("availability_zone"),
                         "gateway_ip": s.get("gateway_ip"),
-                        "available_ip_address_count": s.get(
-                            "available_ip_address_count"
-                        ),
+                        "available_ip_address_count": s.get("available_ip_address_count"),
                     }
                 )
         return views

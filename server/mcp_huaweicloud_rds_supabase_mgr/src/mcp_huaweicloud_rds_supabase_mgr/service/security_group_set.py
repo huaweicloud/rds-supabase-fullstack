@@ -116,6 +116,13 @@ async def _resolve_target(service, target, application_id, instance_id):
     return match, instance_id, match.get("security_group_id")
 
 
+def _detach_leftover_groups(service, rows, security_group_ids):
+    for row in rows:
+        if row["resource_id"] not in set(security_group_ids) and row["auto_created"]:
+            with contextlib.suppress(Exception):
+                service.ledger.detach("security_group", row["resource_id"])
+
+
 async def change(
     service,
     target,
@@ -308,10 +315,7 @@ def _rebind_ledger(service, application_id, target, security_group_ids):
                 if warning:
                     record_warnings.append(warning)
             if application_id:
-                for row in rows:
-                    if row["resource_id"] not in set(security_group_ids) and row["auto_created"]:
-                        with contextlib.suppress(Exception):
-                            service.ledger.detach("security_group", row["resource_id"])
+                _detach_leftover_groups(service, rows, security_group_ids)
         except Exception as error:
             record_warnings.append(f"资源记录写入失败（安全组换绑）：{error}")
     return record_warnings

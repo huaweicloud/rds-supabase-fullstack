@@ -226,16 +226,12 @@ class ManagedInstanceGuardrailTests(InstanceLifecycleTestCase):
         ]
         for status, actions, allowed in cases:
             with self.subTest(status=status, actions=actions):
+                instances = {
+                    "instances": [instance_row(instance_status=status, current_actions=actions)]
+                }
                 self.client.request.side_effect = [
                     (200, detail()),
-                    (
-                        200,
-                        {
-                            "instances": [
-                                instance_row(instance_status=status, current_actions=actions)
-                            ]
-                        },
-                    ),
+                    (200, instances),
                 ]
                 if allowed:
                     preview = await instance_lifecycle.lifecycle(self.ops, APP_ID, "stop")
@@ -280,18 +276,14 @@ class ManagedInstanceGuardrailTests(InstanceLifecycleTestCase):
         ]
         for status, actions, frozen, allowed in cases:
             with self.subTest(status=status, actions=actions, frozen=frozen):
+                instances = {
+                    "instances": [
+                        instance_row(instance_status=status, current_actions=actions, frozen=frozen)
+                    ]
+                }
                 self.client.request.side_effect = [
                     (200, detail()),
-                    (
-                        200,
-                        {
-                            "instances": [
-                                instance_row(
-                                    instance_status=status, current_actions=actions, frozen=frozen
-                                )
-                            ]
-                        },
-                    ),
+                    (200, instances),
                 ]
                 if allowed:
                     preview = await instance_lifecycle.lifecycle(self.ops, APP_ID, "restart")

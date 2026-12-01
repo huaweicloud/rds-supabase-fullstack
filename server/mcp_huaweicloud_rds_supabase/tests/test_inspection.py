@@ -1231,129 +1231,139 @@ def test_tool_docstrings_start_with_upstream_descriptions() -> None:
         assert docstring.splitlines()[0] == upstream[name], name
 
 
-async def test_tool_functions_delegate_to_the_service(monkeypatch: pytest.MonkeyPatch) -> None:
-    class StubService:
-        async def list_table_columns(self, *, schema: str, table: str) -> list[dict[str, Any]]:
-            return [{"schema": schema, "table": table}]
+class DelegationStubService:
+    async def list_table_columns(self, *, schema: str, table: str) -> list[dict[str, Any]]:
+        return [{"schema": schema, "table": table}]
 
-        async def list_indexes(
-            self, *, schema: str | None, table: str | None, include_system: bool
-        ) -> list[dict[str, Any]]:
-            return [{"schema": schema, "table": table, "include_system": include_system}]
+    async def list_indexes(
+        self, *, schema: str | None, table: str | None, include_system: bool
+    ) -> list[dict[str, Any]]:
+        return [{"schema": schema, "table": table, "include_system": include_system}]
 
-        async def list_constraints(
-            self,
-            *,
-            schema: str | None,
-            table: str | None,
-            constraint_type: str | None,
-            include_system: bool,
-        ) -> list[dict[str, Any]]:
-            return [
-                {
-                    "schema": schema,
-                    "table": table,
-                    "constraint_type": constraint_type,
-                    "include_system": include_system,
-                }
-            ]
-
-        async def list_foreign_keys(
-            self, *, schema: str | None, table: str | None, include_system: bool
-        ) -> list[dict[str, Any]]:
-            return [{"schema": schema, "table": table, "include_system": include_system}]
-
-        async def list_rls_policies(
-            self, *, schema: str | None, table: str | None
-        ) -> list[dict[str, Any]]:
-            return [{"schema": schema, "table": table}]
-
-        async def list_triggers(
-            self, *, schema: str | None, table: str | None
-        ) -> list[dict[str, Any]]:
-            return [{"schema": schema, "table": table}]
-
-        async def list_database_functions(
-            self, *, schema: str | None, name_pattern: str | None, language: str | None
-        ) -> list[dict[str, Any]]:
-            return [{"schema": schema, "name_pattern": name_pattern, "language": language}]
-
-        async def get_function_definition(
-            self, *, schema: str, function_name: str, argument_types: str | None
-        ) -> dict[str, Any]:
-            return {
-                "schema": schema,
-                "function_name": function_name,
-                "argument_types": argument_types,
-            }
-
-        async def get_trigger_definition(
-            self,
-            *,
-            schema: str,
-            table: str,
-            trigger_name: str,
-            include_function: bool,
-        ) -> dict[str, Any]:
-            return {
+    async def list_constraints(
+        self,
+        *,
+        schema: str | None,
+        table: str | None,
+        constraint_type: str | None,
+        include_system: bool,
+    ) -> list[dict[str, Any]]:
+        return [
+            {
                 "schema": schema,
                 "table": table,
-                "trigger_name": trigger_name,
-                "include_function": include_function,
+                "constraint_type": constraint_type,
+                "include_system": include_system,
             }
+        ]
 
-        async def get_rls_status(
-            self, *, schema: str | None, table: str | None
-        ) -> list[dict[str, Any]]:
-            return [{"schema": schema, "table": table}]
+    async def list_foreign_keys(
+        self, *, schema: str | None, table: str | None, include_system: bool
+    ) -> list[dict[str, Any]]:
+        return [{"schema": schema, "table": table, "include_system": include_system}]
 
-        async def list_available_extensions(
-            self, *, show_installed: bool, name_pattern: str | None
-        ) -> list[dict[str, Any]]:
-            return [{"show_installed": show_installed, "name_pattern": name_pattern}]
+    async def list_rls_policies(
+        self, *, schema: str | None, table: str | None
+    ) -> list[dict[str, Any]]:
+        return [{"schema": schema, "table": table}]
 
-        async def get_cron_job_history(
-            self,
-            *,
-            jobid: int | None,
-            jobname: str | None,
-            limit: int,
-            status: str | None,
-        ) -> list[dict[str, Any]]:
-            return [{"jobid": jobid, "jobname": jobname, "limit": limit, "status": status}]
+    async def list_triggers(
+        self, *, schema: str | None, table: str | None
+    ) -> list[dict[str, Any]]:
+        return [{"schema": schema, "table": table}]
 
-        async def get_index_stats(self, *, schema: str, index_name: str) -> dict[str, Any]:
-            return {"schema": schema, "index_name": index_name}
+    async def list_database_functions(
+        self, *, schema: str | None, name_pattern: str | None, language: str | None
+    ) -> list[dict[str, Any]]:
+        return [{"schema": schema, "name_pattern": name_pattern, "language": language}]
 
-        async def get_vector_index_stats(
-            self, *, schema: str | None, table: str | None, indexname: str | None
-        ) -> list[dict[str, Any]]:
-            return [{"schema": schema, "table": table, "indexname": indexname}]
+    async def get_function_definition(
+        self, *, schema: str, function_name: str, argument_types: str | None
+    ) -> dict[str, Any]:
+        return {
+            "schema": schema,
+            "function_name": function_name,
+            "argument_types": argument_types,
+        }
 
-        async def explain_query(
-            self,
-            *,
-            sql: str,
-            analyze: bool,
-            format: str,
-            verbose: bool,
-            costs: bool,
-            buffers: bool,
-            timing: bool,
-            settings: bool,
-        ) -> dict[str, Any]:
-            return {
-                "sql": sql,
-                "analyze": analyze,
-                "format": format,
-                "verbose": verbose,
-                "costs": costs,
-                "buffers": buffers,
-                "timing": timing,
-                "settings": settings,
-            }
+    async def get_trigger_definition(
+        self,
+        *,
+        schema: str,
+        table: str,
+        trigger_name: str,
+        include_function: bool,
+    ) -> dict[str, Any]:
+        return {
+            "schema": schema,
+            "table": table,
+            "trigger_name": trigger_name,
+            "include_function": include_function,
+        }
 
-    monkeypatch.setattr(inspection_tools, "InspectionService", StubService)
+    async def get_rls_status(
+        self, *, schema: str | None, table: str | None
+    ) -> list[dict[str, Any]]:
+        return [{"schema": schema, "table": table}]
+
+    async def list_available_extensions(
+        self, *, show_installed: bool, name_pattern: str | None
+    ) -> list[dict[str, Any]]:
+        return [{"show_installed": show_installed, "name_pattern": name_pattern}]
+
+    async def get_cron_job_history(
+        self,
+        *,
+        jobid: int | None,
+        jobname: str | None,
+        limit: int,
+        status: str | None,
+    ) -> list[dict[str, Any]]:
+        return [{"jobid": jobid, "jobname": jobname, "limit": limit, "status": status}]
+
+    async def get_index_stats(self, *, schema: str, index_name: str) -> dict[str, Any]:
+        return {"schema": schema, "index_name": index_name}
+
+    async def get_vector_index_stats(
+        self, *, schema: str | None, table: str | None, indexname: str | None
+    ) -> list[dict[str, Any]]:
+        return [{"schema": schema, "table": table, "indexname": indexname}]
+
+    async def explain_query(
+        self,
+        *,
+        sql: str,
+        analyze: bool,
+        format: str,
+        verbose: bool,
+        costs: bool,
+        buffers: bool,
+        timing: bool,
+        settings: bool,
+    ) -> dict[str, Any]:
+        return {
+            "sql": sql,
+            "analyze": analyze,
+            "format": format,
+            "verbose": verbose,
+            "costs": costs,
+            "buffers": buffers,
+            "timing": timing,
+            "settings": settings,
+        }
+
+
+
+
+def _patched_inspection_service(monkeypatch):
+    from mcp_huaweicloud_rds_supabase.tools import inspection as inspection_tools
+
+    monkeypatch.setattr(inspection_tools, "InspectionService", DelegationStubService)
+    return inspection_tools
+
+
+async def test_structure_tools_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
+    inspection_tools = _patched_inspection_service(monkeypatch)
     assert json.loads(await inspection_tools.list_table_columns(table="t")) == [
         {"schema": "public", "table": "t"}
     ]
@@ -1382,6 +1392,10 @@ async def test_tool_functions_delegate_to_the_service(monkeypatch: pytest.Monkey
             "include_system": True,
         }
     ]
+
+
+async def test_relation_tools_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
+    inspection_tools = _patched_inspection_service(monkeypatch)
     assert json.loads(await inspection_tools.list_foreign_keys()) == [
         {"schema": None, "table": None, "include_system": False}
     ]
@@ -1398,6 +1412,10 @@ async def test_tool_functions_delegate_to_the_service(monkeypatch: pytest.Monkey
     assert json.loads(await inspection_tools.list_triggers("s", "t")) == [
         {"schema": "s", "table": "t"}
     ]
+
+
+async def test_definition_tools_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
+    inspection_tools = _patched_inspection_service(monkeypatch)
     assert json.loads(await inspection_tools.list_database_functions()) == [
         {"schema": None, "name_pattern": None, "language": None}
     ]
@@ -1426,6 +1444,10 @@ async def test_tool_functions_delegate_to_the_service(monkeypatch: pytest.Monkey
         "trigger_name": "tr",
         "include_function": False,
     }
+
+
+async def test_status_and_extensions_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
+    inspection_tools = _patched_inspection_service(monkeypatch)
     assert json.loads(await inspection_tools.get_rls_status()) == [{"schema": None, "table": None}]
     assert json.loads(await inspection_tools.get_rls_status("s", "t")) == [
         {"schema": "s", "table": "t"}
@@ -1442,6 +1464,10 @@ async def test_tool_functions_delegate_to_the_service(monkeypatch: pytest.Monkey
     assert json.loads(await inspection_tools.get_cron_job_history(5, "job", 10, "failed")) == [
         {"jobid": 5, "jobname": "job", "limit": 10, "status": "failed"}
     ]
+
+
+async def test_stats_and_explain_delegate(monkeypatch: pytest.MonkeyPatch) -> None:
+    inspection_tools = _patched_inspection_service(monkeypatch)
     assert await inspection_tools.get_index_stats(index_name="i") == {
         "schema": "public",
         "index_name": "i",

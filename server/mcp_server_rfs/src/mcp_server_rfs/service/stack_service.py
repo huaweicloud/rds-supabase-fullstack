@@ -254,36 +254,8 @@ class StackService:
             resource for resource in resources if "FAIL" in str(resource.get("status") or "")
         ]
         status = str(meta.get("status") or "")
-        analysis: list[str] = []
-        if status in _IN_PROGRESS:
-            analysis.append(f"An operation is in progress ({status}); failures may be transient.")
-        if failed_events:
-            latest = failed_events[0]
-            analysis.append(
-                f"Most recent failure: resource '{latest.get('resource_name')}' "
-                f"({latest.get('resource_type')}) — "
-                f"{latest.get('status_reason') or 'no reason recorded'}."
-            )
-        if status == "ROLLBACK_FAILED":
-            analysis.append(
-                "Rollback failed; the stack is in an inconsistent state and needs manual attention."
-            )
-        if not analysis:
-            analysis.append("No failure signals found in recent events or resources.")
-        hints: list[str] = []
-        if status == "ROLLBACK_FAILED":
-            hints.append(
-                "Continue the rollback from the console (Continue Rollback) or contact support."
-            )
-        elif status in _FAILED:
-            hints.append(
-                "Fix the template or variables, then run deploy_stack again; "
-                "RFS rolls back failed deployments automatically."
-            )
-        elif status in _IN_PROGRESS:
-            hints.append("Run diagnose_stack again after the current operation completes.")
-        else:
-            hints.append("Stack looks healthy; inspect outputs with get_stack.")
+        analysis = _diagnosis_analysis(status, failed_events)
+        hints = _diagnosis_hints(status)
         return {
             "stack": _pick(meta, _STACK_FIELDS),
             "recent_failed_events": failed_events[:10],
@@ -292,6 +264,44 @@ class StackService:
             "hints": hints,
         }
 
+
+
+def _diagnosis_analysis(status, failed_events):
+    analysis: list[str] = []
+    if status in _IN_PROGRESS:
+        analysis.append(f"An operation is in progress ({status}); failures may be transient.")
+    if failed_events:
+        latest = failed_events[0]
+        analysis.append(
+            f"Most recent failure: resource '{latest.get('resource_name')}' "
+            f"({latest.get('resource_type')}) — "
+            f"{latest.get('status_reason') or 'no reason recorded'}."
+        )
+    if status == "ROLLBACK_FAILED":
+        analysis.append(
+            "Rollback failed; the stack is in an inconsistent state and needs manual attention."
+        )
+    if not analysis:
+        analysis.append("No failure signals found in recent events or resources.")
+    return analysis
+
+
+def _diagnosis_hints(status):
+    hints: list[str] = []
+    if status == "ROLLBACK_FAILED":
+        hints.append(
+            "Continue the rollback from the console (Continue Rollback) or contact support."
+        )
+    elif status in _FAILED:
+        hints.append(
+            "Fix the template or variables, then run deploy_stack again; "
+            "RFS rolls back failed deployments automatically."
+        )
+    elif status in _IN_PROGRESS:
+        hints.append("Run diagnose_stack again after the current operation completes.")
+    else:
+        hints.append("Stack looks healthy; inspect outputs with get_stack.")
+    return hints
     async def delete_stack(
         self,
         *,

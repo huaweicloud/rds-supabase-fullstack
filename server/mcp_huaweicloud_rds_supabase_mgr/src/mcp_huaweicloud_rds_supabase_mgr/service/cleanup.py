@@ -40,6 +40,26 @@ OBJECT_ROW = re.compile(r"^obs://([^/]+)/(\S+)")
 COUNT_ROW = re.compile(r"(Succeeded|Failed)\s+(?:number|count)[:\s]*(\d+)", re.I)
 ADDRESS_ALIASES = ("public_ip", "direct_eip", "public_ip_address", "eip_address")
 
+
+def _workspace_error(bucket, application_id, exc):
+    return {
+        "bucket": bucket,
+        "workspace": f"obs://{bucket}/{application_id}/",
+        "objects": None,
+        "live": False,
+        "error": str(exc.message)[:160],
+    }
+
+
+def _blocked_group_item(item):
+    return {
+        "resource_id": item["resource_id"],
+        "role": item.get("role"),
+        "outcome": "blocked",
+        "reason": item["blocked"],
+    }
+
+
 RECOMMEND_EIP_AUTO = "建议删除（流程自动创建——删除后立即停止 IP 保有费，避免残留计费）"
 RECOMMEND_EIP_REUSED = "用户决策（复用接入的 EIP——确认无其他用途后再删）"
 RECOMMEND_BUCKET_AUTO = "建议删除（流程自动创建——删除后停止桶存储计费，避免残留）"
@@ -613,13 +633,7 @@ class CleanupService:
                 except McpToolError as exc:
                     objects = None
                     workspace_items.append(
-                        {
-                            "bucket": row["resource_id"],
-                            "workspace": "obs://{}/{}/".format(row["resource_id"], application_id),
-                            "objects": None,
-                            "live": False,
-                            "error": str(exc.message)[:160],
-                        }
+                        _workspace_error(row["resource_id"], application_id, exc)
                     )
                     continue
                 workspace_items.append(
@@ -880,14 +894,7 @@ class CleanupService:
             results["security_groups"] = []
             for item in inventory["security_groups"]:
                 if item.get("blocked"):
-                    results["security_groups"].append(
-                        {
-                            "resource_id": item["resource_id"],
-                            "role": item.get("role"),
-                            "outcome": "blocked",
-                            "reason": item["blocked"],
-                        }
-                    )
+                    results["security_groups"].append(_blocked_group_item(item))
                     continue
                 outcome = await self._batch_item(
                     "security_group",

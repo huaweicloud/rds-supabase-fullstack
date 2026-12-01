@@ -13,6 +13,23 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+_UNKNOWN_ARGUMENT_PROBES = (
+    ("plan_supabase_creation_arrangement", {"manage_type": "newly_instance"}),
+    ("change_supabase_ssl", {"application_id": "fixture-app", "enable_ssl": False}),
+)
+
+
+_SECRET_REQUESTS_REGISTRY = {
+    "password": {"application_password": "fixture-sensitive-value"},
+    "storage": {
+        "enabled": True,
+        "bucket_name": "fixture-bucket",
+        "ak": "fixture-ak",
+        "sk": "fixture-sensitive-value",
+    },
+    "auth": {"email_oauth_provider": {"smtp_config": {"smtp_pwd": "fixture-sensitive-value"}}},
+}
+
 
 class ProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_unknown_arguments_are_rejected_without_echo_or_plan(self):
@@ -34,28 +51,17 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                     ClientSession(read, write) as session,
                 ):
                     await session.initialize()
-                    for name, args in (
-                        (
-                            "plan_supabase_creation_arrangement",
-                            {"manage_type": "newly_instance"},
-                        ),
-                        (
-                            "change_supabase_ssl",
-                            {"application_id": "fixture-app", "enable_ssl": False},
-                        ),
-                    ):
-                        result = await session.call_tool(
-                            name, {**args, "unsupported_marker": "private-marker-value"}
-                        )
+                    for name, args in _UNKNOWN_ARGUMENT_PROBES:
+                        probe = {**args, "unsupported_marker": "private-marker-value"}
+                        result = await session.call_tool(name, probe)
                         payload = result.structured_content or json.loads(result.content[0].text)
                         self.assertEqual(payload.get("error", {}).get("code"), "MCP_INVALID_ARGS")
                         self.assertNotIn("private-marker-value", str(result))
                     tools = await session.list_tools()
-                    self.assertTrue(
-                        all(
-                            t.input_schema.get("additionalProperties") is False for t in tools.tools
-                        )
+                    schemas_closed = all(
+                        t.input_schema.get("additionalProperties") is False for t in tools.tools
                     )
+                    self.assertTrue(schemas_closed)
                 errors.seek(0)
                 self.assertNotIn("private-marker-value", errors.read())
             self.assertFalse(state.exists(), "Rejected requests must not issue plans")
@@ -166,24 +172,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_new_secret_previews_cross_real_stdio_without_leaks(self):
         with tempfile.TemporaryDirectory() as directory:
             registry = Path(directory) / "requests.json"
-            registry.write_text(
-                json.dumps(
-                    {
-                        "password": {"application_password": "fixture-sensitive-value"},
-                        "storage": {
-                            "enabled": True,
-                            "bucket_name": "fixture-bucket",
-                            "ak": "fixture-ak",
-                            "sk": "fixture-sensitive-value",
-                        },
-                        "auth": {
-                            "email_oauth_provider": {
-                                "smtp_config": {"smtp_pwd": "fixture-sensitive-value"}
-                            }
-                        },
-                    }
-                )
-            )
+            registry.write_text(json.dumps(_SECRET_REQUESTS_REGISTRY))
             registry.chmod(0o600)
             env = {
                 k: v
@@ -217,9 +206,8 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
                         ("update_supabase_storage", "storage"),
                         ("update_supabase_auth_config", "auth"),
                     ]:
-                        result = await session.call_tool(
-                            name, {"application_id": "fixture-app", "request_ref": ref}
-                        )
+                        request = {"application_id": "fixture-app", "request_ref": ref}
+                        result = await session.call_tool(name, request)
                         payload = result.structured_content or json.loads(result.content[0].text)
                         self.assertEqual(payload["status"], "confirmation_required")
                         self.assertNotIn("fixture-sensitive-value", str(result))

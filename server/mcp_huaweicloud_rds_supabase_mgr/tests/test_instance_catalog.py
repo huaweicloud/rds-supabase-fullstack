@@ -11,6 +11,84 @@ from mcp_huaweicloud_rds_supabase_mgr.service.instance_catalog import (
     NetworkDiscovery,
 )
 
+_EXPECTED_APP_FLAVOR_GROUPS = [
+    {
+        "group_type": "general",
+        "label": "通用型",
+        "specs": [
+            {
+                "spec_code": "rds.supabase.n1.large.2",
+                "vcpus": 2,
+                "ram": 4,
+                "instance_mode": None,
+                "availability_zones": ["cn-east-3a"],
+            },
+            {
+                "spec_code": "rds.supabase.n1.large.4",
+                "vcpus": 2,
+                "ram": 4,
+                "instance_mode": None,
+                "availability_zones": ["cn-east-3a"],
+            },
+        ],
+    }
+]
+
+_EXPECTED_FLAVOR_GROUPS = [
+    {
+        "group_type": "general",
+        "label": "通用型",
+        "specs": [
+            {
+                "spec_code": "rds.pg.n1.medium.2",
+                "vcpus": "2",
+                "ram": 4,
+                "instance_mode": "single",
+                "availability_zones": ["cn-east-3a"],
+            },
+            {
+                "spec_code": "rds.pg.n1.large.2",
+                "vcpus": "4",
+                "ram": 8,
+                "instance_mode": "single",
+                "availability_zones": ["cn-east-3b"],
+            },
+        ],
+    },
+    {
+        "group_type": "dedicated",
+        "label": "独享型（仅云盘SSD支持）",
+        "specs": [
+            {
+                "spec_code": "rds.pg.x1.large.4",
+                "vcpus": "4",
+                "ram": 16,
+                "instance_mode": "ha",
+                "availability_zones": ["cn-east-3a"],
+            }
+        ],
+    },
+    {
+        "group_type": "exotic",
+        "label": "exotic",
+        "specs": [
+            {
+                "spec_code": "rds.pg.ex.large.2",
+                "vcpus": "2",
+                "ram": 4,
+                "instance_mode": "single",
+                "availability_zones": ["cn-east-3a"],
+            }
+        ],
+    },
+]
+
+
+_AZ_STATUS = [
+    {"code": "cn-east-3a", "status": "normal"},
+    {"code": "cn-east-3b", "status": "sellout"},
+]
+
 
 class FakeKoocli:
     def __init__(self):
@@ -296,54 +374,7 @@ class InstanceCatalogTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(options["flavor_ref"]["recommended"], "rds.pg.n1.medium.2")
         self.assertEqual(
             options["flavor_ref"]["groups"],
-            [
-                {
-                    "group_type": "general",
-                    "label": "通用型",
-                    "specs": [
-                        {
-                            "spec_code": "rds.pg.n1.medium.2",
-                            "vcpus": "2",
-                            "ram": 4,
-                            "instance_mode": "single",
-                            "availability_zones": ["cn-east-3a"],
-                        },
-                        {
-                            "spec_code": "rds.pg.n1.large.2",
-                            "vcpus": "4",
-                            "ram": 8,
-                            "instance_mode": "single",
-                            "availability_zones": ["cn-east-3b"],
-                        },
-                    ],
-                },
-                {
-                    "group_type": "dedicated",
-                    "label": "独享型（仅云盘SSD支持）",
-                    "specs": [
-                        {
-                            "spec_code": "rds.pg.x1.large.4",
-                            "vcpus": "4",
-                            "ram": 16,
-                            "instance_mode": "ha",
-                            "availability_zones": ["cn-east-3a"],
-                        }
-                    ],
-                },
-                {
-                    "group_type": "exotic",
-                    "label": "exotic",
-                    "specs": [
-                        {
-                            "spec_code": "rds.pg.ex.large.2",
-                            "vcpus": "2",
-                            "ram": 4,
-                            "instance_mode": "single",
-                            "availability_zones": ["cn-east-3a"],
-                        }
-                    ],
-                },
-            ],
+            _EXPECTED_FLAVOR_GROUPS,
         )
         expanded = [
             spec["spec_code"]
@@ -1108,10 +1139,7 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
                         "ram": 4,
                         "group_type": group_type,
                         "spec_code": spec,
-                        "availability_zones": [
-                            {"code": "cn-east-3a", "status": "normal"},
-                            {"code": "cn-east-3b", "status": "sellout"},
-                        ],
+                        "availability_zones": _AZ_STATUS,
                     }
                     for spec in specs
                 ]
@@ -1134,28 +1162,7 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             result["basic_options"]["flavor_ref"]["groups"],
-            [
-                {
-                    "group_type": "general",
-                    "label": "通用型",
-                    "specs": [
-                        {
-                            "spec_code": "rds.supabase.n1.large.2",
-                            "vcpus": 2,
-                            "ram": 4,
-                            "instance_mode": None,
-                            "availability_zones": ["cn-east-3a"],
-                        },
-                        {
-                            "spec_code": "rds.supabase.n1.large.4",
-                            "vcpus": 2,
-                            "ram": 4,
-                            "instance_mode": None,
-                            "availability_zones": ["cn-east-3a"],
-                        },
-                    ],
-                }
-            ],
+            _EXPECTED_APP_FLAVOR_GROUPS,
         )
         self.assertIn("分开单独询问", result["basic_options"]["flavor_ref"]["note"])
         self.assertIn("全部可售规格", result["basic_options"]["flavor_ref"]["note"])

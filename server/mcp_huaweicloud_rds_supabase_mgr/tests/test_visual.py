@@ -5,6 +5,56 @@ import unittest
 
 from mcp_huaweicloud_rds_supabase_mgr import visual
 
+_HA_SPECS = [
+    {
+        "spec_code": "rds.pg.x1.2xlarge.4.ha",
+        "vcpus": 8,
+        "ram": 32,
+        "instance_mode": "ha",
+        "availability_zones": ["cn-east-3a", "cn-east-3b"],
+    }
+]
+
+
+_GENERAL_SPECS = [
+    {
+        "spec_code": "rds.pg.n1.medium.2",
+        "vcpus": 2,
+        "ram": 4,
+        "instance_mode": "single",
+        "availability_zones": ["cn-east-3a"],
+    },
+    {
+        "spec_code": "rds.pg.n1.large.2",
+        "vcpus": 4,
+        "ram": 8,
+        "instance_mode": "single",
+        "availability_zones": ["cn-east-3a"],
+    },
+]
+
+_CLOUDSSD_GROUP_TYPES = [
+    "general",
+    "normal2",
+    "dedicated",
+    "dedicatenormal",
+    "armFlavors",
+    "armlocalssd",
+    "normallocalssd",
+    "bigmem",
+]
+
+_SECURITY_GROUP_PLAN = {
+    "database_group": {
+        "name": "supabase-db-sg",
+        "ingress": {
+            "protocol": "tcp",
+            "port": 5432,
+            "source_cidr": "192.168.0.0/24",
+        },
+    }
+}
+
 
 def basic_options_fixture():
     return {
@@ -187,35 +237,12 @@ def flavor_groups_fixture():
                     {
                         "group_type": "general",
                         "label": "通用型",
-                        "specs": [
-                            {
-                                "spec_code": "rds.pg.n1.medium.2",
-                                "vcpus": 2,
-                                "ram": 4,
-                                "instance_mode": "single",
-                                "availability_zones": ["cn-east-3a"],
-                            },
-                            {
-                                "spec_code": "rds.pg.n1.large.2",
-                                "vcpus": 4,
-                                "ram": 8,
-                                "instance_mode": "single",
-                                "availability_zones": ["cn-east-3a"],
-                            },
-                        ],
+                        "specs": _GENERAL_SPECS,
                     },
                     {
                         "group_type": "rapid",
                         "label": "独享型（仅极速型SSD支持）",
-                        "specs": [
-                            {
-                                "spec_code": "rds.pg.x1.2xlarge.4.ha",
-                                "vcpus": 8,
-                                "ram": 32,
-                                "instance_mode": "ha",
-                                "availability_zones": ["cn-east-3a", "cn-east-3b"],
-                            }
-                        ],
+                        "specs": _HA_SPECS,
                     },
                 ],
             },
@@ -234,16 +261,7 @@ def flavor_groups_fixture():
                         "value": "CLOUDSSD",
                         "label": "SSD云盘",
                         "note": "仅支持通用型和独享型规格实例",
-                        "compatible_group_types": [
-                            "general",
-                            "normal2",
-                            "dedicated",
-                            "dedicatenormal",
-                            "armFlavors",
-                            "armlocalssd",
-                            "normallocalssd",
-                            "bigmem",
-                        ],
+                        "compatible_group_types": _CLOUDSSD_GROUP_TYPES,
                     },
                     {
                         "value": "ULTRAHIGH",
@@ -418,16 +436,7 @@ def arrangement_fixture():
                     "subnet_cidr": "192.168.0.0/24",
                     "availability_zone": "cn-east-3a",
                 },
-                "security_group_plan": {
-                    "database_group": {
-                        "name": "supabase-db-sg",
-                        "ingress": {
-                            "protocol": "tcp",
-                            "port": 5432,
-                            "source_cidr": "192.168.0.0/24",
-                        },
-                    }
-                },
+                "security_group_plan": _SECURITY_GROUP_PLAN,
             },
         },
         "eip_baseline": {

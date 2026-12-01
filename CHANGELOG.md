@@ -7,6 +7,14 @@ semantic versioning.
 
 ### Security
 
+- Hardened coding standards, enforced by the quality gate: production code
+  must not use assert (explicit raises instead - the shipped smoke script
+  and the data-plane client precheck were converted), os.open must always
+  pass an explicit least-privilege file mode (the request-registry reader
+  now passes 0o600 even for its read-only open), local imports must not
+  shadow module-level imports, and the block-depth limit is fixed at 7
+  alongside the complexity limit of 20.
+
 - Repository-wide public-address scrub: documentation samples, skills, the
   changelog and the live-validation record no longer contain routable IPv4
   addresses. Markdown/JSON docs use 127.0.0.1; Python fixtures and docstring

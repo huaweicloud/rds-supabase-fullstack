@@ -22,7 +22,7 @@ def load_request(alias):
         if not configured or not path.is_absolute() or path.is_symlink():
             raise ValueError()
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-        with os.fdopen(os.open(path, flags), "r", encoding="utf-8") as handle:
+        with os.fdopen(os.open(path, flags, 0o600), "r", encoding="utf-8") as handle:
             meta = os.fstat(handle.fileno())
             if not stat.S_ISREG(meta.st_mode) or meta.st_size > 65536:
                 raise ValueError()

@@ -220,7 +220,10 @@ class RdsSupabaseClient:
         reported as status 0 with the error text in body["msg"].
         """
         key = self._settings.service_role_key
-        assert key is not None  # guarded by the service precheck
+        if key is None:
+            raise ValueError(
+                "service role key required: guard the call with the service precheck first"
+            )
         url = f"{self._settings.url}{path}"
         headers = {
             "apikey": key,

@@ -161,7 +161,6 @@ class HookRecordingTests(unittest.IsolatedAsyncioTestCase):
     security-group deletion write the ledger without changing tool contracts."""
 
     def setUp(self):
-        import tempfile
         from unittest.mock import patch
 
         self.tmp = tempfile.TemporaryDirectory()

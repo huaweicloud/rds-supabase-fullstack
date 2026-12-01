@@ -1,6 +1,6 @@
 # huawei-cloud-rds-supabase-usage（华为云 RDS Supabase 应用开发技能）
 
-面向运行在华为云 RDS PostgreSQL 上的自建 Supabase 栈（Kong 网关、PostgREST 数据 API、GoTrue 认证、Storage、Realtime、pgvector）的应用开发技能。覆盖六类任务：supabase-js / @supabase/ssr 客户端库与 Next.js、React、SvelteKit、Astro、Remix 框架集成；认证与会话排查（登录登出、JWT、Cookie、getSession/getUser、RLS 相关报错）；schema 变更与 init.sql 部署纪律；REST/Data API 行为异常（permission denied、schema cache、42501、超时、表不可见）；Storage 与 Realtime 故障；向量检索与服务端计算选型。
+面向运行在华为云 RDS PostgreSQL 上的全托管 Supabase 栈（Kong 网关、PostgREST 数据 API、GoTrue 认证、Storage、Realtime、pgvector）的应用开发技能。覆盖六类任务：supabase-js / @supabase/ssr 客户端库与 Next.js、React、SvelteKit、Astro、Remix 框架集成；认证与会话排查（登录登出、JWT、Cookie、getSession/getUser、RLS 相关报错）；schema 变更与 init.sql 部署纪律；REST/Data API 行为异常（permission denied、schema cache、42501、超时、表不可见）；Storage 与 Realtime 故障；向量检索与服务端计算选型。
 
 技能同时约束 Agent 的开发纪律：组件版本以部署内实测为准、修改后必验证、错误恢复不循环、按层定位故障（数据库 → 服务容器 → 控制台日志）。
 
@@ -34,4 +34,4 @@
 
 ## 许可
 
-MIT。衍生自 [supabase/agent-skills](https://github.com/supabase/agent-skills)（commit `c9be0e9`，MIT），针对华为云 RDS Supabase 自建部署适配。
+MIT。衍生自 [supabase/agent-skills](https://github.com/supabase/agent-skills)（commit `c9be0e9`，MIT），针对华为云 RDS Supabase 全托管部署适配。

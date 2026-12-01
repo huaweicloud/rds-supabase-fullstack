@@ -40,7 +40,7 @@ Take the examples below as pure demonstrative. Replace each section with the act
 
 ## 9. Huawei Cloud RDS Deployment (rds)
 **Impact:** CRITICAL
-**Description:** Deployment-specific rules for the self-hosted Supabase stack on
+**Description:** Deployment-specific rules for the fully-managed Supabase stack on
 Huawei Cloud RDS: JWT-claim based RLS identity, parameter template management,
 identity helper bootstrap, self-managed connection pooling, PostgREST schema
 exposure, and outbound HTTP via pg_net.

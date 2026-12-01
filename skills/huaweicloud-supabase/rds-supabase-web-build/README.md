@@ -44,7 +44,7 @@ uv run --directory server/mcp_huaweicloud_rds_supabase mcp-huaweicloud-rds-supab
 
 ## 价值对比
 
-建站模式价值对比（传统自建 vs 全托管；演示材料，不参与技能运行）见 [showcase.md](showcase.md)。
+建站模式价值对比（传统自行搭建 vs 全托管；演示材料，不参与技能运行）见 [showcase.md](showcase.md)。
 
 ## 许可
 

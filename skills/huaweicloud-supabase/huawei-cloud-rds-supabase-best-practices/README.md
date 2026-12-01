@@ -1,6 +1,6 @@
 # huawei-cloud-rds-supabase-best-practices（Postgres 最佳实践规则库）
 
-Postgres 规则库技能，源自 Supabase 维护的通用规则集（"for Postgres running anywhere"），针对华为云 RDS Supabase 自建部署适配（JWT claims 身份判定、RDS 参数模板通道、扩展可用性、PostgREST 暴露面），并新增 `rds-` 前缀分区承载部署专属规则。共 35 个规则文件、九个分区，每条规则含 Incorrect/Correct 对照与量化收益。
+Postgres 规则库技能，源自 Supabase 维护的通用规则集（"for Postgres running anywhere"），针对华为云 RDS Supabase 全托管部署适配（JWT claims 身份判定、RDS 参数模板通道、扩展可用性、PostgREST 暴露面），并新增 `rds-` 前缀分区承载部署专属规则。共 35 个规则文件、九个分区，每条规则含 Incorrect/Correct 对照与量化收益。
 
 适用承诺：**编写或修改任何存入 Postgres 数据库的内容之前加载**——建表改表、列类型选择、schema 设计、RLS 策略、索引、触发器、数据库函数、主键与 UUID 选型、批量导入、数据恢复；单列变更与单条查询同样适用。诊断场景（慢查询、高 CPU、超时、EXPLAIN 计划、连接耗尽、锁等待、死锁、表膨胀、N+1、深分页、upsert 竞态、JSONB 查询慢、全文检索、定时任务、跨租户数据可见）同样覆盖。
 

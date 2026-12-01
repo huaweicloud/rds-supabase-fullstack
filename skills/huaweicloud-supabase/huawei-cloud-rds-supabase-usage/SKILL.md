@@ -1,6 +1,6 @@
 ---
 name: huawei-cloud-rds-supabase-usage
-description: '华为云 RDS Supabase 平台开发技能（自建 Supabase 栈：Kong 网关、PostgREST、GoTrue 认证、Storage、Realtime、pgvector）。Use when：使用 supabase-js / @supabase/ssr 客户端库或 Next.js、React、SvelteKit、Astro、Remix 集成；认证问题（login、logout、sessions、JWT、cookies、getSession、getUser、RLS）；schema 变更与 init.sql 部署；REST/Data API 行为异常（permission denied、schema cache、42501、超时、表不可见）；Postgres 错误与性能问题（慢查询、索引、连接、锁）；Storage 故障、Realtime 断连；向量检索；服务端计算与定时任务。不适用于：MCP 服务器安装配置与实例管理、SQL 与 schema 质量规则库。
+description: '华为云 RDS Supabase 平台开发技能（全托管 Supabase 栈：Kong 网关、PostgREST、GoTrue 认证、Storage、Realtime、pgvector）。Use when：使用 supabase-js / @supabase/ssr 客户端库或 Next.js、React、SvelteKit、Astro、Remix 集成；认证问题（login、logout、sessions、JWT、cookies、getSession、getUser、RLS）；schema 变更与 init.sql 部署；REST/Data API 行为异常（permission denied、schema cache、42501、超时、表不可见）；Postgres 错误与性能问题（慢查询、索引、连接、锁）；Storage 故障、Realtime 断连；向量检索；服务端计算与定时任务。不适用于：MCP 服务器安装配置与实例管理、SQL 与 schema 质量规则库。
   English triggers: supabase-js client, ssr integration, auth login session jwt, rls permission denied, 42501 schema cache, realtime storage, pgvector search, pg_cron jobs.'
 license: MIT
 version: "0.2.5"
@@ -15,7 +15,7 @@ metadata:
 
 ## 概述
 
-本平台是运行在华为云 RDS PostgreSQL 上的自建 Supabase 栈：应用端通过 Kong 网关访问 PostgREST 数据 API、GoTrue 认证、Storage 与 Realtime，后端逻辑以数据库层定义（表结构、授权、RLS 策略、函数）为主。开发纪律：**组件版本以部署内实测为准，改后必验证，先定位层再修复。**
+本平台是运行在华为云 RDS PostgreSQL 上的全托管 Supabase 栈：应用端通过 Kong 网关访问 PostgREST 数据 API、GoTrue 认证、Storage 与 Realtime，后端逻辑以数据库层定义（表结构、授权、RLS 策略、函数）为主。开发纪律：**组件版本以部署内实测为准，改后必验证，先定位层再修复。**
 
 本技能是应用开发与平台排错的用法层指导（只读知识，不含写操作流程）；数据面操作经 `mcp-huaweicloud-rds-supabase` MCP 执行，安装与工具清单不在本技能范围。
 
@@ -39,7 +39,7 @@ metadata:
 
 ## 核心原则
 
-**1. 组件版本以部署内实测为准。** 组件版本由部署方冻结，行为可能与最新文档不一致。实施平台功能前用 MCP `execute_sql` 确认（`select version()`、`pg_extension`）；涉及栈升级时检查 `https://supabase.com/changelog.md` 中的 self-hosted 条目（重点：网关与 PG 大版本变更）。
+**1. 组件版本以部署内实测为准。** 组件版本由部署方冻结，行为可能与最新文档不一致。实施平台功能前用 MCP `execute_sql` 确认（`select version()`、`pg_extension`）；涉及栈升级时检查 `https://supabase.com/changelog.md` 中与本部署相关的条目（重点：网关与 PG 大版本变更）。
 
 **2. 改后必验证。** 任何修复后必须运行测试查询确认生效；未经验证的修复视为未完成。验证通道：MCP `execute_sql` 与结构查询工具。
 
@@ -69,7 +69,7 @@ alter default privileges for role postgres in schema public
 - **RLS 与特权代码**（通用规则见 Postgres 行级安全文档 https://www.postgresql.org/docs/current/ddl-rowsecurity.html）
   - 视图默认绕过 RLS：PG17 一律 `create view ... with (security_invoker = true)`。
   - UPDATE 依赖 SELECT 策略：没有 SELECT 策略时更新静默返回 0 行。
-  - 策略目标角色用 `TO` 子句指定；`TO authenticated` 单独使用是只认证不授权（BOLA/IDOR），必须叠加所有权谓词——身份判定用 `request.jwt.claims`（本部署无 `auth.uid()`：它是 Supabase 云平台函数，自建部署不带）。
+  - 策略目标角色用 `TO` 子句指定；`TO authenticated` 单独使用是只认证不授权（BOLA/IDOR），必须叠加所有权谓词——身份判定用 `request.jwt.claims`（本部署无 `auth.uid()`：它是 Supabase 云平台函数，本部署不带）。
   - UPDATE 策略必须同时写 `USING` 与 `WITH CHECK`，否则用户可把行的归属改给他人。
   - `security definer` 函数以创建者权限运行并绕过其所访问表的 RLS：禁止用它"解决"权限报错；优先 `security invoker`。
   - public schema 中的 `security definer` 函数默认对所有角色可调用（PG 对新函数默认向 PUBLIC 授予 EXECUTE）。确需使用时：放入未暴露 schema、函数体内显式校验调用者身份、回收 EXECUTE；变更后运行 MCP `get_advisors`（type=security）。
@@ -132,14 +132,14 @@ alter default privileges for role postgres in schema public
 | 接口返回空结果但数据存在 | RLS 策略（`get_rls_status` + `list_rls_policies`）；注意 UPDATE 无 SELECT 策略时静默 0 行 |
 | `prepared statement "..." does not exist` | 连接池 transaction 模式与预备语句冲突（改用简单查询协议或 session 池化） |
 | 新建表 403 / 不可见 | 先查 GRANT（两层机制），再查 RLS |
-| 慢查询 / 超时 | 数据库层：`explain (analyze, buffers)`；pg_stat_statements 需经 RDS 参数模板启用（自建部署无 ALTER SYSTEM 权限）；Kong 网关约 60 秒超时 |
+| 慢查询 / 超时 | 数据库层：`explain (analyze, buffers)`；pg_stat_statements 需经 RDS 参数模板启用（本部署无 ALTER SYSTEM 权限）；Kong 网关约 60 秒超时 |
 | 服务级错误 | Kong / PostgREST / GoTrue / Realtime 容器日志（部署方运维通道）→ RDS 控制台日志 |
 
 组件错误码语义可查 supabase 调试文档（忽略云日志部分）。
 
 ## 服务端计算与定时任务
 
-本平台无 Edge Functions。服务端计算与 Webhook 处理使用**华为云 FunctionGraph**（出站 HTTP、密钥不进前端/库的高安全逻辑走云函数；纯库内变换用 Postgres RPC）。定时任务使用 pg_cron 在数据库内调度（库内维护；实例未启用时经 RDS 参数模板配置——自建部署无 ALTER SYSTEM 权限）。数据库侧单次低频出站 HTTP 使用 pg_net。
+本平台无 Edge Functions。服务端计算与 Webhook 处理使用**华为云 FunctionGraph**（出站 HTTP、密钥不进前端/库的高安全逻辑走云函数；纯库内变换用 Postgres RPC）。定时任务使用 pg_cron 在数据库内调度（库内维护；实例未启用时经 RDS 参数模板配置——本部署无 ALTER SYSTEM 权限）。数据库侧单次低频出站 HTTP 使用 pg_net。
 
 ## 向量检索
 

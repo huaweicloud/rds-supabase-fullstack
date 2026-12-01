@@ -6,7 +6,7 @@
   </defs>
   <rect x="0" y="0" width="1200" height="780" fill="#FFFFFF"/>
 
-  <text x="600" y="40" text-anchor="middle" font-size="19" font-weight="700" fill="#0F172A">建站模式对比：传统自建 vs Supabase + OBS 全托管</text>
+  <text x="600" y="40" text-anchor="middle" font-size="19" font-weight="700" fill="#0F172A">建站模式对比：传统自行搭建 vs Supabase + OBS 全托管</text>
 
   <rect x="80" y="64" width="500" height="36" rx="8" fill="#B91C1C"/>
   <text x="330" y="88" text-anchor="middle" font-size="14.5" font-weight="700" fill="#FFFFFF">传统开发模式</text>

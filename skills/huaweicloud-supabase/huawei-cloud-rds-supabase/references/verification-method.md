@@ -12,7 +12,7 @@
 
 - **产出即验证**：init.sql 成稿时同步产出 cleanup.sql（init-sql-guide 第 7 节）；核对两点——与 init.sql 对象清单一一对应（不漏不越界）、逆序拆除且全部 `IF EXISTS`（可重复执行）
 - **执行验证（删除场景、用户指定时机）**：执行前先 `list_tables`/`get_rls_status` 核对现状 → `execute_sql` 整批执行（同事务、失败自动回滚）→ `list_tables` 确认对象已消失、`get_advisors` 无新增 issue
-- **红线**：只清理项目自建对象，严禁触碰 `public` schema 平台内置对象与 auth/storage 等系统 schema
+- **红线**：只清理项目内创建的对象，严禁触碰 `public` schema 平台内置对象与 auth/storage 等系统 schema
 
 ## 只读模式验证
 

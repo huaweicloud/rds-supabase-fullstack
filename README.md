@@ -29,8 +29,8 @@
   规划）、场景化创建（资源自动准备回填、一次提交）、EIP 采购绑定、SCM SSL 证书购买、
   OBS 存储对接、认证与登录配置、API Key 受控交付、包周期订单、应用与托管实例启停重启、
   安全组换绑、日常变更与删除收尾；53 个工具全部预览/确认两段式，任务统一跟踪。
-- **[RDS Supabase 数据面 MCP](server/mcp_huaweicloud_rds_supabase/README_zh.md)**（`mcp-huaweicloud-rds-supabase`）：RDS PostgreSQL 上
-  自建 Supabase 栈的库内操作——表结构与数据查询、RLS 策略、SQL 执行（init.sql 迁移
+- **[RDS Supabase 数据面 MCP](server/mcp_huaweicloud_rds_supabase/README.md)**（`mcp-huaweicloud-rds-supabase`）：RDS PostgreSQL 上
+  全托管 Supabase 栈的库内操作——表结构与数据查询、RLS 策略、SQL 执行（init.sql 迁移
   部署）、GoTrue 用户管理、存储桶配置、advisors 诊断。与管理面分开交付、互不替换，
   共用仓库核心库（libs/huaweicloud_mcp_core）与独立 uv 锁，支持 Docker 部署。
 

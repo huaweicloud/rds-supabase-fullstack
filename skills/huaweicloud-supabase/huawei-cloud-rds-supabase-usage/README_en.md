@@ -2,7 +2,7 @@ English | [中文](README.md)
 
 # huawei-cloud-rds-supabase-usage (Huawei Cloud RDS Supabase Application Development Skill)
 
-An application development skill for the self-hosted Supabase stack running on Huawei Cloud RDS PostgreSQL (Kong gateway, PostgREST Data API, GoTrue auth, Storage, Realtime, pgvector). It covers six task categories: supabase-js / @supabase/ssr client libraries and framework integration with Next.js, React, SvelteKit, Astro, and Remix; authentication and session troubleshooting (sign-in and sign-out, JWT, cookies, getSession/getUser, RLS-related errors); schema changes and init.sql deployment discipline; REST/Data API anomalies (permission denied, schema cache, 42501, timeouts, tables not visible); Storage and Realtime failures; vector search and server-side compute selection.
+An application development skill for the fully-managed Supabase stack running on Huawei Cloud RDS PostgreSQL (Kong gateway, PostgREST Data API, GoTrue auth, Storage, Realtime, pgvector). It covers six task categories: supabase-js / @supabase/ssr client libraries and framework integration with Next.js, React, SvelteKit, Astro, and Remix; authentication and session troubleshooting (sign-in and sign-out, JWT, cookies, getSession/getUser, RLS-related errors); schema changes and init.sql deployment discipline; REST/Data API anomalies (permission denied, schema cache, 42501, timeouts, tables not visible); Storage and Realtime failures; vector search and server-side compute selection.
 
 The skill also binds the Agent to development discipline: component versions are authoritative only as measured inside the deployment, every change must be verified, error recovery must not loop, and faults are located layer by layer (database → service containers → console logs).
 
@@ -39,4 +39,4 @@ After installation, simply carry on development conversations as usual; the Agen
 
 ## License
 
-MIT. Derived from [supabase/agent-skills](https://github.com/supabase/agent-skills) (commit `c9be0e9`, MIT), adapted for self-hosted Huawei Cloud RDS Supabase deployments.
+MIT. Derived from [supabase/agent-skills](https://github.com/supabase/agent-skills) (commit `c9be0e9`, MIT), adapted for fully-managed Huawei Cloud RDS Supabase deployments.

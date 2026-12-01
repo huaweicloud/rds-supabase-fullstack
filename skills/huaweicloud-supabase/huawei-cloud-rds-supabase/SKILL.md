@@ -1,6 +1,6 @@
 ---
 name: huawei-cloud-rds-supabase
-description: '华为云 RDS Supabase 管理技能：管理部署在华为云 RDS PostgreSQL 上的自建 Supabase 平台（Kong 网关、PostgREST、GoTrue、Storage、Realtime）。Web 应用开发中，后端代码以 init.sql 迁移脚本（DDL、GRANT 等初始化 SQL）形式存在，经本技能部署为数据库层定义，前端经 REST API 直接消费。Use when：RDS Supabase 实例创建完成或选定后，动态安装本 MCP 服务器（凭网关 URL 与 API Key）；开发中执行后端代码 init.sql 迁移脚本（建表、授权、RLS、函数）；查询数据库结构与数据；管理登录用户；配置存储桶；检查行级安全（RLS）与安全建议；排查连接与执行计划。本 MCP 服务器基于 HenkDz/selfhosted-supabase-mcp 改进。
+description: '华为云 RDS Supabase 管理技能：管理部署在华为云 RDS PostgreSQL 上的全托管 Supabase 平台（Kong 网关、PostgREST、GoTrue、Storage、Realtime）。Web 应用开发中，后端代码以 init.sql 迁移脚本（DDL、GRANT 等初始化 SQL）形式存在，经本技能部署为数据库层定义，前端经 REST API 直接消费。Use when：RDS Supabase 实例创建完成或选定后，动态安装本 MCP 服务器（凭网关 URL 与 API Key）；开发中执行后端代码 init.sql 迁移脚本（建表、授权、RLS、函数）；查询数据库结构与数据；管理登录用户；配置存储桶；检查行级安全（RLS）与安全建议；排查连接与执行计划。本 MCP 服务器基于 HenkDz/selfhosted-supabase-mcp 改进。
   English triggers: install supabase mcp server, run init.sql migration, execute_sql deployment, read_only query, manage auth users, rls advisors security check, storage bucket config, troubleshoot slow queries.'
 license: MIT
 version: "2.8.0"
@@ -14,11 +14,11 @@ metadata:
 
 ## 概述
 
-华为云 RDS Supabase 是运行在华为云 RDS PostgreSQL 之上的自建 Supabase 平台。Supabase 提供后端即服务（BaaS）能力：Kong 网关统一入口，PostgREST 将数据库表发布为 REST API，GoTrue 负责用户认证，Storage 与 Realtime 开箱即用，应用端无需自建后端服务。
+华为云 RDS Supabase 是运行在华为云 RDS PostgreSQL 之上的全托管 Supabase 平台。Supabase 提供后端即服务（BaaS）能力：Kong 网关统一入口，PostgREST 将数据库表发布为 REST API，GoTrue 负责用户认证，Storage 与 Realtime 开箱即用，应用端无需自行搭建后端服务。
 
 在 Web 全栈开发流程中，本技能承担后端环节，按两个阶段展开。**实例接入**：RDS Supabase 实例由流程动态创建或选定，实例就绪后配置信息（网关 URL 与 API Key）方可获得，此时凭三项配置信息以单条命令完成 MCP 服务器的动态安装（完整命令与配置说明见 references/mcp-installation-guide.md）。**后端开发**：Web 应用的后端代码以 init.sql 迁移脚本（DDL、GRANT 等初始化 SQL）形式组织，经 `execute_sql` 部署为数据库层的定义与配置（表结构、授权、行级安全策略、函数），前端经 REST API 直接消费。
 
-自建 Supabase 不提供云平台控制台，日常管理缺少工具支持。本 MCP 服务器（`mcp-huaweicloud-rds-supabase`，衍生自 MIT 许可的 HenkDz/selfhosted-supabase-mcp，见仓库 NOTICE）将数据库结构查询、SQL 执行、用户管理、存储配置、安全检查等数据面能力封装为 MCP 工具，供 AI 助手调用。核心设计：
+全托管 Supabase 不提供云平台控制台，日常管理缺少工具支持。本 MCP 服务器（`mcp-huaweicloud-rds-supabase`，衍生自 MIT 许可的 HenkDz/selfhosted-supabase-mcp，见仓库 NOTICE）将数据库结构查询、SQL 执行、用户管理、存储配置、安全检查等数据面能力封装为 MCP 工具，供 AI 助手调用。核心设计：
 
 - `execute_sql` 采用加固后的数据库函数：仅 service_role 可调用；`read_only` 模式在数据库层面强制只读白名单
 - SQL 经由 PostgREST RPC 执行；用户管理经由 GoTrue 管理 API 完成（密码哈希与邮箱确认由 GoTrue 统一处理，不直接写 `auth.users` 表）

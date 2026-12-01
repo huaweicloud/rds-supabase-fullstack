@@ -46,6 +46,40 @@ LIST_NOTE = (
 UNLOCATED_NOTE = "证书已购但未能自动定位 certificate_id，请用 list_ssl_certificates 查询后经控制台或后续版本工具完成申请"
 
 
+def _paid_cert_rank(row):
+    """Numeric rank of a certificate row id, so max() picks the newest purchase."""
+    digits = re.sub(r"\D", "", str(row.get("id") or ""))
+    return int(digits) if digits else 0
+
+
+def _cert_row_active(row, now):
+    """PAID status plus not-yet-expired; a non-numeric expire_time skips the expiry check."""
+    if not isinstance(row, dict) or row.get("status") != "PAID":
+        return False
+    expire = row.get("expire_time")
+    if isinstance(expire, (int, float)) and not isinstance(expire, bool):
+        stamp = expire / 1000 if expire > 10**11 else expire
+        if stamp < now:
+            return False
+    return True
+
+
+def _cert_row_sans(row):
+    """SAN set of a certificate row: list/tuple entries or a comma-separated string."""
+    raw_sans = row.get("sans")
+    if isinstance(raw_sans, (list, tuple)):
+        return {str(item).strip() for item in raw_sans}
+    return {item.strip() for item in str(raw_sans or "").split(",")}
+
+
+def _cert_row_matches_domain(row, apply_domain):
+    """Domain match: falsy apply_domain keeps every domain."""
+    if not apply_domain:
+        return True
+    domain = str(row.get("domain") or "")
+    return apply_domain == domain or apply_domain in _cert_row_sans(row)
+
+
 class SslCertService:
     """SCM SSL certificates via KooCLI (hcloud SCM): account-level inventory and guarded
     purchase. SCM is a global service with a narrow KooCLI region list, so every call runs
@@ -140,8 +174,8 @@ class SslCertService:
             "note": LIST_NOTE,
         }
 
-    async def _locate_paid_cert(self, apply_domain):
-        """One bounded attempt to locate the just-purchased PAID certificate by domain, newest by id."""
+    async def _scm_certificate_rows(self):
+        """Best-effort certificate inventory: None when the SCM list call fails or is unreadable."""
         try:
             data = await self.koocli.call("SCM", "ListCertificates", {"limit": 100})
         except McpToolError:
@@ -149,33 +183,22 @@ class SslCertService:
         rows = data.get("certificates") if isinstance(data, dict) else None
         if not isinstance(rows, list):
             return None
+        return rows
+
+    async def _locate_paid_cert(self, apply_domain):
+        """One bounded attempt to locate the just-purchased PAID certificate by domain, newest by id."""
+        rows = await self._scm_certificate_rows()
+        if rows is None:
+            return None
         now = time.time()
-        candidates = []
-        for row in rows:
-            if not isinstance(row, dict) or row.get("status") != "PAID":
-                continue
-            expire = row.get("expire_time")
-            if isinstance(expire, (int, float)) and not isinstance(expire, bool):
-                stamp = expire / 1000 if expire > 10**11 else expire
-                if stamp < now:
-                    continue
-            domain = str(row.get("domain") or "")
-            raw_sans = row.get("sans")
-            if isinstance(raw_sans, (list, tuple)):
-                sans = {str(item).strip() for item in raw_sans}
-            else:
-                sans = {item.strip() for item in str(raw_sans or "").split(",")}
-            if apply_domain and apply_domain != domain and apply_domain not in sans:
-                continue
-            candidates.append(row)
+        candidates = [
+            row
+            for row in rows
+            if _cert_row_active(row, now) and _cert_row_matches_domain(row, apply_domain)
+        ]
         if not candidates:
             return None
-
-        def rank(row):
-            digits = re.sub(r"\D", "", str(row.get("id") or ""))
-            return int(digits) if digits else 0
-
-        return max(candidates, key=rank).get("id")
+        return max(candidates, key=_paid_cert_rank).get("id")
 
     @staticmethod
     def _billing_note(cert_type, is_auto_pay, order_id):

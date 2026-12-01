@@ -1141,42 +1141,45 @@ def _render_ssl_preview(result):
     return "\n\n".join(blocks)
 
 
-def _render_ssl_result(result):
-    rows = [
+_SSL_RENDERED_KEYS = (
+    "params",
+    "billing",
+    "apply",
+    "impact",
+    "warnings",
+    "subscription",
+    "application",
+    "apply_track",
+    "apply_trace",
+    "status",
+    "plan_id",
+    "certificate_id",
+    "cert_id",
+    "order_id",
+    "job_id",
+    "note",
+)
+
+
+def _ssl_summary_rows(result):
+    return [
         [key, result.get(key)]
         for key in ("status", "plan_id", "certificate_id", "cert_id", "order_id", "job_id")
         if result.get(key) is not None
     ]
-    blocks = [block("证书购买结果", table(["项", "值"], rows))]
-    subscription = _ssl_kv_block("订阅结果", result.get("subscription"))
-    if subscription is not None:
-        blocks.append(subscription)
-    track = None
+
+
+def _ssl_apply_track(result):
     for key in ("application", "apply", "apply_track", "apply_trace"):
         if isinstance(result.get(key), dict):
-            track = _ssl_kv_block("申请轨迹", result.get(key))
-            break
-    if track is not None:
-        blocks.append(track)
+            return _ssl_kv_block("申请轨迹", result.get(key))
+    return None
+
+
+def _ssl_extra_blocks(result):
+    blocks = []
     for key, value in result.items():
-        if key in (
-            "params",
-            "billing",
-            "apply",
-            "impact",
-            "warnings",
-            "subscription",
-            "application",
-            "apply_track",
-            "apply_trace",
-            "status",
-            "plan_id",
-            "certificate_id",
-            "cert_id",
-            "order_id",
-            "job_id",
-            "note",
-        ):
+        if key in _SSL_RENDERED_KEYS:
             continue
         if isinstance(value, dict) and value:
             extra = _ssl_kv_block(_SSL_PARAM_LABELS.get(key, key), value)
@@ -1184,6 +1187,11 @@ def _render_ssl_result(result):
                 blocks.append(extra)
         elif isinstance(value, (list, tuple)) and value:
             blocks.append(block(_SSL_PARAM_LABELS.get(key, key), [str(item) for item in value]))
+    return blocks
+
+
+def _ssl_tail_blocks(result):
+    blocks = []
     if result.get("note") is not None:
         blocks.append(block("说明", _wrap(_scalar(result.get("note")), 88)))
     impact = _list(result.get("impact"))
@@ -1192,6 +1200,19 @@ def _render_ssl_result(result):
     warnings = _list(result.get("warnings"))
     if warnings:
         blocks.append(block("注意", [str(item) for item in warnings]))
+    return blocks
+
+
+def _render_ssl_result(result):
+    blocks = [block("证书购买结果", table(["项", "值"], _ssl_summary_rows(result)))]
+    subscription = _ssl_kv_block("订阅结果", result.get("subscription"))
+    if subscription is not None:
+        blocks.append(subscription)
+    track = _ssl_apply_track(result)
+    if track is not None:
+        blocks.append(track)
+    blocks.extend(_ssl_extra_blocks(result))
+    blocks.extend(_ssl_tail_blocks(result))
     return "\n\n".join(blocks)
 
 

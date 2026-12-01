@@ -31,8 +31,8 @@ Covering the full application lifecycle on the RDS Supabase platform; each skill
 
 | Skill | Focus |
 |---|---|
-| [rds-supabase-mgr-mcp](skills/huaweicloud-supabase/rds-supabase-mgr-mcp/SKILL.md) | Management-plane MCP operations — ten-scenario workflows, parameter-contract quick reference, safety discipline |
-| [rds-supabase-mcp](skills/huaweicloud-supabase/rds-supabase-mcp/SKILL.md) | Data-plane MCP usage — installation, tooling, and the five-step init.sql deployment |
+| [huawei-cloud-rds-supabase-mgr](skills/huaweicloud-supabase/huawei-cloud-rds-supabase-mgr/SKILL.md) | Management-plane MCP operations — ten-scenario workflows, parameter-contract quick reference, safety discipline |
+| [huawei-cloud-rds-supabase](skills/huaweicloud-supabase/huawei-cloud-rds-supabase/SKILL.md) | Data-plane MCP usage — installation, tooling, and the five-step init.sql deployment |
 | [rds-supabase-usage](skills/huaweicloud-supabase/rds-supabase-usage/SKILL.md) | Platform application development — client integration, auth troubleshooting, Data API diagnostics, compute routing |
 | [rds-supabase-postgres-best-practices](skills/huaweicloud-supabase/rds-supabase-postgres-best-practices/SKILL.md) | Postgres rule library — symptom-to-rule index with RDS-deployment-specific rules |
 | [rds-supabase-web-build](skills/huaweicloud-supabase/rds-supabase-web-build/SKILL.md) | Full-stack orchestrator — one sentence triggers the eight-stage pipeline (resources → data plane → backend → frontend → hosting → go-live) |

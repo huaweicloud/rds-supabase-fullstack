@@ -1,6 +1,6 @@
 English | [中文](README.md)
 
-# rds-supabase-mcp (Huawei Cloud RDS Supabase Data Plane Skill)
+# huawei-cloud-rds-supabase (Huawei Cloud RDS Supabase Data Plane Skill)
 
 The **data plane management skill** for Huawei Cloud RDS Supabase: once the instance is ready, all platform operations go through this skill — writing and five-step deployment of init.sql migration scripts (table creation, grants, RLS policies, functions), database structure and data queries, login-user management, storage configuration, row-level security (RLS) and security advisor checks, and connection and execution-plan troubleshooting.
 
@@ -45,7 +45,7 @@ Unavailable tools (4): `list_storage_buckets`, `list_storage_objects`, `list_rea
 
 ## Installation
 
-Quick install: `npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-mcp` (Node.js >= 22.20; see [INSTALL.md](INSTALL.md) for details).
+Quick install: `npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase` (Node.js >= 22.20; see [INSTALL.md](INSTALL.md) for details).
 
 
 See [INSTALL.md](INSTALL.md).

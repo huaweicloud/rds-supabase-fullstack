@@ -13,7 +13,7 @@ metadata:
 
 前端静态产物存放在公开读 OBS 桶，通过自有域名的两条托管路线之一提供访问：`obs-domain`（入口域名直连桶，默认）或 `obs-cdn`（入口域名经 CDN 回源同一公开桶）。浏览器加载前端后直接调用已有华为云 RDS Supabase HTTPS API，终端用户无需华为云账号。保留已有框架、构建环境和 OBS 发布方式，不新增独立部署 CLI。
 
-在技能族中的位置：本技能是前端托管环节——承接全栈编排技能 rds-supabase-web-build 的步骤八（构建与托管），也可独立触发；所接后端为已有华为云 RDS Supabase（其数据面管理见 rds-supabase-mcp 技能，客户端用法见 rds-supabase-usage 技能）。云资源操作优先 KooCLI（`hcloud`，OBS 文件用其内置 obs 命令），兼容已有独立 obsutil。
+在技能族中的位置：本技能是前端托管环节——承接全栈编排技能 rds-supabase-web-build 的步骤八（构建与托管），也可独立触发；所接后端为已有华为云 RDS Supabase（其数据面管理见 huawei-cloud-rds-supabase 技能，客户端用法见 rds-supabase-usage 技能）。云资源操作优先 KooCLI（`hcloud`，OBS 文件用其内置 obs 命令），兼容已有独立 obsutil。
 
 典型用例：
 

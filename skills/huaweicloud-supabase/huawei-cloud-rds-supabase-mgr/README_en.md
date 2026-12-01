@@ -1,6 +1,6 @@
 English | [中文](README.md)
 
-# rds-supabase-mgr-mcp (Huawei Cloud RDS Supabase Control Plane Skill)
+# huawei-cloud-rds-supabase-mgr (Huawei Cloud RDS Supabase Control Plane Skill)
 
 The **control plane skill** for Huawei Cloud RDS Supabase: full application lifecycle management — creating an accessible application from scratch (creation, public-access enablement with EIP and security-group configuration, access-information delivery), working with existing applications, on-demand enhancements (storage integration, email login, GitHub login), routine changes (password change, key reset, SSL, EIP), access-information queries, and deletion with clean teardown.
 
@@ -22,7 +22,7 @@ Transparent errors: local validation names the specific field, backend rejection
 
 ## Installation
 
-Quick install: `npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-mgr-mcp` (Node.js >= 22.20; see [INSTALL.md](INSTALL.md) for details).
+Quick install: `npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase-mgr` (Node.js >= 22.20; see [INSTALL.md](INSTALL.md) for details).
 
 
 See [INSTALL.md](INSTALL.md).

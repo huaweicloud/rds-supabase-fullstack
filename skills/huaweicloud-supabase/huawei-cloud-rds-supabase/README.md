@@ -1,4 +1,4 @@
-# rds-supabase-mcp（华为云 RDS Supabase 数据面管理技能）
+# huawei-cloud-rds-supabase（华为云 RDS Supabase 数据面管理技能）
 
 华为云 RDS Supabase 的**数据面管理技能**：实例就绪后的平台操作全部经本技能完成——init.sql 迁移脚本（建表、授权、RLS 策略、函数）的编写与五步部署、数据库结构与数据查询、登录用户管理、存储配置、行级安全（RLS）与安全建议检查、连接与执行计划排查。
 
@@ -43,7 +43,7 @@
 
 ## 安装
 
-快速安装：`npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-mcp`（Node.js ≥ 22.20；详见 [INSTALL.md](INSTALL.md)）。
+快速安装：`npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase`（Node.js ≥ 22.20；详见 [INSTALL.md](INSTALL.md)）。
 
 ## 使用
 

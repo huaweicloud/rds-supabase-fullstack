@@ -12,7 +12,7 @@
 
 ![建站模式对比：左传统自建 / 右全托管](assets/compare-modes.svg)
 
-*左列：前端、后端两条链路各自完成开发、部署、运行的全流程自建；右列：同一链路收敛为声明式产出与托管服务，工具对接如下——rds-supabase Skill 套件全程编排：前端代码经 **supabase-js** 接入（usage 技能规范用法）；后端声明式配置（数据建模 · CRUD 接口 · Data-Function RPC · 权限 · 初始数据）生成经 **best-practices 质量门**，由 **rds-supabase-mcp** 经 execute_sql 单事务初始化；**Supabase 实例由 rds-supabase-mgr-mcp 动态创建**；OBS 桶建立与产物直传由 **rds-supabase-frontend 技能 + KooCLI** 执行；交付经 **gate 机器核验**。结论条直陈四项核心差异：开发周期、部署步骤、前端服务器数、后端实体数。*
+*左列：前端、后端两条链路各自完成开发、部署、运行的全流程自建；右列：同一链路收敛为声明式产出与托管服务，工具对接如下——rds-supabase Skill 套件全程编排：前端代码经 **supabase-js** 接入（usage 技能规范用法）；后端声明式配置（数据建模 · CRUD 接口 · Data-Function RPC · 权限 · 初始数据）生成经 **best-practices 质量门**，由 **huawei-cloud-rds-supabase** 经 execute_sql 单事务初始化；**Supabase 实例由 huawei-cloud-rds-supabase-mgr 动态创建**；OBS 桶建立与产物直传由 **rds-supabase-frontend 技能 + KooCLI** 执行；交付经 **gate 机器核验**。结论条直陈四项核心差异：开发周期、部署步骤、前端服务器数、后端实体数。*
 
 ---
 
@@ -99,8 +99,8 @@
 | 技能 | 定位 | 参与时机 | 功能说明 |
 |---|---|---|---|
 | `rds-supabase-web-build` | 顶层编排 | 全程 | 九步状态机与断点续作（`last_completed_stage`）、gate 机械核验、单步推进纪律、路由分发——只编排不复制专项细节 |
-| `rds-supabase-mgr-mcp` | 管理面技能 | 步骤三 | 实例全生命周期场景编排（创建编排/资源准备/Key 交付纪律/订单/删除）；步骤三显式遵循其场景一~七，本技能不复述不改写 |
-| `rds-supabase-mcp` | 数据面技能 | 步骤四起 | 数据面 MCP 安装指南（`references/install.md`）、init.sql 编写规范与五步部署、部署验证方法、单工具数据操作 |
+| `huawei-cloud-rds-supabase-mgr` | 管理面技能 | 步骤三 | 实例全生命周期场景编排（创建编排/资源准备/Key 交付纪律/订单/删除）；步骤三显式遵循其场景一~七，本技能不复述不改写 |
+| `huawei-cloud-rds-supabase` | 数据面技能 | 步骤四起 | 数据面 MCP 安装指南（`references/install.md`）、init.sql 编写规范与五步部署、部署验证方法、单工具数据操作 |
 | `rds-supabase-postgres-best-practices` | SQL 质量门 | **步骤五强制门** | DDL/列类型/RLS/索引/触发器/函数/主键选型规则库——init.sql 生成前逐条对照，gate 校验对照表；修复批次同样重过 |
 | `rds-supabase-usage` | SDK 用法门 | **步骤五/六** | supabase-js / @supabase/ssr 正确用法、auth 流、RLS 客户端消费视角、REST 行为与报错速查——前端生成前必读 |
 | `rds-supabase-frontend` | 前端专项 | 步骤三 / 八 | 构建环境、OBS 静态托管（对象级公共读）+ CDN、版本记录与回退、入口域名（临时访问/正式上线两场景） |
@@ -121,8 +121,8 @@
 | ①环境检查与配置（environment_ready） | web-build | —（接入点缺失时经管理面 discover 解析） | 项目配置 + `secrets/`（0600、排除 Git） |
 | ②需求澄清与设计（requirements_confirmed） | web-build、function-graph（边界识别） | — | 需求摘要 · BaaS 能力清单 · 设计指标 · 费用预估 |
 | ③资源准备（instance_ready） | mgr-mcp（场景编排）、frontend（托管桶） | **管理面 MCP 动态启动**：应用创建/选定 · EIP · 安全组 · 双钥交付 | 网关 URL + 双钥（deliver → secrets/）· 桶就绪 |
-| ④数据面接入（mcp_connected） | rds-supabase-mcp（安装指南） | **数据面 MCP 动态安装**：get_project_url == 网关 · list_tables | 数据面连通（HUAWEICLOUD_MCP_RDS_SUPABASE_URL/双钥注入） |
-| ⑤后端生成部署（backend_deployed） | **best-practices 强制门**、usage（消费视角）、rds-supabase-mcp（五步部署） | 数据面：execute_sql 单事务 → NOTIFY reload → advisors/REST 复核 | init.sql + teardown.sql 批次（sha256 留痕） |
+| ④数据面接入（mcp_connected） | huawei-cloud-rds-supabase（安装指南） | **数据面 MCP 动态安装**：get_project_url == 网关 · list_tables | 数据面连通（HUAWEICLOUD_MCP_RDS_SUPABASE_URL/双钥注入） |
+| ⑤后端生成部署（backend_deployed） | **best-practices 强制门**、usage（消费视角）、huawei-cloud-rds-supabase（五步部署） | 数据面：execute_sql 单事务 → NOTIFY reload → advisors/REST 复核 | init.sql + teardown.sql 批次（sha256 留痕） |
 | ⑥前端生成（frontend_built） | **usage 强制门** | — | 源码 + 构建产物（仅 anon key 进产物） |
 | ⑦本地测试验证（local_verified） | web-build（L0 用例孵化） | 数据面（修复回路：增量批次重部署） | L0 测试报告（≥5 passed、零 failed） |
 | ⑧构建与托管（hosting_published） | frontend（构建/直传/域名） | 管理面（↻ 回调配置） | 产物直传 OBS（公共读）+ 版本记录 + 入口域名 |

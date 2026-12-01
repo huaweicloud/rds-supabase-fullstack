@@ -16,7 +16,7 @@
 
 ```bash
 npx skills add huaweicloud/rds-supabase-fullstack \
-  --skill rds-supabase-web-build --skill rds-supabase-mgr-mcp --skill rds-supabase-mcp \
+  --skill rds-supabase-web-build --skill huawei-cloud-rds-supabase-mgr --skill huawei-cloud-rds-supabase \
   --skill rds-supabase-usage --skill rds-supabase-frontend \
   --skill rds-supabase-postgres-best-practices --skill rds-supabase-function-graph \
   -a <宿主> -y

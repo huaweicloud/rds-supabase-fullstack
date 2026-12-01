@@ -1,4 +1,4 @@
-# rds-supabase-mgr-mcp（华为云 RDS Supabase 管理面技能）
+# huawei-cloud-rds-supabase-mgr（华为云 RDS Supabase 管理面技能）
 
 华为云 RDS Supabase 的**管理面技能**：应用全生命周期管理——从零创建一个能访问的应用（创建、公网开通 EIP 与安全组配置、接入信息交付）、使用已有应用、按需增强（存储对接、邮箱登录、GitHub 登录）、日常变更（改密码、重置 Key、SSL、EIP）、查询接入信息、删除收尾。
 
@@ -20,7 +20,7 @@
 
 ## 安装
 
-快速安装：`npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-mgr-mcp`（Node.js ≥ 22.20；详见 [INSTALL.md](INSTALL.md)）。
+快速安装：`npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase-mgr`（Node.js ≥ 22.20；详见 [INSTALL.md](INSTALL.md)）。
 
 ## 使用
 

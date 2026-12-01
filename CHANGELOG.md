@@ -5,6 +5,18 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- Skills renamed for huawei-cloud-* naming: `rds-supabase-mgr-mcp` →
+  `huawei-cloud-rds-supabase-mgr` (management plane) and `rds-supabase-mcp` →
+  `huawei-cloud-rds-supabase` (data plane). Skill directories, frontmatter
+  names, npx install selectors, cross-references from the web-build/frontend
+  skills, the repo README skill tables, validate_skills.py expectations and
+  PM pointers were all updated in sync; historical changelog entries, dated
+  research/plan/validation records, and upstream attribution (HenkDz
+  rds-supabase-mcp repository name in NOTICE/package READMEs) intentionally
+  keep the old name.
+
 ### Security
 
 - Depth and complexity now also hold under the stricter scanner metric

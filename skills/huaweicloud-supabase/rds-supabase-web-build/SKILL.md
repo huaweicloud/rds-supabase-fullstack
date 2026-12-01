@@ -1,6 +1,6 @@
 ---
 name: rds-supabase-web-build
-description: 'RDS Supabase 全栈开发编排技能：AI Agent 通过自然语言创建并托管 Web 应用网站的端到端工作流——需求澄清与设计、前端代码生成、后端声明式配置（DDL/GRANT/RLS/RPC）生成与部署、本地 L0 测试验证、前端静态资源 OBS+CDN 全托管、端到端上线与生命周期管理（更新/回滚/下线）。Use when：创建 Web 网站、搭建 AI 应用、全栈应用从零到上线、已有 RDS Supabase 应用的迭代更新与托管维护。编排管理面与数据面两台 MCP（均由工作流步骤动态安装：管理面→步骤三、数据面→步骤四）及 rds-supabase-mgr-mcp / rds-supabase-mcp / rds-supabase-usage / rds-supabase-frontend / rds-supabase-postgres-best-practices / rds-supabase-function-graph 六个专项技能。v1 后端边界为数据层；复杂业务逻辑由 function-graph 技能（云函数）承接，SSR 后端部署不支持。
+description: 'RDS Supabase 全栈开发编排技能：AI Agent 通过自然语言创建并托管 Web 应用网站的端到端工作流——需求澄清与设计、前端代码生成、后端声明式配置（DDL/GRANT/RLS/RPC）生成与部署、本地 L0 测试验证、前端静态资源 OBS+CDN 全托管、端到端上线与生命周期管理（更新/回滚/下线）。Use when：创建 Web 网站、搭建 AI 应用、全栈应用从零到上线、已有 RDS Supabase 应用的迭代更新与托管维护。编排管理面与数据面两台 MCP（均由工作流步骤动态安装：管理面→步骤三、数据面→步骤四）及 huawei-cloud-rds-supabase-mgr / huawei-cloud-rds-supabase / rds-supabase-usage / rds-supabase-frontend / rds-supabase-postgres-best-practices / rds-supabase-function-graph 六个专项技能。v1 后端边界为数据层；复杂业务逻辑由 function-graph 技能（云函数）承接，SSR 后端部署不支持。
   English triggers: build a website from scratch, fullstack web app, ai app hosting, deploy frontend and backend, obs cdn static site, update rollback teardown.'
 license: MIT
 version: "0.12.6"
@@ -58,12 +58,12 @@ RDS Supabase 全栈开发的**顶层编排技能**：用户以单句自然语言
 | 任务 | 归属 |
 |---|---|
 | 环境检查与配置（步骤一：Region / RDS·OBS 接入点 / PROJECT_ID / 凭据） | web-build 自身 + 管理面 `diagnostics discover` |
-| 实例创建/配置（EIP/安全组/SSL）/密钥交付/删除 | rds-supabase-mgr-mcp 技能 + 管理面 MCP |
-| 数据面 MCP 动态安装 | rds-supabase-mcp 技能 references/install.md |
+| 实例创建/配置（EIP/安全组/SSL）/密钥交付/删除 | huawei-cloud-rds-supabase-mgr 技能 + 管理面 MCP |
+| 数据面 MCP 动态安装 | huawei-cloud-rds-supabase 技能 references/install.md |
 | init.sql 质量规则（步骤五强制门） | rds-supabase-postgres-best-practices 技能 |
 | 前端 supabase-js SDK 用法（步骤六强制门；步骤五消费视角） | rds-supabase-usage 技能 |
 | 前端构建/OBS 发布/CDN/版本回退 | rds-supabase-frontend 技能 |
-| init.sql 五步部署/单工具数据操作 | rds-supabase-mcp 技能 |
+| init.sql 五步部署/单工具数据操作 | huawei-cloud-rds-supabase 技能 |
 | SSR 后端部署 | 不支持（静态导出为边界，继承 frontend 技能策略） |
 | 复杂业务逻辑（支付/第三方调用/长任务） | rds-supabase-function-graph 技能（云函数承载） |
 
@@ -145,10 +145,10 @@ environment_ready → requirements_confirmed → instance_ready → mcp_connecte
    **网络与验证纪律**：**默认不经代理直连局点**（内网/专线环境经代理转发易引入链路故障；**禁止一开始就配置代理**——代理是备选项而非默认项）；安装完成后执行**连接验证**：MCP 连接 OK 且任一**查询类工具**（优先 `get_supabase_capabilities`，一个即可）正常返回，验证通过才算安装成功；直连验证失败 → 先核对网络可达性、凭据模式（AK/SK 须 `sdk_core`）与 Endpoint，**确认直连不可达后**再显式配置代理并复验
 
    **注册纪律（项目级隔离）**：MCP 启动后**只注册进当前项目的项目级 MCP 配置**（Claude Code `<项目根>/.mcp.json`、CodeArts `<项目根>/.codeartsdoer/`、OfficeAce 项目根下项目级配置、opencode `<项目根>/opencode.json`；**禁止 `~/.claude.json` user scope、Claude Desktop `claude_desktop_config.json`、`~/.config/opencode/` 等一切用户级/系统级位置**——用户级注册会使本机其他项目可见可用，属边界溢出；宿主仅有用户级机制 → 停止报告，不注册）；含凭据的配置文件列入 `.gitignore`（0600）；**严禁 `uv tool install`/`pip install` 装入用户级/系统级**——`uv run --directory` 为仓内一次性运行；注册后核验落位再重载客户端（详细表见 workflow-stages.md 步骤三）
-3. **Supabase 应用接入方式——交互式勾选（禁止跳过）**：以选择清单呈现「使用已有应用 / 新建应用」二选一，未获用户显式选择不得推进，不得代为默认。**使用已有** → `list_supabase_applications` 候选列表（ID/名称/状态/规格）供用户勾选 + `show_supabase_application` 状态核验——**步骤二标记 `storage` 的，核验时必须同时读取存储对接状态**（详情中的存储组件字段），未对接 OBS → **立即触发第 6 项 OBS 自动对接流程**（识别即接入，本步骤内完成，不留待事后）。**新建** → **创建的编排、资源准备（网络/安全组/OBS 桶）、流程与约束全部遵循 `rds-supabase-mgr-mcp` 技能，本技能不复述、不改写、不另行发明**：先按其场景三出编排基线（`plan_supabase_creation_arrangement`，四项意图——托管来源/大文件存储/公网/HTTPS——逐项问明，本工作流默认 Single），再按场景一（新建实例，推荐，`create_supabase_with_new_instance`）或场景二（挂载已有 PG 实例，`create_supabase_link_exist_instance`）执行——安全组与 OBS 桶由创建工具自动准备并回填、一次提交；公网开通走其场景四，SSL 与其余变更见其日常变更章；跟踪与验证（`show_supabase_creation_progress` → `show_supabase_application`）同其纪律。创建完成后**同样必须执行第 4 项**（凭据获取）
-4. **凭据获取（两条路径均必须执行，不得遗漏）**：网关 URL + Anon Key + Service Role Key，按 `rds-supabase-mgr-mcp` 技能场景七执行——`show_supabase_application` 出信息卡、`list_supabase_api_keys` 查元数据、`deliver_supabase_api_key` 将 Key 值只落受保护本地文件（不进对话，纪律见其关键约束章）——写入 `.hwsupabase/secrets/`（0600、排除 Git，`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE=<项目>/.hwsupabase/requests.json` 注册，步骤四安装所必需）
-5. **OBS 桶接入方式——交互式勾选（禁止跳过）**：以选择清单呈现「使用已有桶 / 新建桶」二选一，未获用户显式选择不得推进，不得代为默认（frontend 技能引导）。**使用已有** → 列出租户桶并**仅保留满足静态托管条件的公开读桶**（非公开桶一律剔除、不入候选）供用户勾选 + 区域与托管能力核验；**新建** → **桶名默认与应用名称保持一致**（英文化：小写字母/数字/连字符，3–63 字符；**名称冲突追加短 uuid 后缀**），经用户确认后由 frontend 技能创建——**创建前展示桶配置卡**（存储类别**多 AZ 优先**；**阻止公网访问必须关闭**——该开关开启则匿名读被拒、静态托管不可用；**桶策略固定公共读**：仅匿名 GetObject，不可改为其他），创建后**回读核验三项实际生效**。**两桶边界**：此为前端静态托管桶（公开读），与后端存储桶分属两域——后端存储桶的获取方式、私有规格、临时凭证约束与对接工具全部遵循 `rds-supabase-mgr-mcp` 技能场景五，二者禁止混同与复用
-6. **Storage 后端对接（仅当步骤二已标记 `storage` 能力；无存储诉求则本项整体跳过，不创建任何后端桶）**：**识别即接入（强制纪律）——存储诉求一经确认，对接在本步骤内必须当场完成，禁止挂起待办、禁止推迟到上线后（"可后补"是后备能力，不是拖延的理由）**。**对接状态先行判定（承接第 3 项勾选与探测结果，不另行选择）**——勾选「使用已有应用」→ 接续第 3 项 `show_supabase_application` 的存储对接状态探测：**已对接 OBS → 复用既有对接**（`storage.source=existing`，不新建桶、不重复对接）；**未对接 → 立即触发对接**：按 `rds-supabase-mgr-mcp` 技能场景五（现有桶列表**私有桶优先**/新建桶两选择经用户勾选，`update_supabase_storage` 首次须全量凭据 桶名+AK/SK 经本地请求文件，两段式提交 → 跟踪 → 回查）——同时告知：新建应用时在创建意图中一次成型为推荐路径（避免事后流程拉长）。勾选「新建应用」→ 存储随创建请求一次成型（四项意图之一，创建工具自动确保桶并回填），无需事后对接。**桶的获取方式（复用/新建两选择）、私有桶规格、临时凭证约束、对接与凭据轮换工具全部遵循 `rds-supabase-mgr-mcp` 技能场景五**（`discover_supabase_storage` / `create_supabase_new_obs` / `update_supabase_storage`），本技能不复述其规则；本技能仅保留专项约束：**禁止复用前端托管桶**（公开读桶复用即权限越界）→ 写 webapp.json instance/obs/mcp/storage 段 → gate PASS
+3. **Supabase 应用接入方式——交互式勾选（禁止跳过）**：以选择清单呈现「使用已有应用 / 新建应用」二选一，未获用户显式选择不得推进，不得代为默认。**使用已有** → `list_supabase_applications` 候选列表（ID/名称/状态/规格）供用户勾选 + `show_supabase_application` 状态核验——**步骤二标记 `storage` 的，核验时必须同时读取存储对接状态**（详情中的存储组件字段），未对接 OBS → **立即触发第 6 项 OBS 自动对接流程**（识别即接入，本步骤内完成，不留待事后）。**新建** → **创建的编排、资源准备（网络/安全组/OBS 桶）、流程与约束全部遵循 `huawei-cloud-rds-supabase-mgr` 技能，本技能不复述、不改写、不另行发明**：先按其场景三出编排基线（`plan_supabase_creation_arrangement`，四项意图——托管来源/大文件存储/公网/HTTPS——逐项问明，本工作流默认 Single），再按场景一（新建实例，推荐，`create_supabase_with_new_instance`）或场景二（挂载已有 PG 实例，`create_supabase_link_exist_instance`）执行——安全组与 OBS 桶由创建工具自动准备并回填、一次提交；公网开通走其场景四，SSL 与其余变更见其日常变更章；跟踪与验证（`show_supabase_creation_progress` → `show_supabase_application`）同其纪律。创建完成后**同样必须执行第 4 项**（凭据获取）
+4. **凭据获取（两条路径均必须执行，不得遗漏）**：网关 URL + Anon Key + Service Role Key，按 `huawei-cloud-rds-supabase-mgr` 技能场景七执行——`show_supabase_application` 出信息卡、`list_supabase_api_keys` 查元数据、`deliver_supabase_api_key` 将 Key 值只落受保护本地文件（不进对话，纪律见其关键约束章）——写入 `.hwsupabase/secrets/`（0600、排除 Git，`HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE=<项目>/.hwsupabase/requests.json` 注册，步骤四安装所必需）
+5. **OBS 桶接入方式——交互式勾选（禁止跳过）**：以选择清单呈现「使用已有桶 / 新建桶」二选一，未获用户显式选择不得推进，不得代为默认（frontend 技能引导）。**使用已有** → 列出租户桶并**仅保留满足静态托管条件的公开读桶**（非公开桶一律剔除、不入候选）供用户勾选 + 区域与托管能力核验；**新建** → **桶名默认与应用名称保持一致**（英文化：小写字母/数字/连字符，3–63 字符；**名称冲突追加短 uuid 后缀**），经用户确认后由 frontend 技能创建——**创建前展示桶配置卡**（存储类别**多 AZ 优先**；**阻止公网访问必须关闭**——该开关开启则匿名读被拒、静态托管不可用；**桶策略固定公共读**：仅匿名 GetObject，不可改为其他），创建后**回读核验三项实际生效**。**两桶边界**：此为前端静态托管桶（公开读），与后端存储桶分属两域——后端存储桶的获取方式、私有规格、临时凭证约束与对接工具全部遵循 `huawei-cloud-rds-supabase-mgr` 技能场景五，二者禁止混同与复用
+6. **Storage 后端对接（仅当步骤二已标记 `storage` 能力；无存储诉求则本项整体跳过，不创建任何后端桶）**：**识别即接入（强制纪律）——存储诉求一经确认，对接在本步骤内必须当场完成，禁止挂起待办、禁止推迟到上线后（"可后补"是后备能力，不是拖延的理由）**。**对接状态先行判定（承接第 3 项勾选与探测结果，不另行选择）**——勾选「使用已有应用」→ 接续第 3 项 `show_supabase_application` 的存储对接状态探测：**已对接 OBS → 复用既有对接**（`storage.source=existing`，不新建桶、不重复对接）；**未对接 → 立即触发对接**：按 `huawei-cloud-rds-supabase-mgr` 技能场景五（现有桶列表**私有桶优先**/新建桶两选择经用户勾选，`update_supabase_storage` 首次须全量凭据 桶名+AK/SK 经本地请求文件，两段式提交 → 跟踪 → 回查）——同时告知：新建应用时在创建意图中一次成型为推荐路径（避免事后流程拉长）。勾选「新建应用」→ 存储随创建请求一次成型（四项意图之一，创建工具自动确保桶并回填），无需事后对接。**桶的获取方式（复用/新建两选择）、私有桶规格、临时凭证约束、对接与凭据轮换工具全部遵循 `huawei-cloud-rds-supabase-mgr` 技能场景五**（`discover_supabase_storage` / `create_supabase_new_obs` / `update_supabase_storage`），本技能不复述其规则；本技能仅保留专项约束：**禁止复用前端托管桶**（公开读桶复用即权限越界）→ 写 webapp.json instance/obs/mcp/storage 段 → gate PASS
 
 ### 步骤四 · 数据面接入 → 断点 `mcp_connected`
 

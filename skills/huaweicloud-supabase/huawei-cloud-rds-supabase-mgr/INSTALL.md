@@ -1,18 +1,18 @@
-# rds-supabase-mgr-mcp 安装（AI Agent 一键安装）
+# huawei-cloud-rds-supabase-mgr 安装（AI Agent 一键安装）
 
 安装范围**仅本技能**——不安装、不配置任何 MCP 服务器、凭据与云资源。管理面 MCP 服务器在技能触发后的环境检查环节由 Agent 动态安装使能（会话内免重启），规程见 [SKILL.md](SKILL.md) 与 [references/install.md](references/install.md)。
 
-> **安装纪律（代理执行时遵守）**：会话请求上限 32MB——累积的截图与附件会把请求推过上限，报 `request too large` 中断安装。安装全程只用终端命令；不要用浏览器打开/截图阅读本文件或仓库页面（需要文档内容时读本地克隆中的文件）；不要把整个仓库拖入会话或附件（安装只需要 `skills/huaweicloud-supabase/rds-supabase-mgr-mcp/` 一个目录，浅克隆即可）；不要读取 `uv.lock`、`CHANGELOG.md`、`docs/` 等大文本文件——安装不依赖它们。仓库不含位图图片；web-build 技能的 3 个 SVG 为文本资产，与本技能安装无关。
+> **安装纪律（代理执行时遵守）**：会话请求上限 32MB——累积的截图与附件会把请求推过上限，报 `request too large` 中断安装。安装全程只用终端命令；不要用浏览器打开/截图阅读本文件或仓库页面（需要文档内容时读本地克隆中的文件）；不要把整个仓库拖入会话或附件（安装只需要 `skills/huaweicloud-supabase/huawei-cloud-rds-supabase-mgr/` 一个目录，浅克隆即可）；不要读取 `uv.lock`、`CHANGELOG.md`、`docs/` 等大文本文件——安装不依赖它们。仓库不含位图图片；web-build 技能的 3 个 SVG 为文本资产，与本技能安装无关。
 
 将下面这句话发送给你的 AI Agent：
 
-> 按照 https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/skills/huaweicloud-supabase/rds-supabase-mgr-mcp/INSTALL.md 安装 rds-supabase-mgr-mcp 技能；装完报告安装路径。
+> 按照 https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/skills/huaweicloud-supabase/huawei-cloud-rds-supabase-mgr/INSTALL.md 安装 huawei-cloud-rds-supabase-mgr 技能；装完报告安装路径。
 
 ## 一、安装范围
 
 | 项 | 何时 | 来源 |
 |---|---|---|
-| **本技能（安装阶段的全部内容）** | 现在，一次性 | 本仓 `skills/huaweicloud-supabase/rds-supabase-mgr-mcp/` |
+| **本技能（安装阶段的全部内容）** | 现在，一次性 | 本仓 `skills/huaweicloud-supabase/huawei-cloud-rds-supabase-mgr/` |
 | **KooCLI（hcloud）** | 技能装完后**立即探测，未装则当场安装**（第四节） | 华为云官方发行包（DevKit 同源） |
 | 管理面 MCP 服务器（58 工具） | 技能触发后环境检查通过时动态安装 | 本仓 `server/mcp_huaweicloud_rds_supabase_mgr/`（不在技能包内，从本仓检出运行） |
 | 凭据（AK/SK 或 Token）、Region、PROJECT_ID | 首次使用时 | 项目内受保护文件/用户提供 |
@@ -69,10 +69,10 @@ git ls-remote https://github.com/huaweicloud/rds-supabase-fullstack.git HEAD
 标准 Agent Skills 生态 CLI（Vercel 开源，支持 OpenCode、Claude Code 等 75+ 宿主）直接从本仓 GitHub 源安装；前置 Node.js ≥ 22.20。
 
 ```bash
-npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-mgr-mcp -a <宿主> -y
+npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase-mgr -a <宿主> -y
 ```
 
-- `--skill rds-supabase-mgr-mcp`：只装本技能（省略则交互列出本仓全部 8 个技能供勾选）
+- `--skill huawei-cloud-rds-supabase-mgr`：只装本技能（省略则交互列出本仓全部 8 个技能供勾选）
 - `-a <宿主>`：`opencode` / `claude-code` / `cursor` 等（省略则交互选择本机已检测的宿主）
 - `-g`：装到用户级（默认项目级——与本文件第一节的位置选择对应；CLI 默认落 `.agents/skills/`，宿主按其发现规则识别）
 - 安装即生成 `skills-lock.json` 锁定来源 commit；更新用 `npx skills update`，卸载用 `npx skills remove`
@@ -83,7 +83,7 @@ npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-mgr-mcp -
 ```bash
 TMP=$(mktemp -d)   # 克隆落唯一临时目录，不污染项目目录与家目录
 git clone https://github.com/huaweicloud/rds-supabase-fullstack "$TMP/repo"
-cp -r "$TMP/repo/skills/huaweicloud-supabase/rds-supabase-mgr-mcp" <项目技能目录>/
+cp -r "$TMP/repo/skills/huaweicloud-supabase/huawei-cloud-rds-supabase-mgr" <项目技能目录>/
 rm -rf "$TMP"     # 复制完成即清理
 ```
 
@@ -95,7 +95,7 @@ rm -rf "$TMP"     # 复制完成即清理
 curl -L --fail --max-time 120 -o rds-supabase-skills.zip \
   https://github.com/huaweicloud/rds-supabase-fullstack/archive/refs/heads/main.zip
 unzip -q rds-supabase-skills.zip   # 解压出 rds-supabase-fullstack-main/
-cp -r rds-supabase-fullstack-main/skills/huaweicloud-supabase/rds-supabase-mgr-mcp <项目技能目录>/
+cp -r rds-supabase-fullstack-main/skills/huaweicloud-supabase/huawei-cloud-rds-supabase-mgr <项目技能目录>/
 rm -rf rds-supabase-skills.zip rds-supabase-fullstack-main/   # 复制完成即清理，项目零残留
 ```
 

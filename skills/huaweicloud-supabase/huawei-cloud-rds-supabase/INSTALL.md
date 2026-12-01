@@ -1,16 +1,16 @@
-# rds-supabase-mcp 安装（AI Agent 一键安装）
+# huawei-cloud-rds-supabase 安装（AI Agent 一键安装）
 
 安装分两步：**先装技能**（纯内容，无凭据），**实例就绪后再接入 MCP 服务器**（凭网关地址与 API Key）。本文只覆盖第一步——技能安装；第二步的接入规程（stdio 配置模板、环境变量、只读先行验证、项目级注册强约束）见 [references/install.md](references/install.md) 与 [references/mcp-installation-guide.md](references/mcp-installation-guide.md)。
 
 将下面这句话发送给你的 AI Agent：
 
-> 按照 https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/skills/huaweicloud-supabase/rds-supabase-mcp/INSTALL.md 安装 rds-supabase-mcp 技能；装完报告安装路径。
+> 按照 https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/skills/huaweicloud-supabase/huawei-cloud-rds-supabase/INSTALL.md 安装 huawei-cloud-rds-supabase 技能；装完报告安装路径。
 
 ## 一、安装范围
 
 | 项 | 何时 | 来源 |
 |---|---|---|
-| **本技能（安装阶段的全部内容）** | 现在，一次性 | 本仓 `skills/huaweicloud-supabase/rds-supabase-mcp/` |
+| **本技能（安装阶段的全部内容）** | 现在，一次性 | 本仓 `skills/huaweicloud-supabase/huawei-cloud-rds-supabase/` |
 | 数据面 MCP 服务器（38 工具） | 实例创建或选定后接入 | 本仓 `server/mcp_huaweicloud_rds_supabase/`（不在技能包内，从本仓检出运行） |
 | 实例连接信息（HUAWEICLOUD_MCP_RDS_SUPABASE_URL、anon key、service_role key） | 实例就绪后 | 用户提供 |
 | 数据库侧 `execute_sql` 加固 RPC 方法 | 接入前部署一次 | 自备部署（仅 service_role 可调用；未部署仅影响 execute_sql） |
@@ -66,10 +66,10 @@ git ls-remote https://github.com/huaweicloud/rds-supabase-fullstack.git HEAD
 标准 Agent Skills 生态 CLI（Vercel 开源，支持 OpenCode、Claude Code 等 75+ 宿主）直接从本仓 GitHub 源安装；前置 Node.js ≥ 22.20。
 
 ```bash
-npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-mcp -a <宿主> -y
+npx skills add huaweicloud/rds-supabase-fullstack --skill huawei-cloud-rds-supabase -a <宿主> -y
 ```
 
-- `--skill rds-supabase-mcp`：只装本技能（省略则交互列出本仓全部 8 个技能供勾选）
+- `--skill huawei-cloud-rds-supabase`：只装本技能（省略则交互列出本仓全部 8 个技能供勾选）
 - `-a <宿主>`：`opencode` / `claude-code` / `cursor` 等（省略则交互选择本机已检测的宿主）
 - `-g`：装到用户级（默认项目级——与本文件第一节的位置选择对应；CLI 默认落 `.agents/skills/`，宿主按其发现规则识别）
 - 安装即生成 `skills-lock.json` 锁定来源 commit；更新用 `npx skills update`，卸载用 `npx skills remove`
@@ -80,7 +80,7 @@ npx skills add huaweicloud/rds-supabase-fullstack --skill rds-supabase-mcp -a <�
 ```bash
 TMP=$(mktemp -d)   # 克隆落唯一临时目录，不污染项目目录与家目录
 git clone https://github.com/huaweicloud/rds-supabase-fullstack "$TMP/repo"
-cp -r "$TMP/repo/skills/huaweicloud-supabase/rds-supabase-mcp" <项目技能目录>/
+cp -r "$TMP/repo/skills/huaweicloud-supabase/huawei-cloud-rds-supabase" <项目技能目录>/
 rm -rf "$TMP"     # 复制完成即清理
 ```
 
@@ -92,7 +92,7 @@ rm -rf "$TMP"     # 复制完成即清理
 curl -L --fail --max-time 120 -o rds-supabase-skills.zip \
   https://github.com/huaweicloud/rds-supabase-fullstack/archive/refs/heads/main.zip
 unzip -q rds-supabase-skills.zip   # 解压出 rds-supabase-fullstack-main/
-cp -r rds-supabase-fullstack-main/skills/huaweicloud-supabase/rds-supabase-mcp <项目技能目录>/
+cp -r rds-supabase-fullstack-main/skills/huaweicloud-supabase/huawei-cloud-rds-supabase <项目技能目录>/
 rm -rf rds-supabase-skills.zip rds-supabase-fullstack-main/   # 复制完成即清理，项目零残留
 ```
 

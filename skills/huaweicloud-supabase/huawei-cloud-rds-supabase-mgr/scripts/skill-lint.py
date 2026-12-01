@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Structural lint for the rds-supabase-mgr-mcp skill.
+"""Structural lint for the huawei-cloud-rds-supabase-mgr skill.
 
 Guards the v2.0.0 scenario-based restructure against regressions:
 

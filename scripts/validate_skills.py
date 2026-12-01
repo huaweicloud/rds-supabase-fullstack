@@ -26,7 +26,7 @@ roots; fixture-generated temporary directories elsewhere are never scanned.
 Foreign skills stay exempt from A2-A9.
 
 Complements the per-skill validator
-(skills/huaweicloud-supabase/rds-supabase-mcp/scripts/validate-skill.py).
+(skills/huaweicloud-supabase/huawei-cloud-rds-supabase/scripts/validate-skill.py).
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_ROOT / "skills"
 EXPECTED_SKILLS = {
-    "rds-supabase-mcp",
+    "huawei-cloud-rds-supabase",
     "rds-supabase-usage",
     "rds-supabase-postgres-best-practices",
     "rds-supabase-frontend",
@@ -47,7 +47,7 @@ EXPECTED_SKILLS = {
 }
 # Skills present in this repository that are not authored against the A1-A9
 # contract (tolerated; A2-A9 skipped).
-FOREIGN_SKILLS = {"huaweicloud-mcp-dev", "rds-supabase-mgr-mcp"}
+FOREIGN_SKILLS = {"huaweicloud-mcp-dev", "huawei-cloud-rds-supabase-mgr"}
 
 ALLOWED_FIELDS = {
     "name",

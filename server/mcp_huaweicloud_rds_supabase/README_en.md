@@ -35,8 +35,8 @@ Database / self-hosted Supabase on managed PostgreSQL / operations automation.
   (block / confirm / warn), protected lists, JSONL audit, output masking.
 - Tools-config whitelist (`{"enabledTools": [...]}`) with upstream fallback
   semantics.
-- Startup probe of the `execute_sql` function (deploy `sql/mcp-execute-sql.sql`
-  once via the management console).
+- Startup probe of the `execute_sql` RPC function (deploy it once via the
+  management console).
 - Dual transport (stdio and Streamable HTTP) with the standard runner.
 
 
@@ -46,7 +46,7 @@ Database / self-hosted Supabase on managed PostgreSQL / operations automation.
 |---|---|---|---|
 | `list_tables` | List accessible tables grouped by schema | READ | Grouped by schema |
 | `list_extensions` | List installed PostgreSQL extensions | READ | — |
-| `execute_sql` | Run arbitrary SQL via the hardened RPC (service-role key); deploys init.sql migration batches and their companion cleanup scripts (deletion scenarios, on user request) | WRITE | Requires the service-role key; runs through the in-database hardened function (read_only statement whitelist) — deploy `sql/mcp-execute-sql.sql` once first |
+| `execute_sql` | Run arbitrary SQL via the hardened RPC (service-role key); deploys init.sql migration batches and their companion cleanup scripts (deletion scenarios, on user request) | WRITE | Requires the service-role key; runs through the in-database hardened function (read_only statement whitelist) — deploy the `execute_sql` RPC function once first |
 | `get_database_connections` | Active client backends from pg_stat_activity | READ | — |
 | `get_database_stats` | pg_stat_database + bgwriter stats snapshot | READ | On PostgreSQL >= 17 the checkpoint columns come from pg_stat_checkpointer under their historical names; `buffers_backend`/`buffers_backend_fsync` are reported only on <= 16; the payload includes `server_version_num` |
 | `get_project_url` | Return the configured Supabase project URL | READ | — |
@@ -93,8 +93,8 @@ Configuration) without changing tool signatures.
 ### execute_sql channel and the hardened function
 
 `execute_sql` calls the `public.execute_sql(query, read_only)` RPC with the
-service-role key — the only supported SQL channel. The repo ships the hardened
-function definition at `sql/mcp-execute-sql.sql` (service_role-only access,
+service-role key — the only supported SQL channel. The database must have the
+hardened `execute_sql` RPC function deployed (service_role-only access,
 in-database `read_only` statement whitelist, first-keyword dispatch, grants
 restricted to service_role). Deploy it once through the cloud management
 console (for example the postgres-meta `/pg/query` channel); the server probes

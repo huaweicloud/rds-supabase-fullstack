@@ -13,7 +13,7 @@
 | **本技能（安装阶段的全部内容）** | 现在，一次性 | 本仓 `skills/huaweicloud-supabase/rds-supabase-mcp/` |
 | 数据面 MCP 服务器（38 工具） | 实例创建或选定后接入 | 本仓 `server/mcp_huaweicloud_rds_supabase/`（不在技能包内，从本仓检出运行） |
 | 实例连接信息（HUAWEICLOUD_MCP_RDS_SUPABASE_URL、anon key、service_role key） | 实例就绪后 | 用户提供 |
-| 数据库侧加固函数 `sql/mcp-execute-sql.sql` | 接入前部署一次 | [仓库 SQL](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/sql/mcp-execute-sql.sql)（未部署仅影响 execute_sql） |
+| 数据库侧 `execute_sql` 加固 RPC 方法 | 接入前部署一次 | 自备部署（仅 service_role 可调用；未部署仅影响 execute_sql） |
 
 ## 二、安装位置选择（必须交互，默认项目级）
 

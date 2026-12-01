@@ -70,7 +70,7 @@ metadata:
 ## 前置条件
 
 1. RDS Supabase 实例已创建完成或选定，三项配置信息已从开发流程获得：`HUAWEICLOUD_MCP_RDS_SUPABASE_URL`（网关地址）、`HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY`、`HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY`（SQL 执行与用户管理所必需）；据此按 references/install.md 动态安装本 MCP 服务器
-2. 数据库已部署 [`sql/mcp-execute-sql.sql`](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/sql/mcp-execute-sql.sql)（仓库 `server/mcp_huaweicloud_rds_supabase/sql/` 下，技能包内不含 `server/` 目录）：创建受限的 `execute_sql` 函数（仅 service_role 可调用，`read_only` 语句白名单）
+2. 数据库已部署 `execute_sql` 加固 RPC 方法（仅 service_role 可调用，`read_only` 语句白名单）
 3. 仅需只读访问时，建议设置 `HUAWEICLOUD_MCP_READ_ONLY=true`
 
 ## 工作流

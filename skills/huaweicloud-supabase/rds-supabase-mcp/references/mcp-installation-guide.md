@@ -46,4 +46,4 @@ uv run --directory server/mcp_huaweicloud_rds_supabase mcp-huaweicloud-rds-supab
 
 ## execute_sql 函数部署
 
-[`sql/mcp-execute-sql.sql`](https://github.com/huaweicloud/rds-supabase-fullstack/blob/main/server/mcp_huaweicloud_rds_supabase/sql/mcp-execute-sql.sql) 为加固版定义（仅 service_role、read_only 语句白名单），位于仓库 `server/mcp_huaweicloud_rds_supabase/sql/` 下（技能包内不含 `server/` 目录，以上述 URL 为准）。经 psql 或管理通道部署一次即可；未部署时仅 execute_sql 不可用，其余工具不受影响。
+数据库侧需预先部署 `execute_sql` 加固 RPC 方法（仅 service_role 可调用、`read_only` 语句白名单）。经 psql 或管理通道部署一次即可；未部署时仅 execute_sql 不可用，其余工具不受影响。

@@ -26,7 +26,7 @@ mcp-huaweicloud-rds-supabase = "mcp_huaweicloud_rds_supabase.main:main"
 packages = ["src/mcp_huaweicloud_rds_supabase"]
 
 [tool.hatch.build.targets.sdist]
-only-include = ["src/mcp_huaweicloud_rds_supabase", "sql", "README.md", "README_en.md"]
+only-include = ["src/mcp_huaweicloud_rds_supabase", "README.md", "README_en.md"]
 
 [tool.uv.sources]
 huaweicloud-mcp-core = { path = "../../libs/huaweicloud_mcp_core" }
@@ -56,7 +56,7 @@ src = ["src", "tests"]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-# The embedded DDL must stay byte-identical to sql/mcp-execute-sql.sql
+# Client error and contract literals are kept on one line for grep-ability.
 "src/mcp_huaweicloud_rds_supabase/client/rds_supabase_client.py" = ["E501"]
 # Tool docstrings start with the upstream description text, kept verbatim
 "src/mcp_huaweicloud_rds_supabase/tools/*.py" = ["E501"]

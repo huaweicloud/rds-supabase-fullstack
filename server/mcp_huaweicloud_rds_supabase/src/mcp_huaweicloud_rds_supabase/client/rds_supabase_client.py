@@ -198,8 +198,8 @@ class RdsSupabaseClient:
             raise RuntimeError(f"Error checking for execute_sql function: {body.get('message')}")
         logger.warning(
             "'public.execute_sql' function not found (Code: %s). Direct database "
-            "connections are not supported; deploy sql/mcp-execute-sql.sql via the "
-            "management console to enable the SQL channel.",
+            "connections are not supported; deploy the execute_sql RPC function "
+            "via the management console to enable the SQL channel.",
             code,
         )
         self.rpc_function_exists = False

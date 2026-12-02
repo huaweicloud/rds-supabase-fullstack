@@ -97,6 +97,18 @@ semantic versioning.
 
 ### Fixed
 
+- Three RPC-channel stragglers now work on the cloud deployment (validated
+  live against a freshly created application): list_storage_buckets and
+  list_storage_objects read the storage.buckets / storage.objects catalogs
+  through the hardened execute_sql RPC channel — the same channel
+  get_storage_config already uses — with mimetype and size extracted from
+  the metadata jsonb (the current schema no longer carries them as
+  columns), bucket/prefix literals escaped, and bucket_id/limit/offset
+  validated; list_realtime_publications selects pg_publication rows
+  through the same channel. The bucket catalog is the Storage API's own
+  bookkeeping (documented on the tool): buckets wired from external OBS
+  storage stay managed by the management-plane MCP. Only
+  generate_typescript_types remains direct-connection-bound.
 - Two swallow-style exception handlers keep the root cause traceable now
   (review feedback): cleanup._batch_item logs the resource context (id, kind,
   error code and message) to stderr before re-raising RecoveryError unchanged

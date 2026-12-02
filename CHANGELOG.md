@@ -137,6 +137,15 @@ semantic versioning.
 
 ### Removed
 
+- generate_typescript_types: the only remaining direct-connection-bound
+  tool — the upstream implementation shells out to the Supabase CLI
+  against DATABASE_URL, which the PostgREST/execute_sql channel cannot
+  substitute, so on this deployment the tool could only answer with a
+  structured "cannot generate types" failure. The tool, its service
+  method, schema-validation helpers, tests and documentation rows are
+  removed; the registered tool count goes from 37 to 36 and the optional
+  Supabase CLI prerequisite is dropped.
+
 - get_logs (F-54): on the RDS Supabase deployment the analytics stack writes
   log events into the platform's internal database, which the
   PostgREST/execute_sql channel cannot reach, and the CSV fallback needs a

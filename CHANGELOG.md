@@ -109,6 +109,11 @@ semantic versioning.
   bookkeeping (documented on the tool): buckets wired from external OBS
   storage stay managed by the management-plane MCP. Only
   generate_typescript_types remains direct-connection-bound.
+- list_rls_policies reported an empty roles array for TO PUBLIC policies:
+  the fallback used COALESCE over an ARRAY() subquery, but an empty
+  polroles array yields an empty (non-NULL) array so the fallback never
+  fired. The roles expression now maps empty polroles to ['public'] via a
+  cardinality check (verified live during the storage-channel rework).
 - Two swallow-style exception handlers keep the root cause traceable now
   (review feedback): cleanup._batch_item logs the resource context (id, kind,
   error code and message) to stderr before re-raising RecoveryError unchanged

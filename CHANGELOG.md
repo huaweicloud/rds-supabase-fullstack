@@ -7,6 +7,14 @@ semantic versioning.
 
 ### Changed
 
+- Docs: credential-placement guidance in both READMEs — binding information
+  (gateway URL, region/project, application targeting) follows the MCP
+  registration level (project-root config, user-level override semantics),
+  while secret material (keys, AK/SK, delivered key files, the
+  sensitive-request registry) stays in user-level files with strict
+  permissions and must not be inlined in project-level config files that
+  may enter git (gitignore if unavoidable).
+
 - Management-plane MCP reliability fixes from live creation-flow validation:
   OBS verdicts in the KooCLI wrapper now come from output text first (the
   embedded obsutil exit code is not authoritative — `mb` reports success with

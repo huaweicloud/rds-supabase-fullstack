@@ -137,6 +137,20 @@ semantic versioning.
 
 ### Removed
 
+- verify_jwt_secret and HUAWEICLOUD_MCP_RDS_SUPABASE_AUTH_JWT_SECRET: the
+  JWT secret fed a single existence probe (found / not_configured) and no
+  other behavior — no request signing, no user-token verification — so the
+  optional env var, the settings field, the tool and its tests are removed.
+  The registered tool count goes from 36 to 35.
+
+- The execute_sql RPC existence probe and its user-facing deployment
+  reminders: the hardened public.execute_sql function ships ready-made
+  with the RDS Supabase deployment, so the startup probe
+  (check_and_create_rpc_function), the rpc_function_exists guards on both
+  RPC channels, the "deploy the execute_sql RPC function" warnings and the
+  README deployment instructions are removed. A genuinely missing function
+  now surfaces through the ordinary PostgREST error path.
+
 - generate_typescript_types: the only remaining direct-connection-bound
   tool — the upstream implementation shells out to the Supabase CLI
   against DATABASE_URL, which the PostgREST/execute_sql channel cannot

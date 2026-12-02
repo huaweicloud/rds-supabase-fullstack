@@ -7,6 +7,26 @@ semantic versioning.
 
 ### Changed
 
+- Management-plane MCP reliability fixes from live creation-flow validation:
+  OBS verdicts in the KooCLI wrapper now come from output text first (the
+  embedded obsutil exit code is not authoritative — `mb` reports success with
+  exit 6 and `stat` surfaces API errors with exit 0, both verified live), with
+  an OBS-scoped failure hint; `storage_component_hint` in discovery/creation
+  outputs now mirrors the actual request schema (`type`/`bucket_name`/`ak`/`sk`
+  instead of the non-requestable `bucket`/`ak_sk` shape) with the visual
+  renderer reading both shapes; creation retries reuse dedicated security
+  groups by exact name plus the AUTO_CREATE/USE_FOR tag pair instead of
+  leaking a second tagged orphan next to the one a failed attempt left, and
+  orchestrated rule adds skip rules already present (idempotent retries);
+  `wait_operation_job_complete` bounds widened to 1-600 observations × 1-300
+  second intervals with a 3600-second total cap (creation jobs run 20-25
+  minutes: 10s × 210 ≈ 35 minutes); request-registry and field-validation
+  errors are now root-cause specific (unconfigured vs unsafe registry;
+  allowed field lists); bucket reuse candidates carry region-mismatch
+  annotations. README registration templates pre-provision
+  `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE` and document the
+  macOS system-proxy MITM caveat plus the env-restart requirement.
+
 - Skills renamed for huawei-cloud-* naming: `rds-supabase-mgr-mcp` →
   `huawei-cloud-rds-supabase-mgr` (management plane) and `rds-supabase-mcp` →
   `huawei-cloud-rds-supabase` (data plane). Skill directories, frontmatter

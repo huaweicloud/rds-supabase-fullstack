@@ -669,6 +669,36 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("values_range", options["basic_config.time_zone"])
 
 
+    async def test_basics_module_exposes_live_app_flavor_catalog(self):
+        result = await self.make().arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        options = result["step_modules"]["supabase_basics"]["flavor_options"]
+        self.assertEqual(options["recommended"], "rds.supabase.n1.large.2")
+        self.assertEqual(len(options["groups"]), 1)
+        self.assertEqual(
+            options["groups"][0]["specs"],
+            [{"spec_code": "rds.supabase.n1.large.2", "vcpus": 2, "ram": 4}],
+        )
+        self.assertIsNone(options["production_hint"])
+        self.assertIn("测试验证基线", options["note"])
+
+    async def test_production_hint_picks_smallest_general_8gb(self):
+        basics = copy.deepcopy(BASICS)
+        specs = basics["basic_options"]["flavor_ref"]["groups"][0]["specs"]
+        specs.append({"spec_code": "rds.supabase.n1.xlarge.4", "vcpus": 4, "ram": 16})
+        specs.append({"spec_code": "rds.supabase.n1.large.4", "vcpus": 2, "ram": 8})
+        result = await self.make(basics=basics).arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        options = result["step_modules"]["supabase_basics"]["flavor_options"]
+        self.assertEqual(options["production_hint"], "rds.supabase.n1.large.4")
+
+    async def test_no_az_omits_flavor_options(self):
+        result = await self.make().arrangement("newly_instance")
+        self.assertNotIn("flavor_options", result["step_modules"]["supabase_basics"])
+
+
 class ToolVisualGateTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         from mcp_huaweicloud_rds_supabase_mgr.tools import planning as planning_tools

@@ -444,6 +444,20 @@ class PlanningService:
                 "flavor_interaction": "应用规格单独询问：展示全部可售规格（按规格类型分组、含 vCPU/内存），供用户选择或自定义输入；推荐通用型 2U4G",
                 "probe_status": result.get("probe_status"),
             }
+            flavor_catalog = options.get("flavor_ref")
+            groups = (
+                flavor_catalog.get("groups")
+                if isinstance(flavor_catalog, dict)
+                and isinstance(flavor_catalog.get("groups"), list)
+                else None
+            )
+            if groups:
+                module_basics["flavor_options"] = {
+                    "recommended": module_basics["baseline"]["flavor_ref"],
+                    "groups": groups,
+                    "production_hint": self._production_flavor_hint(groups),
+                    "note": "全部可售应用规格实时探测（清单小，完整展示）；推荐值为测试验证基线（通用型 2U4G）；商用负载建议 production_hint 档位（无适配档时为 null）",
+                }
             app_baseline_flavor = module_basics["baseline"]["flavor_ref"]
             if app_baseline_flavor:
                 for group_type, spec in self._flavor_entries(options.get("flavor_ref")):
@@ -451,6 +465,31 @@ class PlanningService:
                         app_flavor = _app_flavor_entry(app_baseline_flavor, group_type, spec)
                         break
         return module_basics, app_flavor
+
+    @staticmethod
+    def _production_flavor_hint(groups):
+        """Smallest sellable general-type app spec with at least 8 GB RAM, derived
+        from the live catalog — production guidance without hardcoding a spec code."""
+        candidates = []
+        for group_type, spec in PlanningService._flavor_entries({"groups": groups}):
+            if group_type != "general":
+                continue
+            try:
+                if int(spec.get("ram")) < 8:
+                    continue
+            except (TypeError, ValueError):
+                continue
+            candidates.append(spec)
+        if not candidates:
+            return None
+        candidates.sort(
+            key=lambda spec: (
+                PlanningService._number_key(spec.get("vcpus")),
+                PlanningService._number_key(spec.get("ram")),
+                str(spec.get("spec_code")),
+            )
+        )
+        return candidates[0].get("spec_code")
 
     async def _module_instance(self, manage_type, mode, page, instance_id, az_code, app_flavor):
         if manage_type == "newly_instance":

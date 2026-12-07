@@ -1183,6 +1183,12 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(password["login_user"], "supabase")
         self.assertTrue(any("8~32" in r for r in password["requirements"]))
         self.assertTrue(any("三种" in r for r in password["requirements"]))
+        storage = result["basic_options"]["storage_component"]
+        self.assertEqual(storage["values"], [{"enabled": False}, {"enabled": True}])
+        self.assertEqual(storage["default"], {"enabled": False})
+        self.assertNotIn("recommended", storage)
+        self.assertIn("图片/视频/附件", storage["decision_rule"])
+        self.assertIn("回退", storage["note"])
         self.assertEqual(result["probe_status"]["existing_application_names"], "ok")
         strategy = result["security_group_strategy"]
         self.assertFalse(strategy["determined"])

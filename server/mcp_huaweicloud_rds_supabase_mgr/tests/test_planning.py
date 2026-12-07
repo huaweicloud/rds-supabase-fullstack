@@ -264,6 +264,10 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         )
         eip = result["step_modules"]["public_access"]
         self.assertEqual(eip["status"], "planned")
+        self.assertIn("已确认启用", eip["applies_when"])
+        self.assertNotIn("建议", eip["applies_when"])
+        self.assertIn("绑定须应用就绪后", eip["timing"])
+        self.assertIn("创建等待期", eip["timing"])
         self.assertIn("按需计费（固定，不支持包周期）", eip["billing_mode"]["fixed"])
         self.assertIn("0.02", eip["billing_mode"]["fixed"])  # official IP-retention fee example
         self.assertEqual(
@@ -594,6 +598,9 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("needs_ssl", decisions)
         self.assertIn("证书可经 MCP 购买或复用已有", decisions)
         self.assertIn("needs_public_access", decisions)
+        self.assertIn("公网访问安排三选一", decisions)
+        self.assertIn("提前购 EIP", decisions)
+        self.assertIn("绑定须应用就绪后", decisions)
 
     async def test_omitted_intents_become_decisions(self):
         result = await self.make().arrangement("newly_instance")

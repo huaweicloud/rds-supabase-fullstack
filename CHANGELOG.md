@@ -7,6 +7,25 @@ semantic versioning.
 
 ### Changed
 
+- Management-plane MCP intent-field semantics: `storage_component` in
+  `discover_supabase_create_basic_options` no longer emits a static
+  `recommended` (a blanket "disabled" recommendation on an intent-driven
+  field reads as advice when it is only a fallback). It now carries `default`
+  — the fallback value used only when the user's intent is unknown — plus an
+  explicit `decision_rule` stating the scenario criterion: image/video/
+  attachment upload needs → enable and wire the bucket at creation time; no
+  such needs → disable, openable later via `update_supabase_storage`. The
+  arrangement's public-access decision point is reframed from an enable/
+  disable question into a three-way timing choice (buy the EIP during the
+  ~20-30 minute creation wait and bind the moment the application is ready /
+  open public access after creation / internal-network only), stating the
+  binding prerequisite: browser access from the public internet requires a
+  bound EIP, the purchase may precede the application, binding requires a
+  ready application. The `public_access` step module carries the same
+  timing note, and the visual renderers are updated in sync (basics table
+  column renamed to 推荐/默认, the storage row shows the default value, the
+  EIP table gains a timing row).
+
 - Docs: credential-placement guidance in both READMEs — binding information
   (gateway URL, region/project, application targeting) follows the MCP
   registration level (project-root config, user-level override semantics),

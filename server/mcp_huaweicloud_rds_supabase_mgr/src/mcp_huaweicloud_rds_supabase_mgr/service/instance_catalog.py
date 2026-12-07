@@ -1083,8 +1083,9 @@ class BasicOptionsDiscovery:
             },
             "storage_component": {
                 "values": [{"enabled": False}, {"enabled": True}],
-                "recommended": {"enabled": False},
-                "note": "OBS 存储对接：有图片/视频/大文件需求才启用；启用需桶名与 AK/SK（经本地请求文件）",
+                "default": {"enabled": False},
+                "decision_rule": "有图片/视频/附件等文件上传需求 → enabled:true，创建时当场接入；无 → enabled:false，事后可经 update_supabase_storage 补开",
+                "note": "OBS 存储对接为意图驱动字段：default 是用户意图未明时的回退值，不是推荐；启用需桶名与 AK/SK（经本地请求文件）",
             },
         }
         return {

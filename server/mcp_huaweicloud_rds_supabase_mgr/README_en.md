@@ -611,8 +611,13 @@ identifier into the request before one successful submission.
 
 1. Confirm the intents: managed-instance source is a new instance; large-file
    storage or not (decide at creation time whenever possible; storage can be
-   integrated afterwards via `update_supabase_storage`), public access or
-   not, HTTPS or not.
+   integrated afterwards via `update_supabase_storage`); the public-access
+   arrangement, a three-way choice — buy the EIP during the creation wait and
+   bind the moment the application is ready (shortest total time), open
+   public access after creation, or internal-network only (no EIP; browser
+   access from the public internet requires a bound EIP: the purchase may
+   precede the application, binding requires a ready application); HTTPS or
+   not.
 2. Produce the arrangement baseline (Scenario 1); `az_code` triggers live
    discovery, and with no VPC the default recommendation applies with the
    network created per `default_create`.

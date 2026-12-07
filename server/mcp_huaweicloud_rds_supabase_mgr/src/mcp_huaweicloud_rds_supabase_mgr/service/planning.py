@@ -730,7 +730,8 @@ class PlanningService:
         if needs_public_access is True:
             module_public = {
                 "status": "planned",
-                "applies_when": "公网访问（needs_public_access；建议默认启用）",
+                "applies_when": "公网访问已确认启用（needs_public_access=true）",
+                "timing": "绑定须应用就绪后；EIP 购买可先于应用——创建等待期内先 create_supabase_eip、应用就绪后立即 bind_supabase_eip 并同步 api_external_url，总时长最短",
                 "billing_mode": {
                     "fixed": "按需计费（固定，不支持包周期）——秒级计费按小时结算，自 EIP 创建计费至释放；费用 = 带宽费/流量费 + 弹性公网IP保有费（未绑定云资源且未释放时收取，官方示例 0.02 元/小时）",
                     "price_source": "精确单价以官网价格详情为准：https://www.huaweicloud.com/pricing.html?tab=detail#/eip",
@@ -1010,7 +1011,9 @@ class PlanningService:
                 "needs_storage：是否存在大文件存储场景（图片/视频/大文件）——强烈建议创建时当场确认（业务需要就当场启用，避免遗漏与流程拉长；事后可经 `update_supabase_storage` 补开对接）"
             )
         if needs_public_access is None:
-            decision_points.append("needs_public_access：公网访问（建议启用）")
+            decision_points.append(
+                "needs_public_access：公网访问安排三选一——①创建等待期内提前购 EIP，应用就绪后立即绑定并同步 api_external_url（总时长最短）；②创建完成后再开通（场景四）；③仅内网访问（不购 EIP，公网浏览器无法访问）。公网浏览器访问必须绑 EIP：购买可先于应用，绑定须应用就绪后"
+            )
         if needs_ssl is None:
             decision_points.append("needs_ssl：https（证书可经 MCP 购买或复用已有）")
         return decision_points

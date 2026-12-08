@@ -139,6 +139,14 @@ semantic versioning.
 
 ### Fixed
 
+- Published `huaweicloud-mcp-core` 1.0.1 to PyPI: the 1.0.0 artifact was a
+  stale pre-publication build that lacked everything merged to main since —
+  most visibly `build_server`'s `version` parameter — so installing the
+  management-plane server 0.1.0 from PyPI resolved core 1.0.0 and crashed at
+  import (`TypeError: build_server() got an unexpected keyword argument
+  'version'`). 1.0.1 re-aligns the PyPI artifact with repository main; the
+  server's dependency range `huaweicloud-mcp-core>=1.0,<2` already accepts it.
+
 - Three RPC-channel stragglers now work on the cloud deployment (validated
   live against a freshly created application): list_storage_buckets and
   list_storage_objects read the storage.buckets / storage.objects catalogs

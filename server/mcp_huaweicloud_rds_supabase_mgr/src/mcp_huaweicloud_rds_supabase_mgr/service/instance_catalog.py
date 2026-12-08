@@ -274,7 +274,7 @@ def production_block(spec):
         "vcpus": spec.get("vcpus") if spec else None,
         "ram": spec.get("ram") if spec else None,
         "tier_rule": "生产环境最低适配档：通用型、内存 ≥8GB 的最小可售规格；更大负载可在 groups 清单中选更高档",
-        "disclosure": "推荐值（通用型 2U4G）仅测试验证场景，不能用于生产环境；生产负载必须选本档或更高档",
+        "disclosure": "2U4G 级及内存低于 8GB 的通用型规格不推荐：仅测试验证场景可用，不能用于生产环境；recommended 即本档（生产推荐），更大负载可在 groups 清单中选更高档",
         "when_null": "无适配档时如实告知用户：本 AZ 暂无生产档应用规格",
     }
 
@@ -1111,11 +1111,11 @@ class BasicOptionsDiscovery:
                 % ("支持" if ha_supported else "不支持"),
             },
             "flavor_ref": {
-                "recommended": _recommend_flavor(preferred),
+                "recommended": app_production_tier.get("spec_code") if app_production_tier else None,
                 "groups": app_flavor_groups,
                 "production_hint": app_production_tier.get("spec_code") if app_production_tier else None,
                 "production": production_block(app_production_tier),
-                "note": "应用规格（rds.supabase.*）——编排时与托管实例规格分开单独询问：展示全部可售规格（含规格类型/vCPU/内存）供用户选择或自定义输入；推荐通用型 2U4G 为测试验证基线，不能用于生产环境，生产负载选 production 档并必须向用户展示；与托管实例规格（rds.pg.*）是两回事",
+                "note": "应用规格（rds.supabase.*）——编排时与托管实例规格分开单独询问：展示全部可售规格（含规格类型/vCPU/内存）供用户选择或自定义输入；recommended 为生产推荐档（通用型、内存 ≥8GB 的最小可售规格，如 2U8G），2U4G 级规格不推荐、仅测试验证场景可用且不能用于生产环境（须向用户告知），生产档契约见 production 块并必须向用户展示；无生产档时 recommended 为 null，如实告知用户；与托管实例规格（rds.pg.*）是两回事",
             },
             "availability_zone": {
                 "values": [az_code],

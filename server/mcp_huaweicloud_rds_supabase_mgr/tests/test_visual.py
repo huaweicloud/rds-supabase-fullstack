@@ -487,7 +487,7 @@ def arrangement_fixture():
 def arrangement_flavor_match_fixture():
     result = arrangement_fixture()
     result["step_modules"]["supabase_basics"]["flavor_interaction"] = (
-        "应用规格与实例规格分开单独询问；应用规格从全部可售规格中选择或自定义，推荐通用型 2U4G"
+        "应用规格与实例规格分开单独询问；应用规格从全部可售规格中选择或自定义，推荐生产档（通用型 ≥8GB 最小可售，如 2U8G），2U4G 级不推荐（仅测试验证场景可用）"
     )
     instance = result["step_modules"]["managed_instance"]
     instance["baseline"]["flavor_match"] = {

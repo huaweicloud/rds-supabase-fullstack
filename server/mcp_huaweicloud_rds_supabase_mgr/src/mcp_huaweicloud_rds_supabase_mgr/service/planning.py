@@ -441,7 +441,7 @@ class PlanningService:
                     "storage_component": storage_component,
                     "password": "经本地请求文件提供（8-32 位三类字符，dashboard 登录用户 supabase）",
                 },
-                "flavor_interaction": "应用规格单独询问：展示全部可售规格（按规格类型分组、含 vCPU/内存），供用户选择或自定义输入；推荐通用型 2U4G",
+                "flavor_interaction": "应用规格单独询问：展示全部可售规格（按规格类型分组、含 vCPU/内存），供用户选择或自定义输入；推荐生产档（通用型、内存 ≥8GB 的最小可售规格，如 2U8G），2U4G 级不推荐（仅测试验证场景可用，不能用于生产环境）",
                 "probe_status": result.get("probe_status"),
             }
             flavor_catalog = options.get("flavor_ref")
@@ -463,7 +463,7 @@ class PlanningService:
                     "groups": groups,
                     "production_hint": tier_spec.get("spec_code") if tier_spec else None,
                     "production": production_block(tier_spec),
-                    "note": "全部可售应用规格实时探测（清单小，完整展示）；推荐值为测试验证基线（通用型 2U4G），不能用于生产环境；生产负载必须选 production 档并向用户展示其具体规格与档位性质（无适配档时如实告知）",
+                    "note": "全部可售应用规格实时探测（清单小，完整展示）；recommended 为生产推荐档（通用型、内存 ≥8GB 的最小可售规格，如 2U8G），2U4G 级规格不推荐、仅测试验证场景可用且不能用于生产环境（必须向用户告知）；无生产档时 recommended 为 null 并如实告知",
                 }
             app_baseline_flavor = module_basics["baseline"]["flavor_ref"]
             if app_baseline_flavor:

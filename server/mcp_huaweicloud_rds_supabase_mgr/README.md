@@ -460,10 +460,10 @@ uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000
 与默认，挂载已有实例为备选。随后将关键参数模块实时固化——三大必选模块与一个关键可选模块：
 
 - **Supabase 基本信息**：名称建议与命名规则、版本、部署模式与规格（全部可售规格
-  供选择或自定义，推荐通用型 2U4G；`flavor_options.production` 为结构化生产档
-  契约——具体规格码与 vCPU/内存、最低适配档性质、2U4G 仅测试验证且生产环境
-  不可用的强制告知、无适配档时如实告知，必须向用户展示），来自
-  `discover_supabase_create_basic_options`。
+  供选择或自定义；**推荐生产档**——通用型、内存 ≥8GB 的最小可售规格（如 2U8G），
+  2U4G 级规格不推荐、仅测试验证场景可用且生产环境不可用；`flavor_options.production`
+  为其结构化契约——具体规格码与 vCPU/内存、最低适配档性质、无生产档时如实告知，
+  必须向用户展示），来自 `discover_supabase_create_basic_options`。
 - **托管实例**：新建来源经 `discover_db_instance_for_create` 返回引擎版本、规格与
   磁盘类型的逐字段推荐——应用规格与实例规格分两次交互单独询问：实例规格按
   group_type 十大类分组展示全部可售规格，默认推荐与应用同规格；磁盘类型明确展示

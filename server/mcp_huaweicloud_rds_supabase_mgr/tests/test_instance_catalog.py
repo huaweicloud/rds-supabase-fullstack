@@ -1166,6 +1166,12 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("分开单独询问", result["basic_options"]["flavor_ref"]["note"])
         self.assertIn("全部可售规格", result["basic_options"]["flavor_ref"]["note"])
+        flavor = result["basic_options"]["flavor_ref"]
+        self.assertIsNone(flavor["production_hint"])
+        self.assertIsNone(flavor["production"]["spec_code"])
+        self.assertIn("暂无生产档", flavor["production"]["when_null"])
+        self.assertIn("测试验证基线", flavor["note"])
+        self.assertIn("不能用于生产环境", flavor["note"])
         self.assertEqual(
             fake.calls,
             [
@@ -1197,6 +1203,22 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(strategy["application_group"]["ingress"]["port"], 8443)
         self.assertEqual(strategy["application_group"]["egress"]["port"], 5432)
         self.assertIn("新建实例场景", strategy["database_group"]["strategy"])
+
+    async def test_flavor_ref_carries_structured_production_tier(self):
+        page = self.flavor_page(["rds.supabase.n1.large.2", "rds.supabase.n1.large.4"])
+        page["data"]["flavors"][1]["ram"] = 8
+        ops, _ = self.make([page, self.flavor_page([])])
+        result = await ops.discover("cn-east-3a")
+        flavor = result["basic_options"]["flavor_ref"]
+        self.assertEqual(flavor["production_hint"], "rds.supabase.n1.large.4")
+        production = flavor["production"]
+        self.assertEqual(production["spec_code"], "rds.supabase.n1.large.4")
+        self.assertEqual(production["vcpus"], 2)
+        self.assertEqual(production["ram"], 8)
+        self.assertIn("最低适配档", production["tier_rule"])
+        self.assertIn("不能用于生产环境", production["disclosure"])
+        self.assertIn("测试验证基线", flavor["note"])
+        self.assertIn("不能用于生产环境", flavor["note"])
 
     async def test_ha_probe_rejection_means_single_only(self):
         from huaweicloud_mcp_core.errors import McpToolError as Err

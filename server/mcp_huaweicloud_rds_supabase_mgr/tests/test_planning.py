@@ -688,6 +688,11 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
             [{"spec_code": "rds.supabase.n1.large.2", "vcpus": 2, "ram": 4}],
         )
         self.assertIsNone(options["production_hint"])
+        production = options["production"]
+        self.assertIsNone(production["spec_code"])
+        self.assertIn("不能用于生产环境", production["disclosure"])
+        self.assertIn("暂无生产档", production["when_null"])
+        self.assertIn("不能用于生产环境", options["note"])
         self.assertIn("测试验证基线", options["note"])
 
     async def test_production_hint_picks_smallest_general_8gb(self):
@@ -700,6 +705,11 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         )
         options = result["step_modules"]["supabase_basics"]["flavor_options"]
         self.assertEqual(options["production_hint"], "rds.supabase.n1.large.4")
+        production = options["production"]
+        self.assertEqual(production["spec_code"], "rds.supabase.n1.large.4")
+        self.assertEqual(production["vcpus"], 2)
+        self.assertEqual(production["ram"], 8)
+        self.assertIn("最低适配档", production["tier_rule"])
 
     async def test_no_az_omits_flavor_options(self):
         result = await self.make().arrangement("newly_instance")

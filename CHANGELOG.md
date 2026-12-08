@@ -7,6 +7,23 @@ semantic versioning.
 
 ### Changed
 
+- Management-plane MCP production-tier disclosure upgrade: the application-flavor
+  production guidance is no longer a bare `production_hint` string an agent can
+  skip. Both data paths now emit a structured `production` block —
+  `discover_supabase_create_basic_options` gains `production_hint` + `production`
+  alongside its previously unqualified "推荐通用型 2U4G" note (the note now
+  states the 2U4G recommendation is a test-verification baseline unusable for
+  production), and the arrangement's `flavor_options.production_hint` string is
+  kept for compatibility while the new block travels beside it. The block
+  carries the spec code with its vCPU/RAM sizing, the tier rule (minimum
+  production tier: smallest sellable general-type spec with at least 8 GB RAM;
+  larger workloads may pick higher tiers from the groups list), the mandatory
+  customer disclosure (the 2U4G recommendation is test-verification only and
+  must not be used in production; production workloads must pick this tier or
+  higher), and the null semantics (report honestly that no production-tier
+  spec sells in the AZ). The tier-picking rule moved to one shared
+  `production_tier` helper so both paths derive identical guidance.
+
 - Management-plane MCP intent-field semantics: `storage_component` in
   `discover_supabase_create_basic_options` no longer emits a static
   `recommended` (a blanket "disabled" recommendation on an intent-driven

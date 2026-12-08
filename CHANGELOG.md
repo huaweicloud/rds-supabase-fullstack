@@ -139,13 +139,17 @@ semantic versioning.
 
 ### Fixed
 
-- Published `huaweicloud-mcp-core` 1.0.1 to PyPI: the 1.0.0 artifact was a
-  stale pre-publication build that lacked everything merged to main since —
-  most visibly `build_server`'s `version` parameter — so installing the
-  management-plane server 0.1.0 from PyPI resolved core 1.0.0 and crashed at
-  import (`TypeError: build_server() got an unexpected keyword argument
-  'version'`). 1.0.1 re-aligns the PyPI artifact with repository main; the
-  server's dependency range `huaweicloud-mcp-core>=1.0,<2` already accepts it.
+- Aligned `libs/` with the official huaweicloud-mcp repository standard
+  (core 1.0.0 plus the ecs-common library): the local core had accumulated
+  divergent changes — `build_server`'s `version` kwarg, a catch-all
+  `MCP_INTERNAL_ERROR` envelope, `canonical_request` error trimming, and the
+  `MCP_CALL_TIMEOUT` internal code — none part of the official contract.
+  Management-plane and data-plane server startup now calls the official
+  `build_server(service_name)` signature; the guard-envelope regression
+  case for the removed catch-all behavior is dropped with it. The published
+  management-plane 0.1.0 artifact predates this alignment and still passes
+  the removed `version` kwarg — it needs a 0.1.1 republish to run against
+  the official core.
 
 - Three RPC-channel stragglers now work on the cloud deployment (validated
   live against a freshly created application): list_storage_buckets and

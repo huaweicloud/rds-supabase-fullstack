@@ -59,7 +59,7 @@ async def test_read_only_settings_reach_middleware() -> None:
 
 def test_build_server_requires_no_credentials() -> None:
     server = build_server("test")
-    assert server.name == "test"
+    assert server.name == "huaweicloud-test"
 
 
 async def test_registered_tools_are_listed() -> None:

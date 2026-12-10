@@ -427,7 +427,12 @@ async def set_pg_audit_log_policy(
 
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
-async def list_pg_audit_logs(instance_id: str, limit: int = 20) -> dict[str, Any]:
+async def list_pg_audit_logs(
+    instance_id: str,
+    start_time: str | None = None,
+    end_time: str | None = None,
+    limit: int = 20,
+) -> dict[str, Any]:
     """
     List SQL audit events (requires audit policy enabled).
 
@@ -436,7 +441,10 @@ async def list_pg_audit_logs(instance_id: str, limit: int = 20) -> dict[str, Any
     Returns:
         Paginated audit events.
     """
-    return await LogService().list_audit_logs(instance_id=instance_id, limit=limit)
+    return await LogService().list_audit_logs(
+        instance_id=instance_id, limit=limit,
+        start_time=start_time, end_time=end_time,
+    )
 
 
 # --- P1-9 parameters -----------------------------------------------------------

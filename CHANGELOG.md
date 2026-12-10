@@ -139,6 +139,19 @@ semantic versioning.
 
 ### Fixed
 
+- Fixed a ledger defect where the equivalent-intent guard treated `accepted`
+  executions as forever-unresolved, permanently blocking any later repeat of
+  the same intent (start/stop cycles, re-tests, config re-applies) with
+  "Equivalent intent has an unresolved execution". The blocking set is now
+  submitted/unknown only — the cloud-side target re-read before mutation
+  remains the in-flight guard. Unknown-outcome and crash-orphan records get
+  two release paths: observing the job's terminal state via
+  show_operation_job_status / wait_operation_job_complete resolves the rows
+  bound to that job, and records older than the unresolved window (24 h past
+  expiry) are swept to `unresolved_timeout` on connection; expired prepared
+  plans are swept to `expired`. Refusal envelopes now name the blocking
+  record (plan id, state, job, age) and the release path.
+
 - Aligned `libs/` with the official huaweicloud-mcp repository standard
   (core 1.0.0 plus the ecs-common library): the local core had accumulated
   divergent changes — `build_server`'s `version` kwarg, a catch-all

@@ -22,6 +22,18 @@ def _service(responses: dict[str, Any] | None = None) -> DatabaseService:
     )
 
 
+class _SequencedExecuteSqlClient(FakeRdsSupabaseClient):
+    """Fake whose execute_sql returns configured responses call by call."""
+
+    def __init__(self, sequence: list[Any]) -> None:
+        super().__init__()
+        self._sequence = list(sequence)
+
+    async def execute_sql(self, **kwargs: Any) -> Any:
+        self.calls.append(("execute_sql", kwargs))
+        return self._sequence.pop(0)
+
+
 async def test_list_tables_returns_rows() -> None:
     service = _service()
     assert await service.list_tables() == ROWS
@@ -120,16 +132,56 @@ async def test_get_database_connections_returns_rows() -> None:
 
 
 async def test_get_database_stats_combines_both_snapshots() -> None:
-    service = _service({"execute_sql": [{"datname": "supabase_db"}]})
+    client = _SequencedExecuteSqlClient(
+        [
+            [{"server_version_num": 170011}],
+            [{"datname": "supabase_db"}],
+            [{"checkpoints_timed": "428", "buffers_checkpoint": "30752"}],
+        ]
+    )
+    service = DatabaseService(client=client, settings=make_settings())
     result = await service.get_database_stats()
     assert result == {
         "database_stats": [{"datname": "supabase_db"}],
-        "bgwriter_stats": [{"datname": "supabase_db"}],
+        "bgwriter_stats": [{"checkpoints_timed": "428", "buffers_checkpoint": "30752"}],
+        "server_version_num": 170011,
     }
-    fallback_calls = [c for c in service._client.calls if c[0] == "execute_sql"]
-    assert len(fallback_calls) == 2
-    assert "pg_stat_database" in fallback_calls[0][1]["query"]
-    assert "pg_stat_bgwriter" in fallback_calls[1][1]["query"]
+    calls = [c for c in client.calls if c[0] == "execute_sql"]
+    assert len(calls) == 3
+    assert "server_version_num" in calls[0][1]["query"]
+    assert calls[0][1]["read_only"] is True
+    assert "pg_stat_database" in calls[1][1]["query"]
+    assert "pg_stat_checkpointer" in calls[2][1]["query"]
+    assert "AS checkpoints_timed" in calls[2][1]["query"]
+
+
+async def test_get_database_stats_keeps_legacy_layout_before_pg17() -> None:
+    client = _SequencedExecuteSqlClient(
+        [
+            [{"server_version_num": 160005}],
+            [{"datname": "supabase_db"}],
+            [{"checkpoints_timed": "10", "buffers_backend": "3"}],
+        ]
+    )
+    service = DatabaseService(client=client, settings=make_settings())
+    result = await service.get_database_stats()
+    assert result["server_version_num"] == 160005
+    assert result["bgwriter_stats"] == [{"checkpoints_timed": "10", "buffers_backend": "3"}]
+    bg_query = [c for c in client.calls if c[0] == "execute_sql"][2][1]["query"]
+    assert "pg_stat_bgwriter" in bg_query
+    assert "pg_stat_checkpointer" not in bg_query
+    assert "buffers_backend_fsync" in bg_query
+
+
+async def test_get_database_stats_version_probe_failure_raises() -> None:
+    client = _SequencedExecuteSqlClient(
+        [{"error": {"message": "current_setting cannot be evaluated", "code": "42704"}}]
+    )
+    service = DatabaseService(client=client, settings=make_settings())
+    with pytest.raises(McpToolError) as exc_info:
+        await service.get_database_stats()
+    assert exc_info.value.code == "42704"
+    assert client.calls[0][0] == "execute_sql"
 
 
 async def test_tool_functions_delegate_to_the_service(monkeypatch: pytest.MonkeyPatch) -> None:

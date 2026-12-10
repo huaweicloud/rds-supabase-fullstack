@@ -3,7 +3,7 @@
     "rds-supabase": {
       "command": "uv",
       "args": [
-        "--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
+        "--directory", "<repo-path>/server/mcp_huaweicloud_rds_supabase",
         "run", "mcp-huaweicloud-rds-supabase"
       ],
       "env": {

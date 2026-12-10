@@ -8,7 +8,7 @@
 
 ## 概述
 
-该服务把华为云 RDS Supabase 应用的全生命周期管理能力封装为 MCP 工具，覆盖创建编排与场景化创建（托管实例两种来源）、网络与安全组规格、EIP 购买与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置、API Key 交付、包周期订单、应用启停与重启（应用与托管实例两层）、安全组绑定修改、SSL/密码/安全组规则等日常变更以及变更与删除，供 AgentArts 及其他 MCP 客户端调用；凭据一律经华为云 SDK Core 签名注入；stdio 与 Streamable HTTP 两种传输共用同一套工具、安全护栏与输出协议。写操作一律以预览/确认双段执行，敏感字段经本地请求文件承载，不进入对话；需要全局只读拦截时由客户经 `HUAWEICLOUD_MCP_READ_ONLY` 按安全场景自行开启（默认关闭）。发现与编排结果附图表化输出（visual），供直接查阅。本服务仅覆盖管理面（control plane），不执行 SQL 与数据操作；数据面由独立服务 `server/mcp_huaweicloud_rds_supabase` 承担，两者分开交付、互不替换。
+该服务把华为云 RDS Supabase 应用的全生命周期管理能力封装为 MCP 工具，覆盖创建编排与场景化创建（托管实例两种来源）、网络与安全组规格、EIP 购买与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置、API Key 交付、包周期订单、应用启停与重启（应用与托管实例两层）、安全组绑定修改、SSL/密码/安全组规则等日常变更以及变更与删除，供 AgentArts 及其他 MCP 客户端调用；凭据一律经华为云 SDK Core 签名注入；stdio 与 Streamable HTTP 两种传输共用同一套工具、安全护栏与输出协议。写操作一律以预览/确认双段执行，敏感字段经本地请求文件承载，不进入对话；需要全局只读拦截时由客户经 `HUAWEICLOUD_MCP_READ_ONLY` 按安全场景自行开启（默认关闭）。发现与编排结果附图表化输出（visual），供直接查阅。本服务仅覆盖管理面（control plane），不执行 SQL 与数据操作。
 
 
 ## 分类
@@ -217,6 +217,20 @@ KooCLI）：多组全量替换——清单即最终清单，未列入的既有�
 | `MCP_SERVER_PORT` | 否 | streamable-http 端口 | `8000` |
 | `MCP_SERVER_HOST` | 否 | streamable-http 绑定地址 | `0.0.0.0` |
 
+**系统代理注意事项（macOS）**：本服务经华为云 SDK（requests 系）调用云端 API，
+而 Python 的 requests/urllib 会读取 macOS 系统代理设置。若宿主机开启了会做 HTTPS
+MITM 的本地代理（如 Watt Toolkit/Steam++ 等"加速"工具，其证书不在标准信任链），
+华为云 API 调用会报 `CERTIFICATE_VERIFY_FAILED`。处置：为 MCP 注册环境加
+`NO_PROXY=*`（本服务只需直连中国区域端点），或在使用此类代理工具时暂时关闭其
+系统代理；也可经 `REQUESTS_CA_BUNDLE` 信任对应 CA（不推荐）。
+
+**配置层级与凭据存放**：绑定信息（区域/项目/服务入口）跟随 MCP 注册级别——项目级
+注册放项目根 `opencode.json`，用户级注册放用户配置目录，项目级覆盖用户级。AK/SK
+等凭据本体不落项目级配置文件：项目根配置通常处于 git 仓库内，明文会随提交扩散；
+确需内嵌时将该文件加入 `.gitignore`。敏感请求注册表（REQUESTS_FILE）与交付密钥
+文件建议放用户级目录（`0600`），与配置级别解耦——云上资源是账号级资产，
+寿命跨项目、跨重装。
+
 ### 安全护栏
 
 全部写工具执行预览/确认双段：`confirm=false` 先持久化十分钟计划并返回 `plan_id`，
@@ -277,7 +291,8 @@ CLI / VS Code Copilot 等主流客户端：顶层 `mcpServers`，`command` 字�
       "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>"
+        "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE": "<敏感请求注册表绝对路径，如 ~/.rds-supabase-mgr-requests.json，0600>"
       }
     }
   }
@@ -297,12 +312,19 @@ CLI / VS Code Copilot 等主流客户端：顶层 `mcpServers`，`command` 字�
       "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>"
+        "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE": "<敏感请求注册表绝对路径，如 ~/.rds-supabase-mgr-requests.json，0600>"
       }
     }
   }
 }
 ```
+
+注册模板建议一并预置 `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE`（操作方预置的
+0600 JSON 文件，见环境变量表）：创建、改密、存储对接等写操作的敏感字段都经它引用，
+未配置时首次调用会以 `Local request file is not configured` 显式报错。**所有环境变量
+（凭据、区域、请求注册表）变更都不热加载——修改后需重启宿主会话（MCP 客户端）重新拉起
+服务进程。**
 
 其中 `<仓库路径>` 为源码仓库检出目录的绝对路径（该目录下应能看到
 `server/mcp_huaweicloud_rds_supabase_mgr/`）。
@@ -438,7 +460,10 @@ uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000
 与默认，挂载已有实例为备选。随后将关键参数模块实时固化——三大必选模块与一个关键可选模块：
 
 - **Supabase 基本信息**：名称建议与命名规则、版本、部署模式与规格（全部可售规格
-  供选择或自定义，推荐通用型 2U4G），来自 `discover_supabase_create_basic_options`。
+  供选择或自定义；**推荐生产档**——通用型、内存 ≥8GB 的最小可售规格（如 2U8G），
+  2U4G 级规格不推荐、仅测试验证场景可用且生产环境不可用；`flavor_options.production`
+  为其结构化契约——具体规格码与 vCPU/内存、最低适配档性质、无生产档时如实告知，
+  必须向用户展示），来自 `discover_supabase_create_basic_options`。
 - **托管实例**：新建来源经 `discover_db_instance_for_create` 返回引擎版本、规格与
   磁盘类型的逐字段推荐——应用规格与实例规格分两次交互单独询问：实例规格按
   group_type 十大类分组展示全部可售规格，默认推荐与应用同规格；磁盘类型明确展示
@@ -477,7 +502,10 @@ URL/JSON 转义与人工抄录错误——预览时若含字母/数字/`-`/`_` �
 #### 新建实例场景（推荐，`create_supabase_with_new_instance`）
 
 1. 意图确认：托管来源取新建实例；是否大文件存储（强烈建议创建时当场定，事后可经
-   `update_supabase_storage` 补开对接）、是否公网访问、是否 HTTPS。
+   `update_supabase_storage` 补开对接）；公网访问安排三选一——创建等待期内提前购
+   EIP（应用就绪后立即绑定并同步 `api_external_url`，总时长最短）、创建完成后再
+   开通（场景四）、仅内网访问（不购 EIP，公网浏览器无法访问。公网浏览器访问必须
+   绑 EIP：购买可先于应用，绑定须应用就绪后）；是否 HTTPS。
 2. 编排基线（场景一）固化必选模块参数与 OBS 对接方案（若启用存储）；`az_code` 触发实时发现，无 VPC 时采纳
    默认推荐并按 `default_create` 建网。
 3. 组装本地请求文件：全部参数与敏感字段（应用密码、数据库密码、存储 AK/SK）
@@ -737,8 +765,7 @@ MCP 工具列表。
 - [工具契约](docs/TOOL_CONTRACTS.md)——输入输出与确认语义的权威定义
 - [恢复规则](docs/RECOVERY.md)、[核对契约](docs/RECONCILIATION.md)——异常分流与 Auth 计划核对
 - [本地秘密输入输出](docs/LOCAL_REQUESTS.md)——敏感请求引用机制
-- [SDK 模式](docs/SDK.md)、[迁移说明](docs/MIGRATION.md)
-- [docs/legacy/](docs/legacy/)——已归档的 Windows 离线交付流程
+- [SDK 模式](docs/SDK.md)
 
 
 ## 许可证

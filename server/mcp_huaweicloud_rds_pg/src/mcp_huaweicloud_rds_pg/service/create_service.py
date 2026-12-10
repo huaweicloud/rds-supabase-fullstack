@@ -202,10 +202,14 @@ class CreationService:
             "eip": {
                 "level": "user-only",
                 "when": "needs_public_access=true",
-                "source": ["reuse idle EIP (prefer_idle)",
-                           "create new (create_pg_eip)"],
-                "billing": ["traffic (pay per GB)",
-                            "bandwidth (pay per Mbps, size 1-2000)"],
+                "source": [
+                    "reuse idle EIP (prefer_idle)",
+                    "create new (create_pg_eip)",
+                ],
+                "billing": [
+                    "traffic (pay per GB)",
+                    "bandwidth (pay per Mbps, size 1-2000)",
+                ],
                 "note": "EIP billing starts at creation and continues until "
                 "release (idle EIPs still accrue a retention fee).",
             },

@@ -11,6 +11,84 @@ from mcp_huaweicloud_rds_supabase_mgr.service.instance_catalog import (
     NetworkDiscovery,
 )
 
+_EXPECTED_APP_FLAVOR_GROUPS = [
+    {
+        "group_type": "general",
+        "label": "通用型",
+        "specs": [
+            {
+                "spec_code": "rds.supabase.n1.large.2",
+                "vcpus": 2,
+                "ram": 4,
+                "instance_mode": None,
+                "availability_zones": ["cn-east-3a"],
+            },
+            {
+                "spec_code": "rds.supabase.n1.large.4",
+                "vcpus": 2,
+                "ram": 8,
+                "instance_mode": None,
+                "availability_zones": ["cn-east-3a"],
+            },
+        ],
+    }
+]
+
+_EXPECTED_FLAVOR_GROUPS = [
+    {
+        "group_type": "general",
+        "label": "通用型",
+        "specs": [
+            {
+                "spec_code": "rds.pg.n1.medium.2",
+                "vcpus": "2",
+                "ram": 4,
+                "instance_mode": "single",
+                "availability_zones": ["cn-east-3a"],
+            },
+            {
+                "spec_code": "rds.pg.n1.large.2",
+                "vcpus": "4",
+                "ram": 8,
+                "instance_mode": "single",
+                "availability_zones": ["cn-east-3b"],
+            },
+        ],
+    },
+    {
+        "group_type": "dedicated",
+        "label": "独享型（仅云盘SSD支持）",
+        "specs": [
+            {
+                "spec_code": "rds.pg.x1.large.4",
+                "vcpus": "4",
+                "ram": 16,
+                "instance_mode": "ha",
+                "availability_zones": ["cn-east-3a"],
+            }
+        ],
+    },
+    {
+        "group_type": "exotic",
+        "label": "exotic",
+        "specs": [
+            {
+                "spec_code": "rds.pg.ex.large.2",
+                "vcpus": "2",
+                "ram": 4,
+                "instance_mode": "single",
+                "availability_zones": ["cn-east-3a"],
+            }
+        ],
+    },
+]
+
+
+_AZ_STATUS = [
+    {"code": "cn-east-3a", "status": "normal"},
+    {"code": "cn-east-3b", "status": "sellout"},
+]
+
 
 class FakeKoocli:
     def __init__(self):
@@ -296,54 +374,7 @@ class InstanceCatalogTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(options["flavor_ref"]["recommended"], "rds.pg.n1.medium.2")
         self.assertEqual(
             options["flavor_ref"]["groups"],
-            [
-                {
-                    "group_type": "general",
-                    "label": "通用型",
-                    "specs": [
-                        {
-                            "spec_code": "rds.pg.n1.medium.2",
-                            "vcpus": "2",
-                            "ram": 4,
-                            "instance_mode": "single",
-                            "availability_zones": ["cn-east-3a"],
-                        },
-                        {
-                            "spec_code": "rds.pg.n1.large.2",
-                            "vcpus": "4",
-                            "ram": 8,
-                            "instance_mode": "single",
-                            "availability_zones": ["cn-east-3b"],
-                        },
-                    ],
-                },
-                {
-                    "group_type": "dedicated",
-                    "label": "独享型（仅云盘SSD支持）",
-                    "specs": [
-                        {
-                            "spec_code": "rds.pg.x1.large.4",
-                            "vcpus": "4",
-                            "ram": 16,
-                            "instance_mode": "ha",
-                            "availability_zones": ["cn-east-3a"],
-                        }
-                    ],
-                },
-                {
-                    "group_type": "exotic",
-                    "label": "exotic",
-                    "specs": [
-                        {
-                            "spec_code": "rds.pg.ex.large.2",
-                            "vcpus": "2",
-                            "ram": 4,
-                            "instance_mode": "single",
-                            "availability_zones": ["cn-east-3a"],
-                        }
-                    ],
-                },
-            ],
+            _EXPECTED_FLAVOR_GROUPS,
         )
         expanded = [
             spec["spec_code"]
@@ -1057,12 +1088,12 @@ class NetworkDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_detect_access_ip_fills_the_detected_option(self):
         ops, _ = self.make([{"vpcs": []}])
-        ops._detect_access_cidr = lambda: "1.2.3.4/32"
+        ops._detect_access_cidr = lambda: "10.2.3.4/32"
         result = await ops.discover_network_for_create("newly_instance", detect_access_ip=True)
         options = result["security_group_plan"]["application_group"]["ingress"][
             "source_cidr_options"
         ]
-        self.assertEqual(options[1]["source_cidr"], "1.2.3.4/32")
+        self.assertEqual(options[1]["source_cidr"], "10.2.3.4/32")
         self.assertIn("已探测", options[1]["note"])
 
     async def test_detect_failure_degrades_to_note(self):
@@ -1098,20 +1129,25 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
         return BasicOptionsDiscovery(ops), ops
 
     def flavor_page(self, specs, group_type="general"):
+        def sizing(spec):
+            # real catalog sizing: n1.large.4 is 2U8G (the production tier)
+            if str(spec).endswith("large.4"):
+                return 2, 8
+            if str(spec).endswith("medium.2"):
+                return 1, 2
+            return 2, 4
+
         return {
             "data": {
                 "flavors": [
                     {
                         "mode": "single",
                         "version": "1.0.0",
-                        "vcpus": 2,
-                        "ram": 4,
+                        "vcpus": sizing(spec)[0],
+                        "ram": sizing(spec)[1],
                         "group_type": group_type,
                         "spec_code": spec,
-                        "availability_zones": [
-                            {"code": "cn-east-3a", "status": "normal"},
-                            {"code": "cn-east-3b", "status": "sellout"},
-                        ],
+                        "availability_zones": _AZ_STATUS,
                     }
                     for spec in specs
                 ]
@@ -1130,35 +1166,22 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["basic_options"]["mode"]["values"], ["Single", "Ha"])
         self.assertEqual(result["basic_options"]["version"]["recommended"], "1.0.0")
         self.assertEqual(
-            result["basic_options"]["flavor_ref"]["recommended"], "rds.supabase.n1.large.2"
+            result["basic_options"]["flavor_ref"]["recommended"], "rds.supabase.n1.large.4"
         )
         self.assertEqual(
             result["basic_options"]["flavor_ref"]["groups"],
-            [
-                {
-                    "group_type": "general",
-                    "label": "通用型",
-                    "specs": [
-                        {
-                            "spec_code": "rds.supabase.n1.large.2",
-                            "vcpus": 2,
-                            "ram": 4,
-                            "instance_mode": None,
-                            "availability_zones": ["cn-east-3a"],
-                        },
-                        {
-                            "spec_code": "rds.supabase.n1.large.4",
-                            "vcpus": 2,
-                            "ram": 4,
-                            "instance_mode": None,
-                            "availability_zones": ["cn-east-3a"],
-                        },
-                    ],
-                }
-            ],
+            _EXPECTED_APP_FLAVOR_GROUPS,
         )
         self.assertIn("分开单独询问", result["basic_options"]["flavor_ref"]["note"])
         self.assertIn("全部可售规格", result["basic_options"]["flavor_ref"]["note"])
+        flavor = result["basic_options"]["flavor_ref"]
+        self.assertEqual(flavor["production_hint"], "rds.supabase.n1.large.4")
+        production = flavor["production"]
+        self.assertEqual(production["spec_code"], "rds.supabase.n1.large.4")
+        self.assertEqual(production["ram"], 8)
+        self.assertIn("生产推荐档", flavor["note"])
+        self.assertIn("不推荐", flavor["note"])
+        self.assertIn("不能用于生产环境", flavor["note"])
         self.assertEqual(
             fake.calls,
             [
@@ -1176,6 +1199,12 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(password["login_user"], "supabase")
         self.assertTrue(any("8~32" in r for r in password["requirements"]))
         self.assertTrue(any("三种" in r for r in password["requirements"]))
+        storage = result["basic_options"]["storage_component"]
+        self.assertEqual(storage["values"], [{"enabled": False}, {"enabled": True}])
+        self.assertEqual(storage["default"], {"enabled": False})
+        self.assertNotIn("recommended", storage)
+        self.assertIn("图片/视频/附件", storage["decision_rule"])
+        self.assertIn("回退", storage["note"])
         self.assertEqual(result["probe_status"]["existing_application_names"], "ok")
         strategy = result["security_group_strategy"]
         self.assertFalse(strategy["determined"])
@@ -1184,6 +1213,40 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(strategy["application_group"]["ingress"]["port"], 8443)
         self.assertEqual(strategy["application_group"]["egress"]["port"], 5432)
         self.assertIn("新建实例场景", strategy["database_group"]["strategy"])
+
+    async def test_flavor_ref_carries_structured_production_tier(self):
+        ops, _ = self.make(
+            [
+                self.flavor_page(["rds.supabase.n1.large.2", "rds.supabase.n1.large.4"]),
+                self.flavor_page([]),
+            ]
+        )
+        result = await ops.discover("cn-east-3a")
+        flavor = result["basic_options"]["flavor_ref"]
+        self.assertEqual(flavor["recommended"], "rds.supabase.n1.large.4")
+        self.assertEqual(flavor["production_hint"], "rds.supabase.n1.large.4")
+        production = flavor["production"]
+        self.assertEqual(production["spec_code"], "rds.supabase.n1.large.4")
+        self.assertEqual(production["vcpus"], 2)
+        self.assertEqual(production["ram"], 8)
+        self.assertIn("最低适配档", production["tier_rule"])
+        self.assertIn("不推荐", production["disclosure"])
+        self.assertIn("生产推荐档", flavor["note"])
+        self.assertIn("不能用于生产环境", flavor["note"])
+
+    async def test_no_production_tier_means_no_recommendation(self):
+        ops, _ = self.make(
+            [
+                self.flavor_page(["rds.supabase.n1.large.2"]),
+                self.flavor_page([]),
+            ]
+        )
+        result = await ops.discover("cn-east-3a")
+        flavor = result["basic_options"]["flavor_ref"]
+        self.assertIsNone(flavor["recommended"])
+        self.assertIsNone(flavor["production_hint"])
+        self.assertIsNone(flavor["production"]["spec_code"])
+        self.assertIn("暂无生产档", flavor["production"]["when_null"])
 
     async def test_ha_probe_rejection_means_single_only(self):
         from huaweicloud_mcp_core.errors import McpToolError as Err
@@ -1201,6 +1264,7 @@ class BasicOptionsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_az_sale_filter(self):
         page = self.flavor_page(["rds.supabase.a"])
+        page["data"]["flavors"][0]["ram"] = 8
         page["data"]["flavors"][0]["availability_zones"] = [
             {"code": "cn-east-3a", "status": "sellout"},
             {"code": "cn-east-3b", "status": "normal"},

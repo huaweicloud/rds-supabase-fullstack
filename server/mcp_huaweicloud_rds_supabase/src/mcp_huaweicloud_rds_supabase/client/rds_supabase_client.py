@@ -30,7 +30,6 @@ class RdsSupabaseClient:
     ) -> None:
         self._settings = settings
         self._http = http_client
-        self.rpc_function_exists = False
 
     _shared_client: "RdsSupabaseClient | None" = None
 
@@ -70,7 +69,7 @@ class RdsSupabaseClient:
         if resp.status_code != 200:
             try:
                 body: dict[str, Any] = resp.json()
-            except Exception:
+            except ValueError:
                 body = {}
             return {
                 "error": {
@@ -82,7 +81,7 @@ class RdsSupabaseClient:
             }
         try:
             data: Any = resp.json()
-        except Exception:
+        except ValueError:
             data = None
         if isinstance(data, list):
             return data
@@ -98,16 +97,6 @@ class RdsSupabaseClient:
 
     async def execute_sql_via_rpc(self, query: str, read_only: bool = False) -> SqlExecutionResult:
         """Execute SQL through the anon-key RPC channel."""
-        if not self.rpc_function_exists:
-            logger.error("Attempted to call executeSqlViaRpc, but RPC function is not available.")
-            return {
-                "error": {
-                    "message": (
-                        "execute_sql RPC function not found or client not properly initialized."
-                    ),
-                    "code": "MCP_CLIENT_ERROR",
-                }
-            }
         logger.info("Executing via RPC (readOnly: %s): %s...", read_only, query[:100])
         return await self._rpc_call(
             self._settings.anon_key,
@@ -126,18 +115,6 @@ class RdsSupabaseClient:
                         "Service role key not configured. Cannot execute privileged SQL via RPC."
                     ),
                     "code": "MCP_CONFIG_ERROR",
-                }
-            }
-        if not self.rpc_function_exists:
-            logger.error(
-                "Attempted to call executeSqlViaServiceRoleRpc, but RPC function is not available."
-            )
-            return {
-                "error": {
-                    "message": (
-                        "execute_sql RPC function not found or client not properly initialized."
-                    ),
-                    "code": "MCP_CLIENT_ERROR",
                 }
             }
         logger.info(
@@ -168,42 +145,6 @@ class RdsSupabaseClient:
             }
         }
 
-    # ----------------------------------------------------------------- probe
-
-    async def check_and_create_rpc_function(self) -> None:
-        """Probe execute_sql and deploy the hardened DDL when possible."""
-        key = self._settings.service_role_key or self._settings.anon_key
-        if not self._settings.service_role_key:
-            logger.warning(
-                "Checking execute_sql with anon key - this will fail if function exists "
-                "but is restricted to service_role."
-            )
-        try:
-            resp = await self._post_rpc(key, {"query": "SELECT 1"})
-        except Exception as exc:
-            self.rpc_function_exists = False
-            raise RuntimeError(f"Exception during RPC function check/creation: {exc}") from exc
-        if resp.status_code == 200:
-            logger.info("'public.execute_sql' function found.")
-            self.rpc_function_exists = True
-            return
-        try:
-            body: dict[str, Any] = resp.json()
-        except Exception:
-            body = {}
-        code = body.get("code")
-        if code not in ("42883", "PGRST202"):
-            logger.error("Unexpected error checking for 'public.execute_sql' function: %s", body)
-            self.rpc_function_exists = False
-            raise RuntimeError(f"Error checking for execute_sql function: {body.get('message')}")
-        logger.warning(
-            "'public.execute_sql' function not found (Code: %s). Direct database "
-            "connections are not supported; deploy sql/mcp-execute-sql.sql via the "
-            "management console to enable the SQL channel.",
-            code,
-        )
-        self.rpc_function_exists = False
-
     # ------------------------------------------------------------- auth admin
 
     async def _admin_request(
@@ -220,7 +161,10 @@ class RdsSupabaseClient:
         reported as status 0 with the error text in body["msg"].
         """
         key = self._settings.service_role_key
-        assert key is not None  # guarded by the service precheck
+        if key is None:
+            raise ValueError(
+                "service role key required: guard the call with the service precheck first"
+            )
         url = f"{self._settings.url}{path}"
         headers = {
             "apikey": key,
@@ -288,9 +232,6 @@ class RdsSupabaseClient:
 
     def get_service_role_key(self) -> str | None:
         return self._settings.service_role_key
-
-    def get_jwt_secret(self) -> str | None:
-        return self._settings.jwt_secret
 
     def is_service_role_available(self) -> bool:
         return bool(self._settings.service_role_key)

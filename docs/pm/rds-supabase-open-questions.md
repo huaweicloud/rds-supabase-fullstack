@@ -1,4 +1,4 @@
-# 迁移说明：本文件原位于技能 references/ 目录，属项目管理材料，2026-11-12 随技能 v0.5.0 重构迁至 docs/pm/。技能执行材料见 skills/huaweicloud-supabase/rds-supabase-mgr-mcp/。
+# 迁移说明：本文件原位于技能 references/ 目录，属项目管理材料，2026-11-12 随技能 v0.5.0 重构迁至 docs/pm/。技能执行材料见 skills/huaweicloud-supabase/huawei-cloud-rds-supabase-mgr/。
 
 # Supabase 待确认项（独立跟踪）
 

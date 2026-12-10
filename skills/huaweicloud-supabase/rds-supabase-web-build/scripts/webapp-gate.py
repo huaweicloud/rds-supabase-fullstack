@@ -396,7 +396,7 @@ def rule_stems():
     """Known best-practices rule file stems (sibling skill); None when unavailable."""
     override = os.getenv("WEBAPP_GATE_RULES_DIR")
     root = Path(override) if override else \
-        Path(__file__).resolve().parent.parent / "rds-supabase-postgres-best-practices" / "references"
+        Path(__file__).resolve().parent.parent / "huawei-cloud-rds-supabase-best-practices" / "references"
     if not root.is_dir():
         return None
     return sorted({p.stem for p in root.glob("*.md") if not p.name.startswith("_")})

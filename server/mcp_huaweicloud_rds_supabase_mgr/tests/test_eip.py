@@ -52,14 +52,14 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
         self.koocli.push(
             {
                 "publicips": [
-                    {"id": "e1", "status": "FREE", "public_ip_address": "1.2.3.4", "alias": "old"},
+                    {"id": "e1", "status": "FREE", "public_ip_address": "10.2.3.4", "alias": "old"},
                     {
                         "id": "e2",
                         "status": "ACTIVE",
-                        "public_ip_address": "5.6.7.8",
+                        "public_ip_address": "10.6.7.8",
                         "alias": "busy",
                     },
-                    {"id": "e3", "public_ip_address": "7.7.7.7"},
+                    {"id": "e3", "public_ip_address": "10.7.7.7"},
                     {"id": "e4", "associate_instance_id": "port-1"},
                 ]
             }
@@ -70,7 +70,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
             result["idle_eips"][0],
             {
                 "id": "e1",
-                "public_ip_address": "1.2.3.4",
+                "public_ip_address": "10.2.3.4",
                 "alias": "old",
                 "status": "FREE",
                 "bandwidth_size_mbps": None,
@@ -208,7 +208,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
                 "publicip": {
                     "id": "e-9",
                     "status": "ACTIVE",
-                    "public_ip_address": "9.9.9.9",
+                    "public_ip_address": "10.9.9.9",
                     "bandwidth": {"size": 300, "share_type": "PER", "charge_mode": "bandwidth"},
                 }
             }
@@ -258,7 +258,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "created")
         self.assertEqual(result["tag"], "USAGE_FOR=" + TAG_VALUE)
         self.assertEqual(result["eip"]["id"], "e-9")
-        self.assertEqual(result["eip"]["public_ip_address"], "9.9.9.9")
+        self.assertEqual(result["eip"]["public_ip_address"], "10.9.9.9")
         self.assertEqual(result["eip"]["bandwidth_size_mbps"], 300)
         self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "accepted")
 
@@ -312,7 +312,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.koocli.calls, [])
         self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "prepared")
         self.koocli.push({"publicips": []})
-        self.koocli.push({"publicip": {"id": "e-5", "public_ip_address": "5.5.5.5"}})
+        self.koocli.push({"publicip": {"id": "e-5", "public_ip_address": "10.5.5.5"}})
         self.koocli.push({})
         await self.service.ensure_publicip(
             prefer_idle=False,
@@ -365,7 +365,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
                         "id": "old-1",
                         "alias": "supabase-app-eip",
                         "status": "BINDING",
-                        "public_ip_address": "1.1.1.1",
+                        "public_ip_address": "10.1.1.1",
                         "bandwidth": {"size": 5, "charge_mode": "traffic", "share_type": "PER"},
                     }
                 ]
@@ -379,14 +379,14 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
                         "id": "old-1",
                         "alias": "supabase-app-eip",
                         "status": "BINDING",
-                        "public_ip_address": "1.1.1.1",
+                        "public_ip_address": "10.1.1.1",
                         "bandwidth": {"size": 5, "charge_mode": "traffic", "share_type": "PER"},
                     },
                     {
                         "id": "e-new",
                         "alias": "supabase-app-eip",
                         "status": "DOWN",
-                        "public_ip_address": "4.4.4.4",
+                        "public_ip_address": "10.4.4.4",
                         "publicip": {"type": "5_bgp"},
                         "bandwidth": {"size": 5, "charge_mode": "traffic", "share_type": "PER"},
                     },
@@ -403,7 +403,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(result["mode"], "created")
         self.assertEqual(result["eip"]["id"], "e-new")
-        self.assertEqual(result["eip"]["public_ip_address"], "4.4.4.4")
+        self.assertEqual(result["eip"]["public_ip_address"], "10.4.4.4")
         self.assertTrue(result["reconciliation"]["verified"])
         self.assertEqual(
             self.koocli.calls[-1][1], "BatchCreatePublicipTags"
@@ -424,7 +424,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
                         "id": "e-p",
                         "alias": "supabase-app-eip",
                         "status": "DOWN",
-                        "public_ip_address": "5.5.5.5",
+                        "public_ip_address": "10.5.5.5",
                         "bandwidth": {"size": 50, "charge_mode": "bandwidth", "share_type": "PER"},
                     }
                 ]
@@ -526,7 +526,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
             prefer_idle=False, billing_method="bandwidth", bandwidth_size_mbps=300
         )
         self.koocli.push({"publicips": []})
-        self.koocli.push({"publicip": {"id": "e-7", "public_ip_address": "7.7.7.7"}})
+        self.koocli.push({"publicip": {"id": "e-7", "public_ip_address": "10.7.7.7"}})
         self.koocli.push(McpToolError("MCP_CLI_ERROR", "tag failed"))
         result = await self.service.ensure_publicip(
             prefer_idle=False,
@@ -544,25 +544,25 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
         view = EipService._view(
             {
                 "id": "p1",
-                "publicip_address": "2.2.2.2",
+                "publicip_address": "10.2.2.2",
                 "bandwidth_size": 50,
                 "bandwidth_share_type": "PER",
                 "charge_mode": "bandwidth",
                 "type": "5_bgp",
             }
         )
-        self.assertEqual(view["public_ip_address"], "2.2.2.2")
+        self.assertEqual(view["public_ip_address"], "10.2.2.2")
         self.assertEqual(view["bandwidth_size_mbps"], 50)
         self.assertEqual(view["charge_mode"], "bandwidth")
         self.assertEqual(view["publicip_type"], "5_bgp")
         self.assertEqual(view["share_type"], "PER")
         view = EipService._view(
             {
-                "publicip": {"type": "5_bgp", "ip_address": "1.1.1.1", "alias": "a"},
+                "publicip": {"type": "5_bgp", "ip_address": "10.1.1.1", "alias": "a"},
                 "bandwidth": {"size": 10, "share_type": "PER", "charge_mode": "traffic"},
             }
         )
-        self.assertEqual(view["public_ip_address"], "1.1.1.1")
+        self.assertEqual(view["public_ip_address"], "10.1.1.1")
         self.assertEqual(view["bandwidth_size_mbps"], 10)
         self.assertEqual(view["charge_mode"], "traffic")
         self.assertEqual(view["publicip_type"], "5_bgp")

@@ -149,64 +149,7 @@ async def lifecycle(service, application_id, action, confirm=False, plan_id=None
     target, instance_id = await _resolve_managed(service, application_id)
     row = await _probe_instance(service, instance_id)
     status = row.get("instance_status")
-    frozen = row.get("frozen") is True
-    if action in ("stop", "restart") and row.get("current_actions"):
-        raise McpToolError(
-            "MCP_GUARDRAIL_BLOCKED",
-            "实例有进行中操作，须等待其完成后再执行生命周期操作",
-            hint="用 show_operation_job_status 查询进行中任务，终态后重新 preview。",
-        )
-    if action == "stop":
-        if status == "shutdown":
-            raise McpToolError(
-                "MCP_GUARDRAIL_BLOCKED",
-                "实例已在停止状态，无需停止",
-                hint="如需开启请使用 start_supabase_managed_instance。",
-            )
-        if status != "normal":
-            raise McpToolError(
-                "MCP_GUARDRAIL_BLOCKED",
-                "仅运行中（normal）的实例可停止；创建、重启、扩容、变更规格、恢复、修改端口等状态不能停止",
-                hint="先用 show_supabase_managed_instance 回查实例状态，确认后再操作。",
-            )
-    elif action == "start":
-        if frozen:
-            raise McpToolError(
-                "MCP_GUARDRAIL_BLOCKED",
-                "实例处于冻结状态，不能开启",
-                hint="解除冻结后再执行开启操作。",
-            )
-        if status == "normal":
-            raise McpToolError(
-                "MCP_GUARDRAIL_BLOCKED",
-                "实例已在运行，无需开启",
-                hint="开启仅适用于已停止（shutdown）的实例。",
-            )
-        if status != "shutdown":
-            raise McpToolError(
-                "MCP_GUARDRAIL_BLOCKED",
-                "仅已停止（shutdown）的实例可开启",
-                hint="先用 show_supabase_managed_instance 回查实例状态，确认后再操作。",
-            )
-    else:
-        if frozen:
-            raise McpToolError(
-                "MCP_GUARDRAIL_BLOCKED",
-                "实例处于冻结状态，不能重启",
-                hint="解除冻结后再执行重启操作。",
-            )
-        if status == "shutdown":
-            raise McpToolError(
-                "MCP_GUARDRAIL_BLOCKED",
-                "仅运行中（normal）的实例可重启，已停止的实例须先启动",
-                hint="先启动：使用 start_supabase_managed_instance 开启实例后再重启。",
-            )
-        if status != "normal":
-            raise McpToolError(
-                "MCP_GUARDRAIL_BLOCKED",
-                "仅运行中（normal）的实例可重启",
-                hint="先用 show_supabase_managed_instance 回查实例状态，确认后再操作。",
-            )
+    _guard_lifecycle_action(action, row)
     path, body = _action_request(action, instance_id)
     warnings = _INSTANCE_LIFECYCLE_WARNINGS[action]
     digest = service.intent_digest("POST", path, body)
@@ -270,3 +213,65 @@ async def lifecycle(service, application_id, action, confirm=False, plan_id=None
     except BaseException:
         service.plans.finish(plan_id, "unknown")
         raise unknown from None
+
+
+def _guard_lifecycle_action(action, row):
+    status = row.get("instance_status")
+    frozen = row.get("frozen") is True
+    if action in ("stop", "restart") and row.get("current_actions"):
+        raise McpToolError(
+            "MCP_GUARDRAIL_BLOCKED",
+            "实例有进行中操作，须等待其完成后再执行生命周期操作",
+            hint="用 show_operation_job_status 查询进行中任务，终态后重新 preview。",
+        )
+    if action == "stop":
+        if status == "shutdown":
+            raise McpToolError(
+                "MCP_GUARDRAIL_BLOCKED",
+                "实例已在停止状态，无需停止",
+                hint="如需开启请使用 start_supabase_managed_instance。",
+            )
+        if status != "normal":
+            raise McpToolError(
+                "MCP_GUARDRAIL_BLOCKED",
+                "仅运行中（normal）的实例可停止；创建、重启、扩容、变更规格、恢复、修改端口等状态不能停止",
+                hint="先用 show_supabase_managed_instance 回查实例状态，确认后再操作。",
+            )
+    elif action == "start":
+        if frozen:
+            raise McpToolError(
+                "MCP_GUARDRAIL_BLOCKED",
+                "实例处于冻结状态，不能开启",
+                hint="解除冻结后再执行开启操作。",
+            )
+        if status == "normal":
+            raise McpToolError(
+                "MCP_GUARDRAIL_BLOCKED",
+                "实例已在运行，无需开启",
+                hint="开启仅适用于已停止（shutdown）的实例。",
+            )
+        if status != "shutdown":
+            raise McpToolError(
+                "MCP_GUARDRAIL_BLOCKED",
+                "仅已停止（shutdown）的实例可开启",
+                hint="先用 show_supabase_managed_instance 回查实例状态，确认后再操作。",
+            )
+    else:
+        if frozen:
+            raise McpToolError(
+                "MCP_GUARDRAIL_BLOCKED",
+                "实例处于冻结状态，不能重启",
+                hint="解除冻结后再执行重启操作。",
+            )
+        if status == "shutdown":
+            raise McpToolError(
+                "MCP_GUARDRAIL_BLOCKED",
+                "仅运行中（normal）的实例可重启，已停止的实例须先启动",
+                hint="先启动：使用 start_supabase_managed_instance 开启实例后再重启。",
+            )
+        if status != "normal":
+            raise McpToolError(
+                "MCP_GUARDRAIL_BLOCKED",
+                "仅运行中（normal）的实例可重启",
+                hint="先用 show_supabase_managed_instance 回查实例状态，确认后再操作。",
+            )

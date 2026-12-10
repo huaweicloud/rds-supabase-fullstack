@@ -550,9 +550,7 @@ class NetworkService:
                         "cidr": s.get("cidr"),
                         "availability_zone": s.get("availability_zone"),
                         "gateway_ip": s.get("gateway_ip"),
-                        "available_ip_address_count": s.get(
-                            "available_ip_address_count"
-                        ),
+                        "available_ip_address_count": s.get("available_ip_address_count"),
                     }
                 )
         return views
@@ -632,7 +630,7 @@ class NetworkService:
                 raise McpToolError(
                     "MCP_INVALID_ARGS",
                     f"Invalid source IP: {value}",
-                    hint="Provide a device IP (e.g. 1.2.3.4), a bounded CIDR "
+                    hint="Provide a device IP (e.g. 10.2.3.4), a bounded CIDR "
                     "(10.0.0.0/24), or 'open' for 0.0.0.0/0.",
                 ) from exc
             return f"{value}/32"

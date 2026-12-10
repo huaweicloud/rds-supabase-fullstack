@@ -5,6 +5,56 @@ import unittest
 
 from mcp_huaweicloud_rds_supabase_mgr import visual
 
+_HA_SPECS = [
+    {
+        "spec_code": "rds.pg.x1.2xlarge.4.ha",
+        "vcpus": 8,
+        "ram": 32,
+        "instance_mode": "ha",
+        "availability_zones": ["cn-east-3a", "cn-east-3b"],
+    }
+]
+
+
+_GENERAL_SPECS = [
+    {
+        "spec_code": "rds.pg.n1.medium.2",
+        "vcpus": 2,
+        "ram": 4,
+        "instance_mode": "single",
+        "availability_zones": ["cn-east-3a"],
+    },
+    {
+        "spec_code": "rds.pg.n1.large.2",
+        "vcpus": 4,
+        "ram": 8,
+        "instance_mode": "single",
+        "availability_zones": ["cn-east-3a"],
+    },
+]
+
+_CLOUDSSD_GROUP_TYPES = [
+    "general",
+    "normal2",
+    "dedicated",
+    "dedicatenormal",
+    "armFlavors",
+    "armlocalssd",
+    "normallocalssd",
+    "bigmem",
+]
+
+_SECURITY_GROUP_PLAN = {
+    "database_group": {
+        "name": "supabase-db-sg",
+        "ingress": {
+            "protocol": "tcp",
+            "port": 5432,
+            "source_cidr": "192.168.0.0/24",
+        },
+    }
+}
+
 
 def basic_options_fixture():
     return {
@@ -37,7 +87,8 @@ def basic_options_fixture():
             },
             "storage_component": {
                 "values": [{"enabled": False}, {"enabled": True}],
-                "recommended": {"enabled": False},
+                "default": {"enabled": False},
+                "decision_rule": "有图片/视频/附件等文件上传需求 → enabled:true；无 → enabled:false",
                 "note": "OBS 存储对接",
             },
         },
@@ -187,35 +238,12 @@ def flavor_groups_fixture():
                     {
                         "group_type": "general",
                         "label": "通用型",
-                        "specs": [
-                            {
-                                "spec_code": "rds.pg.n1.medium.2",
-                                "vcpus": 2,
-                                "ram": 4,
-                                "instance_mode": "single",
-                                "availability_zones": ["cn-east-3a"],
-                            },
-                            {
-                                "spec_code": "rds.pg.n1.large.2",
-                                "vcpus": 4,
-                                "ram": 8,
-                                "instance_mode": "single",
-                                "availability_zones": ["cn-east-3a"],
-                            },
-                        ],
+                        "specs": _GENERAL_SPECS,
                     },
                     {
                         "group_type": "rapid",
                         "label": "独享型（仅极速型SSD支持）",
-                        "specs": [
-                            {
-                                "spec_code": "rds.pg.x1.2xlarge.4.ha",
-                                "vcpus": 8,
-                                "ram": 32,
-                                "instance_mode": "ha",
-                                "availability_zones": ["cn-east-3a", "cn-east-3b"],
-                            }
-                        ],
+                        "specs": _HA_SPECS,
                     },
                 ],
             },
@@ -234,16 +262,7 @@ def flavor_groups_fixture():
                         "value": "CLOUDSSD",
                         "label": "SSD云盘",
                         "note": "仅支持通用型和独享型规格实例",
-                        "compatible_group_types": [
-                            "general",
-                            "normal2",
-                            "dedicated",
-                            "dedicatenormal",
-                            "armFlavors",
-                            "armlocalssd",
-                            "normallocalssd",
-                            "bigmem",
-                        ],
+                        "compatible_group_types": _CLOUDSSD_GROUP_TYPES,
                     },
                     {
                         "value": "ULTRAHIGH",
@@ -288,7 +307,7 @@ def network_newly_fixture():
                     "purpose": "应用服务入口——不放通无法登录",
                     "source_cidr_options": [
                         {"key": "open", "source_cidr": "0.0.0.0/0"},
-                        {"key": "detected", "source_cidr": "1.2.3.4/32"},
+                        {"key": "detected", "source_cidr": "10.2.3.4/32"},
                         {"key": "custom", "source_cidr": None},
                     ],
                 },
@@ -418,16 +437,7 @@ def arrangement_fixture():
                     "subnet_cidr": "192.168.0.0/24",
                     "availability_zone": "cn-east-3a",
                 },
-                "security_group_plan": {
-                    "database_group": {
-                        "name": "supabase-db-sg",
-                        "ingress": {
-                            "protocol": "tcp",
-                            "port": 5432,
-                            "source_cidr": "192.168.0.0/24",
-                        },
-                    }
-                },
+                "security_group_plan": _SECURITY_GROUP_PLAN,
             },
         },
         "eip_baseline": {
@@ -477,7 +487,7 @@ def arrangement_fixture():
 def arrangement_flavor_match_fixture():
     result = arrangement_fixture()
     result["step_modules"]["supabase_basics"]["flavor_interaction"] = (
-        "应用规格与实例规格分开单独询问；应用规格从全部可售规格中选择或自定义，推荐通用型 2U4G"
+        "应用规格与实例规格分开单独询问；应用规格从全部可售规格中选择或自定义，推荐生产档（通用型 ≥8GB 最小可售，如 2U8G），2U4G 级不推荐（仅测试验证场景可用）"
     )
     instance = result["step_modules"]["managed_instance"]
     instance["baseline"]["flavor_match"] = {
@@ -589,6 +599,9 @@ class RenderBasicOptionsTests(unittest.TestCase):
         self.assertIn("登录用户 supabase", out)
         self.assertIn("长度 4-64 个字符；必须以字母或中文开头", out)
         self.assertIn("false", out)
+        self.assertIn("推荐/默认", out)
+        self.assertIn("false（默认）", out)
+        self.assertIn("文件上传需求", out)
         self.assertIn("【安全组推荐策略】", out)
         self.assertIn("8443", out)
         self.assertIn("应用服务入口", out)
@@ -725,7 +738,7 @@ class RenderNetworkTests(unittest.TestCase):
         self.assertIn("vpc-1", out)
         self.assertIn("250", out)
         self.assertIn("【安全组规格（仅规格，不创建资源）】", out)
-        self.assertIn("open:0.0.0.0/0 / detected:1.2.3.4/32 / custom:None", out)
+        self.assertIn("open:0.0.0.0/0 / detected:10.2.3.4/32 / custom:None", out)
         self.assertIn("应用服务入口——不放通无法登录", out)
         self.assertIn("数据库组", out)
         self.assertIn("【前提】", out)
@@ -897,7 +910,7 @@ class RenderEipTests(unittest.TestCase):
                 "idle_eips": [
                     {
                         "id": "e1",
-                        "public_ip_address": "1.2.3.4",
+                        "public_ip_address": "10.2.3.4",
                         "alias": "a1",
                         "status": "idle",
                         "bandwidth_size_mbps": 300,
@@ -907,7 +920,7 @@ class RenderEipTests(unittest.TestCase):
             }
         )
         self.assertIn("【空闲 EIP（选定其一可直接绑定，不新建）】", out)
-        self.assertIn("1.2.3.4", out)
+        self.assertIn("10.2.3.4", out)
         self.assertIn("300", out)
         self.assertIn("postPaid", out)
 
@@ -915,7 +928,7 @@ class RenderEipTests(unittest.TestCase):
         out = visual.render_eip(
             {
                 "id": "e2",
-                "public_ip_address": "5.6.7.8",
+                "public_ip_address": "10.6.7.8",
                 "alias": "a2",
                 "status": "bind",
                 "bandwidth_size_mbps": 300,
@@ -933,7 +946,7 @@ class RenderEipTests(unittest.TestCase):
             }
         )
         self.assertIn("【弹性 EIP】", out)
-        self.assertIn("5.6.7.8", out)
+        self.assertIn("10.6.7.8", out)
         self.assertIn("5_bgp", out)
         self.assertIn("计费模式", out)
         self.assertIn("按需计费（固定，不支持包周期）", out)
@@ -1122,7 +1135,8 @@ def arrangement_ssl_public_fixture():
     }
     result["step_modules"]["public_access"] = {
         "status": "planned",
-        "applies_when": "公网访问（needs_public_access；建议默认启用）",
+        "applies_when": "公网访问已确认启用（needs_public_access=true）",
+        "timing": "绑定须应用就绪后；EIP 购买可先于应用——创建等待期内先 create_supabase_eip、应用就绪后立即 bind_supabase_eip 并同步 api_external_url，总时长最短",
         "purchase_method": {
             "options": [
                 {"charge_mode": "postPaid", "name": "按需购买", "note": "随用随停，成本可控"},
@@ -1177,7 +1191,7 @@ def ssl_certificates_fixture():
                 {
                     "id": "scm-1002",
                     "name": "ip-cert",
-                    "domain": "123.60.101.251",
+                    "domain": "10.60.101.251",
                     "sans": [],
                     "type": "DV_SSL_CERT_BASIC",
                     "brand": "TRUSTASIA",
@@ -1208,7 +1222,7 @@ def ssl_purchase_preview_fixture():
         },
         "billing": {"tier": "免费档", "note": "DV_SSL_CERT_BASIC 免费，订阅即生效，无需支付订单"},
         "apply": {
-            "domain": "123.60.101.251",
+            "domain": "10.60.101.251",
             "domain_method": "File",
             "auto_dns_auth": False,
             "applicant": {"name": "张三", "email": "zhang@example.com", "phone": "13800000000"},
@@ -1300,6 +1314,23 @@ class RenderStorageTests(unittest.TestCase):
         self.assertIn("挂载", out)
         self.assertNotIn("【注意】", out)
 
+    def test_hint_request_schema_shape_renders(self):
+        # The hint mirrors the storage_component request schema
+        # (type/bucket_name/ak/sk) — rendering must read those keys.
+        result = storage_created_fixture()
+        result["storage_component_hint"] = {
+            "enabled": True,
+            "type": "obs",
+            "bucket_name": "supabase-storage-1115",
+            "ak": "经本地请求文件提供",
+            "sk": "经本地请求文件提供",
+        }
+        out = visual.render_storage(result)
+        self.assertIn("supabase-storage-1115", out)
+        self.assertIn("经本地请求文件提供", out)
+        self.assertIn("挂载", out)
+        self.assertNotIn("ak_sk", out)
+
     def test_confirmation_required(self):
         out = visual.render_storage(storage_pending_fixture())
         self.assertIn("【新桶参数规格】", out)
@@ -1367,6 +1398,8 @@ class RenderArrangementSslPublicTests(unittest.TestCase):
         self.assertIn("按需购买", out)
         self.assertIn("300M", out)
         self.assertIn("bind_supabase_eip", out)
+        self.assertIn("时序", out)
+        self.assertIn("创建等待期", out)
         self.assertIn("update_supabase_auth_config 同步 api_externa", out)
         self.assertNotIn("【EIP 购买基线】", out)
         self.assertIn("【模块三：网络控制】", out)
@@ -1425,7 +1458,7 @@ class RenderSslCertificatesTests(unittest.TestCase):
         self.assertIn("scm-1001", out)
         self.assertIn("wildcard-example", out)
         self.assertIn("*.example.com（另含 SAN 2 个）", out)
-        self.assertIn("123.60.101.251", out)
+        self.assertIn("10.60.101.251", out)
         self.assertIn("DV_SSL_CERT_BASIC", out)
         self.assertIn("GEOTRUST", out)
         self.assertIn("TRUSTASIA", out)

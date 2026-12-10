@@ -27,9 +27,7 @@ interception (`HUAWEICLOUD_MCP_READ_ONLY`, off by default) for their own
 security scenarios.
 Discovery and arrangement results carry chart-rendered output (visual) for
 direct inspection. This server covers the control plane only and performs
-no SQL or data operations; the data plane is a separate service,
-`server/mcp_huaweicloud_rds_supabase`, delivered separately — neither substitutes
-for the other.
+no SQL or data operations.
 
 
 ## Category
@@ -277,6 +275,18 @@ environment, never as tool parameters.
 | `MCP_SERVER_PORT` | no | streamable-http port | `8000` |
 | `MCP_SERVER_HOST` | no | streamable-http bind address | `0.0.0.0` |
 
+**Configuration levels and credential placement**: binding information
+(region / project / service endpoint) follows the MCP registration level —
+project-level registration lives in the project-root `opencode.json`,
+user-level in the user configuration directory, and project-level overrides
+user-level. Credentials themselves (AK/SK and the like) do not belong in a
+project-level configuration file: project-root configs usually sit inside a
+git repository and plaintext spreads with every commit; if you must inline
+them, add the file to `.gitignore`. Keep the sensitive-request registry
+(REQUESTS_FILE) and delivered key files in a user-level directory (`0600`),
+decoupled from the configuration level — cloud resources are account-level
+assets that outlive projects and reinstalls.
+
 ### Safety guardrails
 
 Every write tool runs a preview/confirm two-phase flow: `confirm=false`
@@ -349,7 +359,8 @@ Trae / Gemini CLI / VS Code Copilot and most mainstream clients: top-level
       "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<region, required — see the credentials note above>"
+        "HUAWEICLOUD_REGION": "<region, required — see the credentials note above>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE": "<absolute path to the sensitive-request registry, e.g. ~/.rds-supabase-mgr-requests.json, 0600>"
       }
     }
   }
@@ -379,6 +390,13 @@ published, or for local debugging, run from a source checkout:
 
 `<repository path>` is the absolute path of the source checkout (it must contain
 `server/mcp_huaweicloud_rds_supabase_mgr/`).
+
+Registration templates should pre-provision `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE` (an operator-provisioned 0600 JSON
+file, see the environment table): sensitive fields of write operations (creation,
+password change, storage wiring) are referenced through it, and an unconfigured
+registry fails fast with `Local request file is not configured`. **No environment
+variable is hot-reloaded — restart the MCP client session after changing
+credentials, region or the requests registry.**
 
 **opencode variant** (`opencode.json`: top-level `mcp.servers`, `command` is an
 **array**, and the environment field is named `environment`):
@@ -530,8 +548,14 @@ then consolidates the key parameter modules live - three mandatory modules and
 one key optional module:
 
 - **Supabase basics**: name suggestion and naming rules, version, deployment
-  mode, and flavor (all saleable flavors selectable or custom, general 2U4G
-  recommended), from `discover_supabase_create_basic_options`.
+  mode, and flavor (all saleable flavors selectable or custom; **the
+  recommendation is the production tier** — the smallest sellable general-type
+  spec with at least 8 GB RAM, e.g. 2U8G — while 2U4G-class specs are not
+  recommended: test-verification only, unusable for production;
+  `flavor_options.production` is the structured contract — the spec code with
+  its vCPU/RAM sizing, the minimum-tier rule, and honest reporting when no
+  production-tier spec sells in the AZ — and it must be presented to the
+  user), from `discover_supabase_create_basic_options`.
 - **Managed instance**: the new-instance source returns per-field
   recommendations for engine version, flavor, and storage via
   `discover_db_instance_for_create` — the application flavor and the instance
@@ -593,8 +617,13 @@ identifier into the request before one successful submission.
 
 1. Confirm the intents: managed-instance source is a new instance; large-file
    storage or not (decide at creation time whenever possible; storage can be
-   integrated afterwards via `update_supabase_storage`), public access or
-   not, HTTPS or not.
+   integrated afterwards via `update_supabase_storage`); the public-access
+   arrangement, a three-way choice — buy the EIP during the creation wait and
+   bind the moment the application is ready (shortest total time), open
+   public access after creation, or internal-network only (no EIP; browser
+   access from the public internet requires a bound EIP: the purchase may
+   precede the application, binding requires a ready application); HTTPS or
+   not.
 2. Produce the arrangement baseline (Scenario 1); `az_code` triggers live
    discovery, and with no VPC the default recommendation applies with the
    network created per `default_create`.
@@ -970,8 +999,7 @@ must never be filed in public issues.
   Auth plan reconciliation
 - [Local secret I/O](docs/LOCAL_REQUESTS.md) — the sensitive-request
   reference mechanism
-- [SDK mode](docs/SDK.md), [migration notes](docs/MIGRATION.md)
-- [docs/legacy/](docs/legacy/) — archived offline Windows delivery process
+- [SDK mode](docs/SDK.md)
 
 
 ## License

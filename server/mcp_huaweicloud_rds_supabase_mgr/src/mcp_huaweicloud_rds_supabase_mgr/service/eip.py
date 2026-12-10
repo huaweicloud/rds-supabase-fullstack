@@ -141,45 +141,10 @@ class EipService:
         plan_id=None,
     ):
         """Return idle EIPs for reuse, preview the on-demand purchase, or execute it behind the plan ledger."""
-        # On-demand billing is fixed on this path: prepaid periods are not supported.
-        if billing_method not in (None, "bandwidth", "traffic"):
-            raise McpToolError(
-                "MCP_INVALID_ARGS",
-                "billing_method must be bandwidth (按带宽计费) or traffic (按流量计费)",
-            )
-        size_ceiling = (
-            300 if billing_method == "traffic" else 1000
-        )  # traffic-mode per-EIP peak cap (official rule)
-        if bandwidth_size_mbps is not None and (
-            type(bandwidth_size_mbps) is not int or not 5 <= bandwidth_size_mbps <= size_ceiling
-        ):
-            suffix = (
-                " (按流量计费单 EIP 带宽峰值上限 300Mbps，官方约束)"
-                if billing_method == "traffic"
-                else ""
-            )
-            raise McpToolError(
-                "MCP_INVALID_ARGS",
-                f"bandwidth_size_mbps must be an integer between 5 and {size_ceiling}{suffix}",
-            )
-        if name is not None and (not isinstance(name, str) or len(name) > 64):
-            raise McpToolError("MCP_INVALID_ARGS", "name must be a string of at most 64 characters")
-        idle_inventory = None
-        if prefer_idle:
-            idle = await self.list_idle_publicips()
-            if idle["data"]:
-                return {
-                    "mode": "idle_selection",
-                    "idle_eips": idle["data"],
-                    "note": "存在空闲 EIP：请展示给用户选定其一，直接用于 bind_supabase_eip，无需新建",
-                }
-            # Empty inventory is stated explicitly so the user can tell
-            # "checked and none idle" apart from "never checked".
-            idle_inventory = {
-                "checked": True,
-                "idle_count": 0,
-                "note": "已盘点：当前无未绑定（FREE）EIP，确认后将按上述规格新建",
-            }
+        self._validate_publicip_args(billing_method, bandwidth_size_mbps, name)
+        early, idle_inventory = await self._idle_selection(prefer_idle)
+        if early is not None:
+            return early
         # The new-purchase branch only: billing method and bandwidth size are user decisions with no defaults.
         if billing_method is None:
             raise McpToolError(
@@ -210,47 +175,132 @@ class EipService:
             },
         )
         if not confirm:
-            method_note = {
-                "bandwidth": "按带宽计费——带宽费按带宽峰值×时长（不限流量），流量大或访问量稳定场景更优",
-                "traffic": "按流量计费——流量费按出云流量 GB 计费（入云不计），带宽仅作峰值限速，流量低或波动大场景更优",
-            }[billing_method]
-            unit_ref = {
-                "bandwidth": "阶梯计费：0-5M 统一单价、超 5M 按每 Mbps 计费；官方示例 6Mbps≈0.565 元/小时（随地域浮动，以价格详情为准）",
-                "traffic": "官方示例 0.64 元/GB（仅出云流量；随地域浮动，以价格详情为准）",
-            }[billing_method]
-            preview = {
-                "mode": "confirmation_required",
-                "status": "confirmation_required",
-                "execution": "not_executed",
-                "billing_method": billing_method,
-                "idle_inventory": idle_inventory,
-                "eip": {
-                    "id": None,
-                    "public_ip_address": None,
-                    "alias": name,
-                    "status": None,
-                    "bandwidth_size_mbps": bandwidth_size_mbps,
-                    "billing_method": billing_method,
-                    "publicip_type": "5_bgp（全动态 BGP）",
-                    "share_type": "PER（独享）",
+            return await self._purchase_preview(
+                billing_method, bandwidth_size_mbps, name, idle_inventory, digest
+            )
+        view, reconciled = await self._create_eip(
+            billing_method, bandwidth_size_mbps, name, plan_id, digest
+        )
+        tag_warning = await self._tag_eip(view)
+        self.plans.finish(plan_id, "accepted")
+        return await self._created_result(
+            view, reconciled, tag_warning, plan_id, billing_method, bandwidth_size_mbps
+        )
+
+    def _validate_publicip_args(self, billing_method, bandwidth_size_mbps, name):
+        # On-demand billing is fixed on this path: prepaid periods are not supported.
+        if billing_method not in (None, "bandwidth", "traffic"):
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                "billing_method must be bandwidth (按带宽计费) or traffic (按流量计费)",
+            )
+        size_ceiling = (
+            300 if billing_method == "traffic" else 1000
+        )  # traffic-mode per-EIP peak cap (official rule)
+        if bandwidth_size_mbps is not None and (
+            not isinstance(bandwidth_size_mbps, int)
+            or isinstance(bandwidth_size_mbps, bool)
+            or not 5 <= bandwidth_size_mbps <= size_ceiling
+        ):
+            suffix = (
+                " (按流量计费单 EIP 带宽峰值上限 300Mbps，官方约束)"
+                if billing_method == "traffic"
+                else ""
+            )
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                f"bandwidth_size_mbps must be an integer between 5 and {size_ceiling}{suffix}",
+            )
+        if name is not None and (not isinstance(name, str) or len(name) > 64):
+            raise McpToolError("MCP_INVALID_ARGS", "name must be a string of at most 64 characters")
+
+    async def _idle_selection(self, prefer_idle):
+        if not prefer_idle:
+            return None, None
+        idle = await self.list_idle_publicips()
+        if idle["data"]:
+            return (
+                {
+                    "mode": "idle_selection",
+                    "idle_eips": idle["data"],
+                    "note": "存在空闲 EIP：请展示给用户选定其一，直接用于 bind_supabase_eip，无需新建",
                 },
-                "billing": {
-                    "mode": "按需计费（固定，不支持包周期）——秒级计费按小时结算，自 EIP 创建起计费至释放",
-                    "method": method_note,
-                    "fee_components": "费用 = 带宽费/流量费 + 弹性公网IP保有费（未绑定云资源且未释放时收取，官方示例 0.02 元/小时）",
-                    "unit_price_reference": unit_ref,
-                    "price_source": "精确单价以官网价格详情为准：https://www.huaweicloud.com/pricing.html?tab=detail#/eip",
-                    "traffic_limit": "单 EIP 带宽峰值上限 300Mbps；同账号同区域所有按流量 EIP 峰值总和 ≤5Gbps（2026-04 起官方约束）"
+                None,
+            )
+        # Empty inventory is stated explicitly so the user can tell
+        # "checked and none idle" apart from "never checked".
+        return None, {
+            "checked": True,
+            "idle_count": 0,
+            "note": "已盘点：当前无未绑定（FREE）EIP，确认后将按上述规格新建",
+        }
+
+    def _require_purchase_decisions(self, billing_method, bandwidth_size_mbps):
+        # The new-purchase branch only: billing method and bandwidth size are user decisions with no defaults.
+        if billing_method is None:
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                "计费方式由用户根据场景选择（无默认）：bandwidth（按带宽计费——流量大或访问量稳定）/ traffic（按流量计费——流量低或访问量波动大）",
+                hint="按需计费固定（不支持包周期）；费用 = 带宽费/流量费 + 弹性公网IP保有费（未绑定云资源且未释放时收取）；计费方式适用场景见 https://support.huaweicloud.com/price-eip/eip_billing_0005.html",
+            )
+        if bandwidth_size_mbps is None:
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                "带宽大小由用户决策（%s），无默认推荐——带宽为收费项，创建即持续计费直至释放"
+                % (
+                    "5-300 Mbps 整数；按流量计费下带宽为峰值限速（单 EIP 上限 300Mbps）"
                     if billing_method == "traffic"
-                    else None,
-                },
-                "warnings": [
-                    f"{method_note}——已由用户确认（{bandwidth_size_mbps} Mbps）",
-                    "带宽/流量均为收费项：自 EIP 创建起持续计费直至释放",
-                ],
-                **self.plans.issue(digest),
-            }
-            return preview
+                    else "5-1000 Mbps 整数；按带宽计费下大小即计费尺寸"
+                ),
+                hint="收费标准见 https://support.huaweicloud.com/price-eip/eip_billing_0007.html 与官网价格详情；空闲复用路径（prefer_idle=true 且存在空闲 EIP）无需带宽参数",
+            )
+
+    async def _purchase_preview(
+        self, billing_method, bandwidth_size_mbps, name, idle_inventory, digest
+    ):
+        method_note = {
+            "bandwidth": "按带宽计费——带宽费按带宽峰值×时长（不限流量），流量大或访问量稳定场景更优",
+            "traffic": "按流量计费——流量费按出云流量 GB 计费（入云不计），带宽仅作峰值限速，流量低或波动大场景更优",
+        }[billing_method]
+        unit_ref = {
+            "bandwidth": "阶梯计费：0-5M 统一单价、超 5M 按每 Mbps 计费；官方示例 6Mbps≈0.565 元/小时（随地域浮动，以价格详情为准）",
+            "traffic": "官方示例 0.64 元/GB（仅出云流量；随地域浮动，以价格详情为准）",
+        }[billing_method]
+        preview = {
+            "mode": "confirmation_required",
+            "status": "confirmation_required",
+            "execution": "not_executed",
+            "billing_method": billing_method,
+            "idle_inventory": idle_inventory,
+            "eip": {
+                "id": None,
+                "public_ip_address": None,
+                "alias": name,
+                "status": None,
+                "bandwidth_size_mbps": bandwidth_size_mbps,
+                "billing_method": billing_method,
+                "publicip_type": "5_bgp（全动态 BGP）",
+                "share_type": "PER（独享）",
+            },
+            "billing": {
+                "mode": "按需计费（固定，不支持包周期）——秒级计费按小时结算，自 EIP 创建起计费至释放",
+                "method": method_note,
+                "fee_components": "费用 = 带宽费/流量费 + 弹性公网IP保有费（未绑定云资源且未释放时收取，官方示例 0.02 元/小时）",
+                "unit_price_reference": unit_ref,
+                "price_source": "精确单价以官网价格详情为准：https://www.huaweicloud.com/pricing.html?tab=detail#/eip",
+                "traffic_limit": "单 EIP 带宽峰值上限 300Mbps；同账号同区域所有按流量 EIP 峰值总和 ≤5Gbps（2026-04 起官方约束）"
+                if billing_method == "traffic"
+                else None,
+            },
+            "warnings": [
+                f"{method_note}——已由用户确认（{bandwidth_size_mbps} Mbps）",
+                "带宽/流量均为收费项：自 EIP 创建起持续计费直至释放",
+            ],
+            **self.plans.issue(digest),
+        }
+        return preview
+
+    async def _create_eip(self, billing_method, bandwidth_size_mbps, name, plan_id, digest):
         self.plans.claim(plan_id, digest)
         alias = name or "supabase-app-eip"
         params = {
@@ -322,6 +372,9 @@ class EipService:
                     ),
                     plan_id,
                 ) from None
+        return view, reconciled
+
+    async def _tag_eip(self, view):
         # The USAGE_FOR tag is advisory (provenance also lives in the resource
         # ledger): a failed tag write degrades to a warning, never to an unknown
         # write result - the EIP itself is already created.
@@ -338,7 +391,11 @@ class EipService:
             )
         except BaseException as error:
             tag_warning = f"USAGE_FOR 标签写入失败（{_error_label(error)}）：EIP 已创建；标签用于来源标识，可稍后经控制台或 hcloud 补写"
-        self.plans.finish(plan_id, "accepted")
+        return tag_warning
+
+    async def _created_result(
+        self, view, reconciled, tag_warning, plan_id, billing_method, bandwidth_size_mbps
+    ):
         result = {
             "mode": "created",
             "status": "created",

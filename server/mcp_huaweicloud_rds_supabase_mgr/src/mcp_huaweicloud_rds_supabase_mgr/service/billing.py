@@ -144,7 +144,11 @@ def _items(response: dict[str, Any]) -> list[dict[str, Any]]:
 def _summary(info: dict[str, Any]) -> dict[str, Any]:
     result = {key: info[key] for key in _ORDER_FIELDS if key in info}
     status = info.get("status")
-    result["status_name"] = _STATUSES.get(status, "unknown") if type(status) is int else "unknown"
+    result["status_name"] = (
+        _STATUSES.get(status, "unknown")
+        if isinstance(status, int) and not isinstance(status, bool)
+        else "unknown"
+    )
     result["sub_order_infos"] = [
         {key: child[key] for key in _ORDER_FIELDS if key in child}
         for child in info.get("sub_order_infos") or []
@@ -153,7 +157,12 @@ def _summary(info: dict[str, Any]) -> dict[str, Any]:
 
 
 def _require_unpaid(info: dict[str, Any], action: str = "cancelled") -> None:
-    if type(info.get("status")) is not int or info["status"] != 6 or info.get("payment_time"):
+    if (
+        not isinstance(info.get("status"), int)
+        or isinstance(info.get("status"), bool)
+        or info["status"] != 6
+        or info.get("payment_time")
+    ):
         raise McpToolError(
             "MCP_INVALID_ARGS",
             f"Only an unpaid pending-payment order can be {action}.",
@@ -231,7 +240,7 @@ class BillingOperations:
             or int(marker) > 2147483647
         ):
             raise _invalid("marker must be an offset returned by the previous order query.")
-        if type(limit) is not int or not 1 <= limit <= 100:
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise _invalid("limit must be an integer from 1 to 100.")
         offset = int(marker or 0)
         response = await self._client().get_order(order_id=order_id, limit=limit, offset=offset)
@@ -240,7 +249,11 @@ class BillingOperations:
         next_marker = (
             str(offset + len(items))
             if items
-            and (offset + len(items) < total if isinstance(total, int) else len(items) == limit)
+            and (
+                offset + len(items) < total
+                if isinstance(total, int) and not isinstance(total, bool)
+                else len(items) == limit
+            )
             else None
         )
         return {
@@ -277,27 +290,9 @@ class BillingOperations:
             )
         digest = self._digest(order_id, expected_amount, currency)
         async with _PAYMENT_LOCK:
-            response = await self._client().get_order(order_id=order_id, limit=100, offset=0)
-            info = _order_info(response, order_id)
-            already_paid = info.get("status") in {3, 5}
-            if not already_paid:
-                _check_payment_amount(info, amount, currency)
-            items = _items(response)
-            _check_protection(info, items, "pay_supabase_order")
-            total = response.get("total_count")
-            if type(total) is not int or not 1 <= total <= 1000 or not items or len(items) > total:
-                raise _invalid("Cannot verify all order lines within the 1000-line payment limit.")
-            offset = len(items)
-            while offset < total:
-                page = await self._client().get_order(order_id=order_id, limit=100, offset=offset)
-                current = _order_info(page, order_id)
-                if not already_paid:
-                    _check_payment_amount(current, amount, currency)
-                chunk = _items(page)
-                _check_protection(current, chunk, "pay_supabase_order")
-                if page.get("total_count") != total or not chunk or offset + len(chunk) > total:
-                    raise _invalid("Order changed or pagination was incomplete; payment stopped.")
-                offset += len(chunk)
+            info, _items, total, already_paid = await self._verify_order_pages(
+                order_id, amount, currency
+            )
             if confirm is not True:
                 return {
                     "confirmation_required": True,
@@ -323,77 +318,113 @@ class BillingOperations:
                         "query the order and the application to verify provisioning."
                     ],
                 }
-            self.plans.claim(plan_id, digest)
-            unknown = RecoveryError(
-                "MCP_SDK_ERROR",
-                "Payment submission result unknown",
-                "submission_unknown",
-                "Query the order before any further payment attempt; never blindly repeat a payment.",
-                plan_id,
-            )
-            try:
-                # Final refresh immediately before the single payment submission.
-                latest = await self._client().get_order(order_id=order_id, limit=1, offset=0)
-                current = _order_info(latest, order_id)
+            await self._submit_payment(order_id, amount, currency, total, plan_id, digest)
+            self.plans.finish(plan_id, "accepted")
+            return await self._payment_result(order_id, expected_amount, currency, plan_id, amount)
+
+    async def _verify_order_pages(self, order_id, amount, currency):
+        response = await self._client().get_order(order_id=order_id, limit=100, offset=0)
+        info = _order_info(response, order_id)
+        already_paid = info.get("status") in {3, 5}
+        if not already_paid:
+            _check_payment_amount(info, amount, currency)
+        items = _items(response)
+        _check_protection(info, items, "pay_supabase_order")
+        total = response.get("total_count")
+        if (
+            not isinstance(total, int)
+            or isinstance(total, bool)
+            or not 1 <= total <= 1000
+            or not items
+            or len(items) > total
+        ):
+            raise _invalid("Cannot verify all order lines within the 1000-line payment limit.")
+        offset = len(items)
+        while offset < total:
+            page = await self._client().get_order(order_id=order_id, limit=100, offset=offset)
+            current = _order_info(page, order_id)
+            if not already_paid:
                 _check_payment_amount(current, amount, currency)
-                _check_protection(current, _items(latest), "pay_supabase_order")
-                if latest.get("total_count") != total:
-                    raise _invalid("Order lines changed before payment; obtain approval again.")
-                await self._client().pay_order(order_id=order_id)
-            except RecoveryError as error:
-                if error.recovery.get("category") in (
-                    "invalid_request",
-                    "authentication",
-                    "permission",
-                    "not_found",
-                    "state_conflict",
-                ):
-                    self.plans.finish(plan_id, "failed")
-                    raise
-                self.plans.finish(plan_id, "unknown")
-                raise
-            except McpToolError:
+            chunk = _items(page)
+            _check_protection(current, chunk, "pay_supabase_order")
+            if page.get("total_count") != total or not chunk or offset + len(chunk) > total:
+                raise _invalid("Order changed or pagination was incomplete; payment stopped.")
+            offset += len(chunk)
+        return info, items, total, already_paid
+
+    async def _submit_payment(self, order_id, amount, currency, total, plan_id, digest):
+        self.plans.claim(plan_id, digest)
+        unknown = RecoveryError(
+            "MCP_SDK_ERROR",
+            "Payment submission result unknown",
+            "submission_unknown",
+            "Query the order before any further payment attempt; never blindly repeat a payment.",
+            plan_id,
+        )
+        try:
+            # Final refresh immediately before the single payment submission.
+            latest = await self._client().get_order(order_id=order_id, limit=1, offset=0)
+            current = _order_info(latest, order_id)
+            _check_payment_amount(current, amount, currency)
+            _check_protection(current, _items(latest), "pay_supabase_order")
+            if latest.get("total_count") != total:
+                raise _invalid("Order lines changed before payment; obtain approval again.")
+            await self._client().pay_order(order_id=order_id)
+        except RecoveryError as error:
+            if error.recovery.get("category") in (
+                "invalid_request",
+                "authentication",
+                "permission",
+                "not_found",
+                "state_conflict",
+            ):
                 self.plans.finish(plan_id, "failed")
                 raise
-            except BaseException:
-                self.plans.finish(plan_id, "unknown")
-                raise unknown from None
-            self.plans.finish(plan_id, "accepted")
-            result: dict[str, Any] = {
-                "order_id": order_id,
-                "expected_amount": expected_amount,
-                "currency": currency,
-                "payment_submitted": True,
-                "payment_verified": False,
-                "plan_id": plan_id,
-                "completion_verified": False,
-            }
-            try:
-                checked = _order_info(
-                    await self._client().get_order(order_id=order_id, limit=1, offset=0), order_id
-                )
-                result["order"] = _summary(checked)
-                result["payment_verified"] = checked.get("status") in {3, 5} and bool(
-                    checked.get("payment_time")
-                )
-                result["order_amount_matches_approval"] = (
-                    checked.get("currency") == currency
-                    and _money(checked.get("amount_after_discount")) == amount
-                    and _money(checked.get("official_amount")) == amount
-                )
-                if not result["order_amount_matches_approval"]:
-                    result["warnings"] = [
-                        "BSS order amounts differ from the approved values. Inspect billing "
-                        "details; this tool does not automatically refund or pay again."
-                    ]
-            except McpToolError as exc:
-                result["verification_error"] = exc.to_dict()["error"]
-            return {
-                **result,
-                "follow_up": "Payment submission is not instance readiness. Track the order to terminal "
-                "state and query the application/instance after provisioning. Never resubmit "
-                "a payment on an unknown result.",
-            }
+            self.plans.finish(plan_id, "unknown")
+            raise
+        except McpToolError:
+            self.plans.finish(plan_id, "failed")
+            raise
+        except BaseException:
+            self.plans.finish(plan_id, "unknown")
+            raise unknown from None
+
+    async def _payment_result(self, order_id, expected_amount, currency, plan_id, amount):
+        result: dict[str, Any] = {
+            "order_id": order_id,
+            "expected_amount": expected_amount,
+            "currency": currency,
+            "payment_submitted": True,
+            "payment_verified": False,
+            "plan_id": plan_id,
+            "completion_verified": False,
+        }
+        try:
+            checked = _order_info(
+                await self._client().get_order(order_id=order_id, limit=1, offset=0), order_id
+            )
+            result["order"] = _summary(checked)
+            result["payment_verified"] = checked.get("status") in {3, 5} and bool(
+                checked.get("payment_time")
+            )
+            result["order_amount_matches_approval"] = (
+                checked.get("currency") == currency
+                and _money(checked.get("amount_after_discount")) == amount
+                and _money(checked.get("official_amount")) == amount
+            )
+            if not result["order_amount_matches_approval"]:
+                result["warnings"] = [
+                    "BSS order amounts differ from the approved values. Inspect billing "
+                    "details; this tool does not automatically refund or pay again."
+                ]
+        except McpToolError as exc:
+            result["verification_error"] = exc.to_dict()["error"]
+        return {
+            **result,
+            "follow_up": "Payment submission is not instance readiness. Track the order to terminal "
+            "state and query the application/instance after provisioning. Never resubmit "
+            "a payment on an unknown result.",
+        }
 
     async def cancel_order(
         self, *, order_id: str, confirm: bool = False, plan_id: str | None = None
@@ -430,7 +461,13 @@ class BillingOperations:
                 **self.plans.issue(digest),
             }
         total = response.get("total_count")
-        if type(total) is not int or not 1 <= total <= 1000 or not items or len(items) > total:
+        if (
+            not isinstance(total, int)
+            or isinstance(total, bool)
+            or not 1 <= total <= 1000
+            or not items
+            or len(items) > total
+        ):
             raise _invalid("Cannot verify all order lines within the 1000-line cancellation limit.")
         self.plans.claim(plan_id, digest)
         unknown = RecoveryError(

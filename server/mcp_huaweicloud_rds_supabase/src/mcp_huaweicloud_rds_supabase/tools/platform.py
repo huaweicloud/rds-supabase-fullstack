@@ -8,7 +8,7 @@ from typing import Any
 from huaweicloud_mcp_core import ToolRisk, guard
 
 from ..server import mcp
-from ..service.platform_service import AdvisorType, LogService, PlatformService
+from ..service.platform_service import AdvisorType, PlatformService
 from ..service.support import as_text
 
 
@@ -64,25 +64,6 @@ async def list_vector_indexes() -> Any:
         definition per vector index.
     """
     return as_text(await PlatformService().list_vector_indexes())
-
-
-@mcp.tool()
-@guard(risk=ToolRisk.READ)
-async def get_logs(service: LogService, limit: int = 100) -> dict[str, Any]:
-    """Gets logs for a Supabase service. Attempts to query the analytics stack first, then falls back to PostgreSQL CSV logs. Returns logs from the last 24 hours. Note: Log availability depends on your self-hosted installation configuration.
-
-    Scenario: inspect recent service logs to diagnose errors or unexpected
-    behaviour.
-
-    Args:
-        service: The service to fetch logs for (postgres, auth, storage, realtime, postgrest)
-        limit: Maximum number of log entries to return (default: 100, max: 1000)
-
-    Returns:
-        Log entries with the resolved source, or an empty result with an
-        explanatory message when no log source is available.
-    """
-    return await PlatformService().get_logs(service=service, limit=limit)
 
 
 @mcp.tool()

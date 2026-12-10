@@ -12,13 +12,16 @@ BASICS = {
         "version": {"recommended": "1.0.0"},
         "mode": {"recommended": "Single"},
         "flavor_ref": {
-            "recommended": "rds.supabase.n1.large.2",
-            "values": ["rds.supabase.n1.large.2"],
+            "recommended": "rds.supabase.n1.large.4",
+            "values": ["rds.supabase.n1.large.2", "rds.supabase.n1.large.4"],
             "groups": [
                 {
                     "group_type": "general",
                     "label": "通用型",
-                    "specs": [{"spec_code": "rds.supabase.n1.large.2", "vcpus": 2, "ram": 4}],
+                    "specs": [
+                        {"spec_code": "rds.supabase.n1.large.2", "vcpus": 2, "ram": 4},
+                        {"spec_code": "rds.supabase.n1.large.4", "vcpus": 2, "ram": 8},
+                    ],
                 }
             ],
         },
@@ -45,6 +48,13 @@ NEWLY_INSTANCE = {
                             "ram": 4,
                             "instance_mode": "ha",
                             "availability_zones": ["cn-east-3a", "cn-east-3b"],
+                        },
+                        {
+                            "spec_code": "rds.pg.n1.large.4.ha",
+                            "vcpus": 2,
+                            "ram": 8,
+                            "instance_mode": "ha",
+                            "availability_zones": ["cn-east-3a"],
                         },
                         {
                             "spec_code": "rds.pg.n1.large.2.ha",
@@ -264,6 +274,10 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         )
         eip = result["step_modules"]["public_access"]
         self.assertEqual(eip["status"], "planned")
+        self.assertIn("已确认启用", eip["applies_when"])
+        self.assertNotIn("建议", eip["applies_when"])
+        self.assertIn("绑定须应用就绪后", eip["timing"])
+        self.assertIn("创建等待期", eip["timing"])
         self.assertIn("按需计费（固定，不支持包周期）", eip["billing_mode"]["fixed"])
         self.assertIn("0.02", eip["billing_mode"]["fixed"])  # official IP-retention fee example
         self.assertEqual(
@@ -341,14 +355,17 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
             needs_ssl=False,
         )
         baseline = result["step_modules"]["managed_instance"]["baseline"]
-        self.assertEqual(baseline["flavor_ref"], "rds.pg.n1.medium.2.ha")
+        self.assertEqual(
+            baseline["flavor_ref"],
+            "rds.pg.n1.large.4.ha",
+        )
         self.assertEqual(
             baseline["flavor_match"],
             {
-                "app_flavor_ref": "rds.supabase.n1.large.2",
+                "app_flavor_ref": "rds.supabase.n1.large.4",
                 "app_group_type": "general",
                 "app_group_label": "通用型",
-                "matched_spec": "rds.pg.n1.medium.2.ha",
+                "matched_spec": "rds.pg.n1.large.4.ha",
                 "match_basis": "group_type+vcpus+ram",
             },
         )
@@ -386,7 +403,8 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         )
         m1 = result["step_modules"]["supabase_basics"]
         self.assertIn("应用规格单独询问", m1["flavor_interaction"])
-        self.assertIn("推荐通用型 2U4G", m1["flavor_interaction"])
+        self.assertIn("推荐生产档", m1["flavor_interaction"])
+        self.assertIn("不推荐", m1["flavor_interaction"])
         m2 = result["step_modules"]["managed_instance"]
         self.assertIn("实例规格与应用规格分开单独询问", m2["flavor_interaction"])
         self.assertIn("group_type", m2["flavor_interaction"])
@@ -594,6 +612,9 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("needs_ssl", decisions)
         self.assertIn("证书可经 MCP 购买或复用已有", decisions)
         self.assertIn("needs_public_access", decisions)
+        self.assertIn("公网访问安排三选一", decisions)
+        self.assertIn("提前购 EIP", decisions)
+        self.assertIn("绑定须应用就绪后", decisions)
 
     async def test_omitted_intents_become_decisions(self):
         result = await self.make().arrangement("newly_instance")
@@ -607,6 +628,165 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(
             any(p.get("decision") and "needs_github_login" in p["decision"] for p in post)
         )
+
+
+    async def test_newly_field_options_catalog_slimmed_to_pointer(self):
+        result = await self.make().arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        options = result["step_modules"]["managed_instance"]["field_options"]
+        flavor = options["flavor_ref"]
+        self.assertNotIn("groups", flavor)
+        self.assertNotIn("values", flavor)
+        self.assertEqual(flavor["recommended"], "rds.pg.n1.medium.2")
+        self.assertEqual(
+            flavor["group_types"],
+            [
+                {"group_type": "general", "label": "通用型", "spec_count": 3},
+                {"group_type": "dedicated", "label": "专属型", "spec_count": 1},
+            ],
+        )
+        self.assertIn("list_db_instance_flavors_with_azs", flavor["full_catalog"])
+        self.assertIn("两回事", flavor["note"])
+        self.assertEqual(options["volume.type"]["recommended"], "ESSD")
+
+    async def test_newly_time_zone_compacted_to_range(self):
+        newly = copy.deepcopy(NEWLY_INSTANCE)
+        values = [f"UTC{offset:+03d}:00" for offset in range(-12, 13)]
+        newly["managed_instance_field_options"]["basic_config.time_zone"] = {
+            "values": values,
+            "recommended": "UTC+08:00",
+            "note": "时区，可省略",
+        }
+        result = await self.make(newly=newly).arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        zone = result["step_modules"]["managed_instance"]["field_options"][
+            "basic_config.time_zone"
+        ]
+        self.assertNotIn("values", zone)
+        self.assertEqual(zone["recommended"], "UTC+08:00")
+        self.assertIn("UTC-12:00", zone["values_range"])
+        self.assertIn("UTC+12:00", zone["values_range"])
+        self.assertIn("25", zone["values_range"])
+        self.assertEqual(zone["note"], "时区，可省略")
+
+    async def test_field_options_without_groups_left_as_is(self):
+        newly = copy.deepcopy(NEWLY_INSTANCE)
+        del newly["managed_instance_field_options"]["flavor_ref"]["groups"]
+        newly["managed_instance_field_options"]["basic_config.time_zone"] = {
+            "recommended": "UTC+08:00",
+            "note": "时区",
+        }
+        result = await self.make(newly=newly).arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        options = result["step_modules"]["managed_instance"]["field_options"]
+        self.assertEqual(options["flavor_ref"]["recommended"], "rds.pg.n1.medium.2")
+        self.assertIn("values", options["flavor_ref"])
+        self.assertNotIn("group_types", options["flavor_ref"])
+        self.assertNotIn("full_catalog", options["flavor_ref"])
+        self.assertEqual(options["basic_config.time_zone"]["recommended"], "UTC+08:00")
+        self.assertNotIn("values_range", options["basic_config.time_zone"])
+
+
+    async def test_basics_module_exposes_live_app_flavor_catalog(self):
+        result = await self.make().arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        options = result["step_modules"]["supabase_basics"]["flavor_options"]
+        self.assertEqual(options["recommended"], "rds.supabase.n1.large.4")
+        self.assertEqual(len(options["groups"]), 1)
+        self.assertEqual(
+            options["groups"][0]["specs"],
+            [
+                {"spec_code": "rds.supabase.n1.large.2", "vcpus": 2, "ram": 4},
+                {"spec_code": "rds.supabase.n1.large.4", "vcpus": 2, "ram": 8},
+            ],
+        )
+        self.assertEqual(options["production_hint"], "rds.supabase.n1.large.4")
+        production = options["production"]
+        self.assertEqual(production["spec_code"], "rds.supabase.n1.large.4")
+        self.assertEqual(production["ram"], 8)
+        self.assertIn("不推荐", production["disclosure"])
+        self.assertIn("不能用于生产环境", production["disclosure"])
+        self.assertIn("生产推荐档", options["note"])
+        self.assertIn("不推荐", options["note"])
+
+    async def test_production_hint_picks_smallest_general_8gb(self):
+        basics = copy.deepcopy(BASICS)
+        specs = basics["basic_options"]["flavor_ref"]["groups"][0]["specs"]
+        specs.append({"spec_code": "rds.supabase.n1.xlarge.4", "vcpus": 4, "ram": 16})
+        result = await self.make(basics=basics).arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        options = result["step_modules"]["supabase_basics"]["flavor_options"]
+        self.assertEqual(options["production_hint"], "rds.supabase.n1.large.4")
+        self.assertEqual(options["recommended"], "rds.supabase.n1.large.4")
+        production = options["production"]
+        self.assertEqual(production["spec_code"], "rds.supabase.n1.large.4")
+        self.assertEqual(production["vcpus"], 2)
+        self.assertEqual(production["ram"], 8)
+        self.assertIn("最低适配档", production["tier_rule"])
+
+    async def test_no_az_omits_flavor_options(self):
+        result = await self.make().arrangement("newly_instance")
+        self.assertNotIn("flavor_options", result["step_modules"]["supabase_basics"])
+
+    async def test_no_production_tier_leaves_recommendation_null(self):
+        basics = copy.deepcopy(BASICS)
+        block = basics["basic_options"]["flavor_ref"]
+        block["recommended"] = None
+        block["values"] = ["rds.supabase.n1.large.2"]
+        block["groups"][0]["specs"] = [
+            {"spec_code": "rds.supabase.n1.large.2", "vcpus": 2, "ram": 4}
+        ]
+        result = await self.make(basics=basics).arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        basics_module = result["step_modules"]["supabase_basics"]
+        self.assertIsNone(basics_module["baseline"]["flavor_ref"])
+        self.assertIsNone(basics_module["flavor_options"]["recommended"])
+        self.assertIsNone(basics_module["flavor_options"]["production_hint"])
+        self.assertIsNone(basics_module["flavor_options"]["production"]["spec_code"])
+        self.assertIn(
+            "暂无生产档", basics_module["flavor_options"]["production"]["when_null"]
+        )
+
+
+class ToolVisualGateTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        from mcp_huaweicloud_rds_supabase_mgr.tools import planning as planning_tools
+
+        self._planning_tools = planning_tools
+        self._original_service = planning_tools._service
+
+        class StubService:
+            async def arrangement(self, *args, **kwargs):
+                return {
+                    "status": "arrangement_baseline",
+                    "execution": "not_executed",
+                    "manage_type": kwargs.get("manage_type") or (args[0] if args else None),
+                }
+
+        planning_tools._service = StubService()
+
+    def tearDown(self):
+        self._planning_tools._service = self._original_service
+
+    async def test_visual_omitted_by_default(self):
+        result = await self._planning_tools.plan_supabase_creation_arrangement(
+            manage_type="newly_instance"
+        )
+        self.assertEqual(result["status"], "arrangement_baseline")
+        self.assertNotIn("visual", result)
+
+    async def test_visual_included_on_demand(self):
+        result = await self._planning_tools.plan_supabase_creation_arrangement(
+            manage_type="newly_instance", include_visual=True
+        )
+        self.assertEqual(result["status"], "arrangement_baseline")
+        self.assertIn("【托管实例来源决策】", result["visual"])
 
 
 class PlanningAdapterTests(unittest.IsolatedAsyncioTestCase):

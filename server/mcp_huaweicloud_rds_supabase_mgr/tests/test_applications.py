@@ -31,7 +31,7 @@ REAL_RECORD = {
     "ram": 4,
     "private_ip": "192.168.0.112",
     "traffic_vip": "192.168.0.252",
-    "direct_eip": "123.60.101.251",
+    "direct_eip": "10.60.101.251",
     "port": 8443,
     "availability_zone": "cn-east-3a",
     "az_details": [{"code": "cn-east-3a", "description": "可用区1"}],
@@ -97,7 +97,7 @@ class ApplicationListTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["mode"], "Single")
         self.assertEqual(row["port"], 8443)
         self.assertEqual(row["flavor_ref"], "rds.supabase.n1.large.2")
-        self.assertEqual(row["public_ip"], "123.60.101.251")
+        self.assertEqual(row["public_ip"], "10.60.101.251")
         self.assertNotIn("direct_eip", row)
         self.assertEqual(row["created_time"], rfc3339(1794025857392))
         self.assertEqual(row["updated_time"], rfc3339(1794403200116))
@@ -214,7 +214,7 @@ REAL_DETAIL = {
     "manage_ip": "172.16.1.75",
     "private_ip": "192.168.0.112",
     "traffic_vip": "192.168.0.252",
-    "direct_eip": "123.60.101.251",
+    "direct_eip": "10.60.101.251",
     "dnat": {"enabled": False},
     "vpc_id": "fff3b97c-8821-44e5-b16e-788a745292f0",
     "subnet_id": "52ba0d87-b803-4273-8e8e-332dde4fa19d",
@@ -255,7 +255,7 @@ class ApplicationDetailTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["private_ip"], "192.168.0.112")
         self.assertEqual(row["traffic_vip"], "192.168.0.252")
         self.assertEqual(row["manage_ip"], "172.16.1.75")
-        self.assertEqual(row["public_ip"], "123.60.101.251")
+        self.assertEqual(row["public_ip"], "10.60.101.251")
         self.assertNotIn("direct_eip", row)
         self.assertIsNone(row["remark"])
         self.assertEqual(row["created_time"], rfc3339(1794025857392))
@@ -441,6 +441,13 @@ APP_ID = "ad9079c304464c33a4f2fd516d4a3b16in32"
 INSTANCE_ID = "ee36e15f94ed4432adb3ada163620d82in03"
 
 
+def instance_inventory(instance_id, name, charge_mode, status=None):
+    row = {"id": instance_id, "name": name, "charge_info": {"charge_mode": charge_mode}}
+    if status is not None:
+        row["status"] = status
+    return {"total_count": 1, "instances": [row]}
+
+
 class ManagedInstanceDeleteTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         import os
@@ -493,17 +500,7 @@ class ManagedInstanceDeleteTests(unittest.IsolatedAsyncioTestCase):
             (200, self.sweep([{"id": APP_ID, "managed_instance": {"id": INSTANCE_ID}}])),
             (
                 200,
-                {
-                    "total_count": 1,
-                    "instances": [
-                        {
-                            "id": INSTANCE_ID,
-                            "name": "rds-supabase-pg-01309873",
-                            "status": "ACTIVE",
-                            "charge_info": {"charge_mode": "postPaid"},
-                        }
-                    ],
-                },
+                instance_inventory(INSTANCE_ID, "rds-supabase-pg-01309873", "postPaid", "ACTIVE"),
             ),
             (200, {"job_id": "job-77"}),
         ]
@@ -832,19 +829,7 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
             (200, self.detail()),  # application readiness
             # instance preflight (before submission, while the app is readable)
             (200, self.apps_page([{"id": self.APP, "managed_instance": {"id": self.INSTANCE}}])),
-            (
-                200,
-                {
-                    "total_count": 1,
-                    "instances": [
-                        {
-                            "id": self.INSTANCE,
-                            "name": "pg-1",
-                            "charge_info": {"charge_mode": "postPaid"},
-                        }
-                    ],
-                },
-            ),
+            (200, instance_inventory(self.INSTANCE, "pg-1", "postPaid")),
             (202, {"job_id": "job-app"}),  # application delete
             (200, {"job_id": "job-inst"}),  # instance delete
         ]
@@ -897,19 +882,7 @@ class DeleteApplicationWithInstanceTests(unittest.IsolatedAsyncioTestCase):
         self.client.request.side_effect = [
             (200, self.detail()),
             (200, self.apps_page([{"id": self.APP, "managed_instance": {"id": self.INSTANCE}}])),
-            (
-                200,
-                {
-                    "total_count": 1,
-                    "instances": [
-                        {
-                            "id": self.INSTANCE,
-                            "name": "pg-1",
-                            "charge_info": {"charge_mode": "prePaid"},
-                        }
-                    ],
-                },
-            ),
+            (200, instance_inventory(self.INSTANCE, "pg-1", "prePaid")),
         ]
         with self.assertRaises(McpToolError) as ctx:
             await self.ops.delete_application(self.APP, True, True, preview["plan_id"])

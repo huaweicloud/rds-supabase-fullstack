@@ -27,7 +27,7 @@ async def list_ssl_certificates(limit: int = 50) -> dict:
     Returns:
         Certificate list with status and domain dimensions plus a visual chart.
     """
-    if type(limit) is not int or not 10 <= limit <= 50:
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 10 <= limit <= 50:
         raise McpToolError(
             "MCP_INVALID_ARGS",
             "limit must be an integer between 10 and 50 (SCM backend page constraint)",

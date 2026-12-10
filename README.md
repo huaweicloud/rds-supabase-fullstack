@@ -29,8 +29,8 @@
   规划）、场景化创建（资源自动准备回填、一次提交）、EIP 采购绑定、SCM SSL 证书购买、
   OBS 存储对接、认证与登录配置、API Key 受控交付、包周期订单、应用与托管实例启停重启、
   安全组换绑、日常变更与删除收尾；53 个工具全部预览/确认两段式，任务统一跟踪。
-- **[RDS Supabase 数据面 MCP](server/mcp_huaweicloud_rds_supabase/README_zh.md)**（`mcp-huaweicloud-rds-supabase`）：RDS PostgreSQL 上
-  自建 Supabase 栈的库内操作——表结构与数据查询、RLS 策略、SQL 执行（init.sql 迁移
+- **[RDS Supabase 数据面 MCP](server/mcp_huaweicloud_rds_supabase/README.md)**（`mcp-huaweicloud-rds-supabase`）：RDS PostgreSQL 上
+  全托管 Supabase 栈的库内操作——表结构与数据查询、RLS 策略、SQL 执行（init.sql 迁移
   部署）、GoTrue 用户管理、存储桶配置、advisors 诊断。与管理面分开交付、互不替换，
   共用仓库核心库（libs/huaweicloud_mcp_core）与独立 uv 锁，支持 Docker 部署。
 
@@ -49,10 +49,10 @@ npx skills add huaweicloud/rds-supabase-fullstack --skill <技能名>   # 主路
 
 | 技能 | 定位 |
 |---|---|
-| [rds-supabase-mgr-mcp](skills/huaweicloud-supabase/rds-supabase-mgr-mcp/SKILL.md) | 管理面 MCP 操作指引——十大场景工作流、参数契约速查与安全纪律 |
-| [rds-supabase-mcp](skills/huaweicloud-supabase/rds-supabase-mcp/SKILL.md) | 数据面 MCP 使用技能——安装配置、工具用法与 init.sql 五步部署 |
-| [rds-supabase-usage](skills/huaweicloud-supabase/rds-supabase-usage/SKILL.md) | 平台应用开发——客户端集成、认证排查、Data API 诊断、计算选型 |
-| [rds-supabase-postgres-best-practices](skills/huaweicloud-supabase/rds-supabase-postgres-best-practices/SKILL.md) | Postgres 规则库——按症状直达规则，含 RDS 部署专属规则 |
+| [huawei-cloud-rds-supabase-mgr](skills/huaweicloud-supabase/huawei-cloud-rds-supabase-mgr/SKILL.md) | 管理面 MCP 操作指引——十大场景工作流、参数契约速查与安全纪律 |
+| [huawei-cloud-rds-supabase](skills/huaweicloud-supabase/huawei-cloud-rds-supabase/SKILL.md) | 数据面 MCP 使用技能——安装配置、工具用法与 init.sql 五步部署 |
+| [huawei-cloud-rds-supabase-usage](skills/huaweicloud-supabase/huawei-cloud-rds-supabase-usage/SKILL.md) | 平台应用开发——客户端集成、认证排查、Data API 诊断、计算选型 |
+| [huawei-cloud-rds-supabase-best-practices](skills/huaweicloud-supabase/huawei-cloud-rds-supabase-best-practices/SKILL.md) | Postgres 规则库——按症状直达规则，含 RDS 部署专属规则 |
 | [rds-supabase-web-build](skills/huaweicloud-supabase/rds-supabase-web-build/SKILL.md) | 全栈总指挥——一句话触发八步流水线（资源→数据面→后端→前端→托管→上线） |
 | [rds-supabase-frontend](skills/huaweicloud-supabase/rds-supabase-frontend/SKILL.md) | 静态前端部署——公开读 OBS 桶、版本发布、回退与真实入口验收 |
 | [rds-supabase-function-graph](skills/huaweicloud-supabase/rds-supabase-function-graph/SKILL.md) | FunctionGraph 云函数——外部对接与高安全处理的服务端承载与验证 |

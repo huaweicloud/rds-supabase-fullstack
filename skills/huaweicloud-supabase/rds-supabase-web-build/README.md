@@ -16,9 +16,9 @@
 
 ```bash
 npx skills add huaweicloud/rds-supabase-fullstack \
-  --skill rds-supabase-web-build --skill rds-supabase-mgr-mcp --skill rds-supabase-mcp \
-  --skill rds-supabase-usage --skill rds-supabase-frontend \
-  --skill rds-supabase-postgres-best-practices --skill rds-supabase-function-graph \
+  --skill rds-supabase-web-build --skill huawei-cloud-rds-supabase-mgr --skill huawei-cloud-rds-supabase \
+  --skill huawei-cloud-rds-supabase-usage --skill rds-supabase-frontend \
+  --skill huawei-cloud-rds-supabase-best-practices --skill rds-supabase-function-graph \
   -a <宿主> -y
 ```
 
@@ -44,7 +44,7 @@ uv run --directory server/mcp_huaweicloud_rds_supabase mcp-huaweicloud-rds-supab
 
 ## 价值对比
 
-建站模式价值对比（传统自建 vs 全托管；演示材料，不参与技能运行）见 [showcase.md](showcase.md)。
+建站模式价值对比（传统自行搭建 vs 全托管；演示材料，不参与技能运行）见 [showcase.md](showcase.md)。
 
 ## 许可
 

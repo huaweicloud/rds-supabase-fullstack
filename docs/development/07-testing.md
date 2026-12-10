@@ -273,12 +273,12 @@ async def test_list_stacks_limit_is_clamped(service, fake_client) -> None:
 async def test_get_stack_returns_outputs(service, fake_client) -> None:
     register_stack(fake_client, "web")
     fake_client.outputs["web"] = [
-        {"output_key": "eip", "output_value": "1.2.3.4"},
+        {"output_key": "eip", "output_value": "127.0.0.1"},
         {"output_key": "vpc_id", "output_value": "vpc-9"},
     ]
     result = await service.get_stack(stack_name="web")
     assert result["stack_id"] == "sid-web"
-    assert result["outputs"] == {"eip": "1.2.3.4", "vpc_id": "vpc-9"}  # outputs 转 map
+    assert result["outputs"] == {"eip": "127.0.0.1", "vpc_id": "vpc-9"}  # outputs 转 map
 ```
 
 ### 测"不存在"分支
@@ -337,11 +337,11 @@ async def test_deploy_wait_polls_until_complete(service, fake_client, monkeypatc
     monkeypatch.setattr("mcp_server_rfs.service.stack_service._POLL_INTERVAL_SECONDS", 0)  # 跳过等待
     register_stack(fake_client, "web", status="DEPLOYMENT_IN_PROGRESS")
     fake_client.status_queue = ["DEPLOYMENT_COMPLETE"]    # 第一次查询后变 COMPLETE
-    fake_client.outputs["web"] = [{"output_key": "eip", "output_value": "1.1.1.1"}]
+    fake_client.outputs["web"] = [{"output_key": "eip", "output_value": "127.0.0.1"}]
     result = await service.deploy_stack(stack_name="web", template="t", wait=True, timeout_seconds=5)
     assert result["waited"] is True
     assert result["status"] == "DEPLOYMENT_COMPLETE"
-    assert result["outputs"] == {"eip": "1.1.1.1"}
+    assert result["outputs"] == {"eip": "127.0.0.1"}
 ```
 
 > `monkeypatch.setattr(..., "_POLL_INTERVAL_SECONDS", 0)` 是测轮询的标准套路——跳过真实 sleep，配合 `status_queue` 模拟状态流转。

@@ -12,7 +12,7 @@ from mcp_huaweicloud_rds_supabase_mgr.failures import RecoveryError
 
 APP = "supabase-app-0001in32"
 EIP_ID = "11111111-1111-4111-8111-111111111111"
-IP = "116.63.11.22"
+IP = "10.63.11.22"
 APP_PATH = "/v3/{project}/ai-application/" + APP + "/supabase"
 
 
@@ -135,7 +135,7 @@ class EipBindTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.put_count(), 0)
 
     async def test_already_bound_application_is_directed_to_change_tool(self):
-        self.client.push((200, target(public_ip="116.63.11.99")))
+        self.client.push((200, target(public_ip="10.63.11.99")))
         with self.assertRaises(McpToolError) as ctx:
             await self.service.bind_public_ip(APP, EIP_ID, IP)
         self.assertEqual(ctx.exception.code, "MCP_GUARDRAIL_BLOCKED")
@@ -183,7 +183,7 @@ class EipBindTests(unittest.IsolatedAsyncioTestCase):
     async def test_guard_block_leaves_plan_unclaimed(self):
         self.client.push((200, target()))
         preview = await self.service.bind_public_ip(APP, EIP_ID, IP)
-        self.client.push((200, target(public_ip="116.63.11.99")))
+        self.client.push((200, target(public_ip="10.63.11.99")))
         with self.assertRaises(McpToolError) as ctx:
             await self.service.bind_public_ip(
                 APP, EIP_ID, IP, confirm=True, plan_id=preview["plan_id"]

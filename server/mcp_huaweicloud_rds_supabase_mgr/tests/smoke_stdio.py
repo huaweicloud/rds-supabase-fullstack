@@ -26,11 +26,14 @@ async def main():
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         await session.initialize()
         result = await session.list_tools()
-        assert {t.name for t in result.tools} >= {
+        names = {t.name for t in result.tools}
+        required = {
             "get_supabase_capabilities",
             "plan_supabase_creation_arrangement",
             "plan_supabase_ssl",
         }
+        if not names >= required:
+            raise RuntimeError(f"missing expected tools: {sorted(required - names)}")
         for name, args in [
             ("get_supabase_capabilities", {}),
             ("plan_supabase_ssl", {"enable_ssl": True}),
@@ -38,15 +41,19 @@ async def main():
             ("change_supabase_eip", {"application_id": "fixture-app", "is_bind": False}),
         ]:
             response = await session.call_tool(name, args)
-            assert not response.is_error, response
+            if response.is_error:
+                raise RuntimeError(f"tool call failed: {response}")
             print(name, "OK")
         # The arrangement integrates live discovery, so the offline smoke only checks
         # registration plus argument validation (an invalid page stops it before any call).
         response = await session.call_tool(
             "plan_supabase_creation_arrangement", {"manage_type": "newly_instance", "page": 0}
         )
-        assert not response.is_error, response
-        assert json.loads(response.content[0].text)["error"]["code"] == "MCP_INVALID_ARGS"
+        if response.is_error:
+            raise RuntimeError(f"tool call failed: {response}")
+        payload = json.loads(response.content[0].text)
+        if payload.get("error", {}).get("code") != "MCP_INVALID_ARGS":
+            raise RuntimeError(f"unexpected payload: {payload}")
         print("plan_supabase_creation_arrangement", "OK")
 
 

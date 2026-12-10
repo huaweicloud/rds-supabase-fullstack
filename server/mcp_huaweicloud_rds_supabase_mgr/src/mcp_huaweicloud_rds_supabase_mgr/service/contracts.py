@@ -10,7 +10,7 @@ from typing import Any
 
 
 def ssl_body(enable_ssl: bool, cert_id: str | None = None) -> dict[str, object]:
-    if type(enable_ssl) is not bool:
+    if not isinstance(enable_ssl, bool):
         raise ValueError("enable_ssl must be boolean")
     if enable_ssl:
         if not isinstance(cert_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{3,64}", cert_id):
@@ -29,9 +29,9 @@ def api_key_query(
     sort_dir: str = "desc",
     key_id: str | None = None,
 ) -> dict[str, object]:
-    if type(limit) is not int or not 1 <= limit <= 100:
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
         raise ValueError("limit must be an integer from 1 to 100")
-    if type(offset) is not int or offset < 0:
+    if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0:
         raise ValueError("offset must be a non-negative integer")
     if status is not None and status not in ("normal", "creating", "createfail", "deleted"):
         raise ValueError("Unsupported status")
@@ -114,7 +114,12 @@ def _normalize_value(key: str, value, depth: int = 0):
     """Bounded sanitize: drop secret-marked keys, cap arrays/strings/depth; normalize epoch-ms times."""
     if depth > 8:
         return None
-    if key in _TIME_FIELDS and isinstance(value, int) and not isinstance(value, bool):
+    if (
+        key in _TIME_FIELDS
+        and isinstance(value, int)
+        and not isinstance(value, bool)
+        and not isinstance(value, bool)
+    ):
         try:
             return _epoch_ms_to_rfc3339(value)
         except (ValueError, OSError, OverflowError):
@@ -144,9 +149,9 @@ def application_query(
     sort_dir: str = "desc",
 ) -> dict[str, object]:
     """Applications are always scoped to type=supabase; the type filter is not configurable."""
-    if type(limit) is not int or not 1 <= limit <= 100:
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
         raise ValueError("limit must be an integer from 1 to 100")
-    if type(offset) is not int or offset < 0:
+    if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0:
         raise ValueError("offset must be a non-negative integer")
     if sort_key not in APPLICATION_SORT_KEYS or sort_dir not in ("asc", "desc"):
         raise ValueError("Unsupported sort")
@@ -208,7 +213,12 @@ def _project(row: dict, mandatory: tuple, optional: tuple) -> dict[str, object]:
 def application_metadata(body: dict[str, Any]) -> dict[str, object]:
     """Accept the confirmed applications envelope; enforce mandatory fields with bounded passthrough."""
     rows, total = body.get("data"), body.get("total_count")
-    if not isinstance(rows, list) or type(total) is not int or total < len(rows):
+    if (
+        not isinstance(rows, list)
+        or not isinstance(total, int)
+        or isinstance(total, bool)
+        or total < len(rows)
+    ):
         raise ValueError("Unrecognized application metadata envelope")
     result = []
     for row in rows[:100]:
@@ -254,7 +264,7 @@ def auth_config_detail(body: dict[str, Any]) -> dict[str, object]:
         if field not in body:
             raise ValueError("Mandatory auth configuration field missing: " + field)
         value = body[field]
-        if field in _AUTH_FLAG_FIELDS and type(value) is not bool:
+        if field in _AUTH_FLAG_FIELDS and not isinstance(value, bool):
             raise ValueError("Auth configuration flag must be boolean: " + field)
         if field in _AUTH_STRING_FIELDS and not isinstance(value, str):
             raise ValueError("Auth configuration URL field must be a string: " + field)
@@ -281,7 +291,12 @@ def key_metadata(body: dict[str, Any]) -> dict[str, object]:
     Epoch-millisecond timestamps are normalized to RFC 3339 UTC.
     """
     rows, total = body.get("data"), body.get("total_count")
-    if not isinstance(rows, list) or type(total) is not int or total < len(rows):
+    if (
+        not isinstance(rows, list)
+        or not isinstance(total, int)
+        or isinstance(total, bool)
+        or total < len(rows)
+    ):
         raise ValueError("Unrecognized key metadata envelope")
     result = []
     for row in rows[:100]:

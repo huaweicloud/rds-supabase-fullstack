@@ -15,7 +15,7 @@ def ingress_rule(security_group_id: str, source_cidr: str, port: int = 8443) -> 
         raise ValueError("A security group UUID and explicit network CIDR are required") from None
     if network.prefixlen == 0:
         raise ValueError("Unrestricted ingress is not supported by this helper")
-    if type(port) is not int or not 1 <= port <= 65535:
+    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
         raise ValueError("Port must be an integer from 1 to 65535")
     return {
         "security_group_rules": [

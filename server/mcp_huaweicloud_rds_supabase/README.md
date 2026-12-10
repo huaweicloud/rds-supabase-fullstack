@@ -9,28 +9,20 @@
 
 ## 概述
 
-本服务器运行在共享 `huaweicloud_mcp_core` 运行时上：三层架构（tools → service →
-client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式、保护名单、结构化审计）
-与库内加固版 `execute_sql` RPC 函数。全部工具名、参数、默认值、返回结构与错误消息与
-上游 TypeScript 服务器保持一致；适配层在其上叠加平台护栏。
+华为云 RDS Supabase 是运行在华为云 RDS PostgreSQL 之上的全托管 Supabase 服务：数据 API（PostgREST）、认证（GoTrue）、存储（Storage）、实时推送（Realtime）与向量检索（pgvector）开箱即用，应用端无需搭建后端。
 
+本 MCP 服务器是这套服务的数据面管理入口——AI 助手接入实例后，用自然语言即可完成日常运维：查询数据库结构、部署 init.sql 迁移、管理登录用户、配置存储桶、执行安全与性能体检。全部操作经 Kong 网关以加固 RPC 执行，不直连数据库；工具按 READ / WRITE 分级，支持只读模式、guardrail 规则、审计日志与输出脱敏。
 
 ## 分类
 
-数据库 / 托管 PostgreSQL 上的自建 Supabase / 运维自动化。
+数据库 / 华为云 RDS Supabase 全托管服务 / 运维自动化。
 
 ## 功能
 
-- 38 个工具覆盖六大类——database / project / auth users / storage / platform /
-  inspection——名称、参数、默认值、返回结构与错误消息稳定一致。
-- 经 Kong 网关的 SQL 执行：加固版 `execute_sql` RPC（service-role 密钥）+ 库内
-  `read_only` 语句白名单；不支持直连数据库。
-- 共享核护栏：每工具风险车道、只读模式、guardrail 规则（block / confirm / warn）、
-  保护名单、JSONL 审计、输出脱敏。
-- tools-config 白名单（`{"enabledTools": [...]}`），语义与上游回退行为一致。
-- 启动期探测加固版 `execute_sql` 函数：经管理控制台部署一次（见 execute_sql 章节），
-  缺失时告警直至部署完成。
-- 双传输（stdio 与 Streamable HTTP），标准运行入口。
+- **35 个工具、六大能力域**：结构查询（表、列、索引、约束、外键、RLS 策略、触发器、函数）、SQL 执行（init.sql 迁移单事务部署）、认证用户管理（GoTrue 管理 API）、存储配置、平台体检（advisors、连接与统计快照）、深度巡检（函数与触发器定义、索引与向量统计、定时任务历史、慢查询执行计划）。
+- **加固 SQL 通道**：`execute_sql` 加固 RPC 经 service-role 密钥调用，受库内 `read_only` 语句白名单约束；该函数随 RDS Supabase 部署天然就绪。
+- **安全护栏**：READ / WRITE 风险分级、只读模式、guardrail 规则（block / confirm / warn）、保护名单、JSONL 审计日志、输出脱敏；支持启用工具白名单（`{"enabledTools": [...]}`）。
+- **双传输接入**：stdio 与 Streamable HTTP，任一 MCP 客户端可接入。
 
 
 ## 工具清单
@@ -39,13 +31,11 @@ client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式�
 |---|---|---|---|
 | `list_tables` | 按 schema 列出可访问的表 | READ | 按 schema 分组返回 |
 | `list_extensions` | 列出已安装的 PostgreSQL 扩展 | READ | — |
-| `execute_sql` | 经加固 RPC 执行任意 SQL（service-role 密钥）；部署 init.sql 迁移批与配套清理脚本（删除场景、按用户指定执行） | WRITE | 需 service-role 密钥；经库内加固函数执行（read_only 语句白名单），需先部署一次 `sql/mcp-execute-sql.sql` |
+| `execute_sql` | 经加固 RPC 执行任意 SQL（service-role 密钥）；部署 init.sql 迁移批与配套清理脚本（删除场景、按用户指定执行） | WRITE | 需 service-role 密钥；经库内加固函数执行（read_only 语句白名单） |
 | `get_database_connections` | pg_stat_activity 活跃客户端后端 | READ | — |
-| `get_database_stats` | pg_stat_database + pg_stat_bgwriter 快照 | READ | — |
+| `get_database_stats` | pg_stat_database + bgwriter 统计快照 | READ | PG ≥17 的 checkpoint 列由 pg_stat_checkpointer 提供（沿用历史字段名）；`buffers_backend`/`buffers_backend_fsync` 仅 ≤PG16 返回；返回体含 `server_version_num` |
 | `get_project_url` | 返回配置的 Supabase 项目 URL | READ | — |
-| `generate_typescript_types` | 经 Supabase CLI 生成 TS 类型 | WRITE | 依赖 PATH 中的 Supabase CLI |
 | `rebuild_hooks` | 重启 pg_net worker | WRITE | 需安装 pg_net 扩展 |
-| `verify_jwt_secret` | 检查 JWT secret 是否配置 | READ | — |
 | `list_auth_users` | 经 auth admin API 列出用户 | READ | — |
 | `get_auth_user` | 按 ID 查单个 auth 用户（auth admin API） | READ | — |
 | `delete_auth_user` | 按 ID 删除 auth 用户（auth admin API） | WRITE | 需 service-role 密钥；删除不可逆，提前告知下游 |
@@ -56,7 +46,6 @@ client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式�
 | `list_realtime_publications` | 列出 publication（直连通道，本部署形态不可用） | READ | — |
 | `list_cron_jobs` | 列出 pg_cron 任务（未装返回空） | READ | pg_cron 未安装时返回空 |
 | `list_vector_indexes` | 列出 ivfflat / hnsw 索引 | READ | pgvector 未安装时返回空数组 |
-| `get_logs` | 服务日志（analytics → CSV → none 级联） | READ | 默认最近 24 小时，优先查分析栈 |
 | `get_advisors` | 安全 / 性能体检检查 | READ | 可识别缺失 RLS 等问题 |
 | `get_storage_config` | 存储桶配置 | READ | — |
 | `update_storage_config` | 更新桶限额 / MIME / 可见性 | WRITE | — |
@@ -75,20 +64,13 @@ client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式�
 | `get_index_stats` | 单索引使用统计 | READ | — |
 | `get_vector_index_stats` | 向量索引使用统计 | READ | — |
 | `explain_query` | EXPLAIN（可选 ANALYZE） | READ | ANALYZE 模式会实际执行语句（含写操作） |
-7 个工具改变状态（`WRITE`）：`execute_sql`、`generate_typescript_types`、
-`rebuild_hooks`、`delete_auth_user`、`create_auth_user`、`update_auth_user`、
-`update_storage_config`。上游工具不带
-`confirm` 参数，因此没有工具归入 DANGEROUS——默认行为与 TypeScript 服务器完全一致。
-需要显式二次确认的运维方可加 `confirm` guardrail 规则（见配置），不改变工具签名。
-
 
 ### execute_sql 通道与加固函数
 
 `execute_sql` 以 service-role 密钥调用
-`public.execute_sql(query, read_only)` RPC——唯一支持的 SQL 通道。仓库附带加固版函数定义
-`sql/mcp-execute-sql.sql`（仅 service_role 可调用、库内 `read_only` 语句白名单、首关键词
-分发、授权收敛）。经云管理通道（如 postgres-meta `/pg/query`）部署一次即可；服务器启动期
-探测该函数，缺失时告警直至部署完成。
+`public.execute_sql(query, read_only)` RPC——唯一支持的 SQL 通道。该加固 RPC 方法
+（仅 service_role 可调用、库内 `read_only` 语句白名单、首关键词分发、授权收敛）
+随 RDS Supabase 部署天然就绪，无需用户侧部署或检查。
 
 
 ## 使用指引
@@ -96,10 +78,9 @@ client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式�
 ### 前置条件
 
 - Python 3.10+ 与 [uv](https://docs.astral.sh/uv/)
-- 运行中的 RDS Supabase（或自建 Supabase）实例
+- 运行中的 RDS Supabase 实例
 - anon 密钥；执行 SQL 与 auth 管理需 service-role 密钥（唯一特权通道）
 - 不支持直连数据库
-- 可选：PATH 中的 Supabase CLI（`generate_typescript_types`）
 
 **Linux/macOS 安装 uv：**
 
@@ -123,7 +104,6 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_URL` | 是 | Kong 网关地址：`http(s)://<rds_supabase_eip>:<rds_supabase_port>`——参数说明见「示例」节已填充案例 |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY` | 是 | 匿名密钥 |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY` | 否 | service-role 密钥；启用 RPC SQL 通道 |
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_AUTH_JWT_SECRET` | 否 | JWT secret（`verify_jwt_secret` 检查） |
 | `RDS_HUAWEICLOUD_MCP_RDS_SUPABASE_WORKSPACE_PATH` | 否 | 文件输出的工作区根（默认 cwd） |
 | `RDS_HUAWEICLOUD_MCP_RDS_SUPABASE_TOOLS_CONFIG` | 否 | `{"enabledTools": [...]}` JSON 白名单路径 |
 | `HUAWEICLOUD_MCP_READ_ONLY` | 否 | `true` 拦截全部 WRITE 工具 |
@@ -154,6 +134,16 @@ rules:
 ### 凭证安全
 
 密钥只经环境变量传入；严禁粘贴到 issue、日志或文档。泄露处置见仓库 SECURITY.md。
+
+配置层级与凭据存放：
+
+- 绑定信息（网关 URL、应用指向）跟随 MCP 注册级别：项目级注册放项目根
+  `opencode.json`，用户级注册放用户配置目录；项目级配置覆盖用户级。
+- 密钥本体不落项目级配置文件：项目根配置通常处于 git 仓库内，内嵌明文密钥会随
+  提交扩散——确需内嵌时将该文件加入 `.gitignore`。密钥文件建议放用户级目录
+  （如 `~/.rds-supabase-keys/`，目录 `0700`、文件 `0600`），运行时注入。
+- 云端 Key 属账号级资产（寿命跨项目、跨重装）：交付文件与配置解耦存放，
+  勿随项目目录复制。
 
 
 ### 运行
@@ -289,7 +279,7 @@ uv run mcp-huaweicloud-rds-supabase -t streamable-http
 - "这条 SQL 为什么慢？给我看看执行计划" → `explain_query`
 
 
-### 已填充配置案例（未开 SSL、EIP 123.60.101.251）
+### 已填充配置案例（未开 SSL、EIP 127.0.0.1）
 
 `HUAWEICLOUD_MCP_RDS_SUPABASE_URL` 即 Kong 网关地址：`http(s)://<rds_supabase_eip>:<rds_supabase_port>`。
 
@@ -308,7 +298,7 @@ uv run mcp-huaweicloud-rds-supabase -t streamable-http
       "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase",
                "run", "mcp-huaweicloud-rds-supabase"],
       "env": {
-        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://123.60.101.251:8443",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http://127.0.0.1:8443",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "<anon-key>",
         "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "<service-role-key>"
       }

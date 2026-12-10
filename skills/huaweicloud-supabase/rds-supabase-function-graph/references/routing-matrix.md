@@ -25,4 +25,4 @@
 
 1. 独立使用：用户直接提出云函数需求（"加一个交易通知云函数"），本技能从步骤一环境检查走完整六步
 2. 函数幂等表 DDL 属数据库变更，经用户既有的数据库通道部署（psql / 数据面 MCP / 控制台均可）；本技能只负责 FunctionGraph 侧
-3. 本技能独立触发时自建 `.hwsupabase/functions.json`，不要求 webapp.json 存在（`webapp_ref` 允许 null）
+3. 本技能独立触发时创建 `.hwsupabase/functions.json`，不要求 webapp.json 存在（`webapp_ref` 允许 null）

@@ -34,6 +34,9 @@ def _bypass_proxy_for_loopback():
 _bypass_proxy_for_loopback()
 
 
+_WRITE_ENABLED = {"HUAWEICLOUD_MCP_READ_ONLY": "false"}
+
+
 class Handler(BaseHTTPRequestHandler):
     calls: ClassVar[list] = []
     code: ClassVar[int] = 200
@@ -192,10 +195,10 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
             await self.execute(
                 "app",
                 "eip",
-                {"is_bind": True, "public_ip_id": "eip-1", "public_ip_address": "192.0.2.1"},
+                {"is_bind": True, "public_ip_id": "eip-1", "public_ip_address": "10.0.2.1"},
                 True,
             )
-        self.assertEqual(json.loads(Handler.calls[-1][2])["public_ip_address"], "192.0.2.1")
+        self.assertEqual(json.loads(Handler.calls[-1][2])["public_ip_address"], "10.0.2.1")
         self.assertTrue(Handler.calls[-1][1].endswith("/public-eip"))
 
     async def test_plan_binding_and_no_replay_over_http(self):
@@ -384,12 +387,7 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
                 Handler.keys_payload = response
                 preview = await self.service.mutate("app", "reset_key", {"key_id": "key-1"})
                 with (
-                    patch.dict(
-                        os.environ,
-                        {
-                            "HUAWEICLOUD_MCP_READ_ONLY": "false",
-                        },
-                    ),
+                    patch.dict(os.environ, _WRITE_ENABLED),
                     self.assertRaises(McpToolError),
                 ):
                     await self.service.mutate(

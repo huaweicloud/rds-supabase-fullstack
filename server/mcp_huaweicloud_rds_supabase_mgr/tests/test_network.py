@@ -13,7 +13,8 @@ RULE = "22222222-2222-4222-8222-222222222222"
 TAGS = [{"key": "AUTO_CREATE", "value": "true"}, {"key": "USE_FOR", "value": "Supabase"}]
 
 
-def tagged_group(group_id=GROUP, tags=TAGS):
+def tagged_group(group_id=GROUP, tags=None):
+    tags = TAGS if tags is None else tags
     return {
         "security_group": {"id": group_id, "tags": list(tags or []), "security_group_rules": []}
     }
@@ -100,13 +101,13 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
                 await self.ops.create_group("g", bad)
 
     async def test_native_single_rule_body_and_no_replay(self):
-        preview = await self.ops.add_rule(GROUP, "192.0.2.0/24", 8443)
+        preview = await self.ops.add_rule(GROUP, "10.0.2.0/24", 8443)
         self.assertEqual(preview["changes"]["security_group_rule"]["direction"], "ingress")
         self.assertEqual(preview["changes"]["security_group_rule"]["priority"], 1)
         self.koocli.push({"security_group": {"id": GROUP, "security_group_rules": []}})
         self.koocli.push({"security_group_rule": {"id": RULE, "security_group_id": GROUP}})
         result = await self.ops.add_rule(
-            GROUP, "192.0.2.0/24", 8443, confirm=True, plan_id=preview["plan_id"]
+            GROUP, "10.0.2.0/24", 8443, confirm=True, plan_id=preview["plan_id"]
         )
         self.assertEqual(result["resource_id"], RULE)
         _service, operation, params = self.koocli.last()
@@ -116,17 +117,17 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.koocli.push({"security_group": {"id": GROUP, "security_group_rules": []}})
         with self.assertRaises(McpToolError):
             await self.ops.add_rule(
-                GROUP, "192.0.2.0/24", 8443, confirm=True, plan_id=preview["plan_id"]
+                GROUP, "10.0.2.0/24", 8443, confirm=True, plan_id=preview["plan_id"]
             )
         self.assertEqual(self.ops.plans.inspect(preview["plan_id"])["state"], "accepted")
 
     async def test_egress_rule_direction_and_protocol(self):
-        preview = await self.ops.add_rule(GROUP, "192.0.2.0/24", 5432, "egress", "tcp")
+        preview = await self.ops.add_rule(GROUP, "10.0.2.0/24", 5432, "egress", "tcp")
         self.assertEqual(preview["changes"]["security_group_rule"]["direction"], "egress")
         self.koocli.push({"security_group": {"id": GROUP, "security_group_rules": []}})
         self.koocli.push({"security_group_rule": {"id": RULE, "security_group_id": GROUP}})
         await self.ops.add_rule(
-            GROUP, "192.0.2.0/24", 5432, "egress", "tcp", True, preview["plan_id"]
+            GROUP, "10.0.2.0/24", 5432, "egress", "tcp", True, preview["plan_id"]
         )
         _, _operation, params = self.koocli.last()
         self.assertEqual(params["security_group_rule"]["direction"], "egress")
@@ -170,13 +171,13 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
                 await self.ops.add_rule(GROUP, source, 8443)
         for direction, protocol in (("in", "tcp"), ("egress", "icmp")):
             with self.assertRaises(McpToolError):
-                await self.ops.add_rule(GROUP, "192.0.2.0/24", 8443, direction, protocol)
+                await self.ops.add_rule(GROUP, "10.0.2.0/24", 8443, direction, protocol)
         with patch_readonly(), self.assertRaises(McpToolError):
             await self.ops.create_group("app-group", True, "fixture")
         self.assertEqual(self.koocli.calls, [])
 
     async def test_duplicate_rule_prevents_write(self):
-        preview = await self.ops.add_rule(GROUP, "192.0.2.0/24", 8443)
+        preview = await self.ops.add_rule(GROUP, "10.0.2.0/24", 8443)
         self.koocli.push(
             {
                 "security_group": {
@@ -187,7 +188,7 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         )
         with self.assertRaises(McpToolError):
             await self.ops.add_rule(
-                GROUP, "192.0.2.0/24", 8443, confirm=True, plan_id=preview["plan_id"]
+                GROUP, "10.0.2.0/24", 8443, confirm=True, plan_id=preview["plan_id"]
             )
         self.assertEqual(self.ops.plans.inspect(preview["plan_id"])["state"], "prepared")
 
@@ -261,11 +262,11 @@ class NetworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.ops.plans.inspect(preview["plan_id"])["state"], "unknown")
 
     async def test_group_identity_failure_blocks_rule_write(self):
-        preview = await self.ops.add_rule(GROUP, "192.0.2.0/24", 8443)
+        preview = await self.ops.add_rule(GROUP, "10.0.2.0/24", 8443)
         self.koocli.push({"security_group": {"id": "other"}})
         with self.assertRaises(McpToolError):
             await self.ops.add_rule(
-                GROUP, "192.0.2.0/24", 8443, confirm=True, plan_id=preview["plan_id"]
+                GROUP, "10.0.2.0/24", 8443, confirm=True, plan_id=preview["plan_id"]
             )
         self.assertEqual(len(self.koocli.calls), 1)
         self.assertEqual(self.ops.plans.inspect(preview["plan_id"])["state"], "prepared")

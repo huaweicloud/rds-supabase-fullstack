@@ -16,9 +16,9 @@ from tests.conftest import FakeRdsSupabaseClient, make_settings
 
 PUBLICATIONS: list[dict[str, Any]] = [
     {
-        "oid": 16384,
+        "oid": "16384",
         "pubname": "supabase_realtime",
-        "pubowner": 10,
+        "pubowner": "10",
         "puballtables": True,
         "pubinsert": True,
         "pubupdate": True,
@@ -69,24 +69,6 @@ EDGE_FUNCTION_DETAILS: dict[str, Any] = {
     "import_map": False,
 }
 
-LOG_ROWS: list[dict[str, Any]] = [
-    {
-        "timestamp": "2026-01-01 00:00:00+00",
-        "level": "info",
-        "message": "request completed",
-        "metadata": {"request_id": "abc"},
-    }
-]
-
-CSV_LOG_ROWS: list[dict[str, Any]] = [
-    {
-        "timestamp": "2026-01-01 00:00:00+00",
-        "level": "error",
-        "message": "boom",
-        "metadata": {"user_name": "postgres", "database_name": "postgres"},
-    }
-]
-
 BUCKETS: list[dict[str, Any]] = [
     {
         "id": "photos",
@@ -112,7 +94,7 @@ UPDATED_BUCKET: dict[str, Any] = {
 SQL_ERROR = {"error": {"message": "permission denied for table pg_publication", "code": "42501"}}
 
 NONE_SOURCE_MESSAGE = (
-    "Log access not available for {service}. Self-hosted installations may need to configure "
+    "Log access not available for {service}. This deployment may need to configure "
     "the analytics stack or enable PostgreSQL CSV logging."
 )
 
@@ -153,15 +135,20 @@ def _sequenced_service(outcomes: list[Any]) -> PlatformService:
 # ------------------------------------------------------ list_realtime_publications
 
 
-async def test_list_realtime_publications_reports_unsupported_channel() -> None:
-    service = _service()
+async def test_list_realtime_publications_returns_rows_via_rpc() -> None:
+    service = _sequenced_service([list(PUBLICATIONS)])
+    assert await service.list_realtime_publications() == PUBLICATIONS
+    query = service._client.calls[0][1]["query"]
+    assert "FROM pg_catalog.pg_publication" in query
+    assert "ORDER BY pubname" in query
+    assert service._client.calls[0][1]["read_only"] is True
+
+
+async def test_list_realtime_publications_raises_upstream_error() -> None:
+    service = _sequenced_service([SQL_ERROR])
     with pytest.raises(McpToolError) as exc_info:
         await service.list_realtime_publications()
-    assert exc_info.value.code == "MCP_UNSUPPORTED_OPERATION"
-    assert exc_info.value.message == (
-        "Direct database connections are not supported on this deployment; "
-        "list_realtime_publications is pending an RPC-channel rework."
-    )
+    assert "permission denied" in exc_info.value.message
 
 
 # --------------------------------------------------------------- list_cron_jobs
@@ -234,120 +221,6 @@ async def test_list_vector_indexes_raises_upstream_sql_error() -> None:
     with pytest.raises(McpToolError) as exc_info:
         await service.list_vector_indexes()
     assert exc_info.value.code == "42501"
-
-
-# ---------------------------------------------------------------------- get_logs
-
-
-async def test_get_logs_reads_from_the_analytics_stack() -> None:
-    service = _sequenced_service([[{"exists": True}], [{"exists": True}], list(LOG_ROWS)])
-    result = await service.get_logs(service="auth", limit=50)
-    assert result == {"logs": LOG_ROWS, "source": "analytics", "service": "auth"}
-
-
-async def test_get_logs_interpolates_the_analytics_table_and_limit() -> None:
-    service = _sequenced_service([[{"exists": True}], [{"exists": True}], list(LOG_ROWS)])
-    await service.get_logs(service="postgres", limit=250)
-    queries = [c[1]["query"] for c in service._client.calls]
-    assert "tablename = 'postgres_logs'" in queries[1]
-    assert "FROM _analytics.postgres_logs" in queries[2]
-    assert "COALESCE(level, 'info') as level" in queries[2]
-    assert "metadata::jsonb as metadata" in queries[2]
-    assert "INTERVAL '24 hours'" in queries[2]
-    assert "LIMIT 250" in queries[2]
-
-
-async def test_get_logs_analytics_schema_missing_degrades_to_none() -> None:
-    service = _sequenced_service([[{"exists": False}]])
-    result = await service.get_logs(service="auth")
-    assert result == {
-        "logs": [],
-        "source": "none",
-        "service": "auth",
-        "message": NONE_SOURCE_MESSAGE.format(service="auth"),
-    }
-    assert len(service._client.calls) == 1
-
-
-async def test_get_logs_analytics_table_missing_degrades_to_none() -> None:
-    service = _sequenced_service([[{"exists": True}], [{"exists": False}]])
-    result = await service.get_logs(service="auth")
-    assert result["source"] == "none"
-    assert result["message"] == NONE_SOURCE_MESSAGE.format(service="auth")
-
-
-async def test_get_logs_analytics_query_error_degrades_to_none() -> None:
-    service = _sequenced_service([[{"exists": True}], [{"exists": True}], SQL_ERROR])
-    result = await service.get_logs(service="auth")
-    assert result["source"] == "none"
-    assert result["logs"] == []
-
-
-async def test_get_logs_falls_back_to_csv_logs_for_postgres() -> None:
-    service = _sequenced_service(
-        [
-            [{"exists": False}],  # _analytics schema
-            [{"exists": True}],  # file_fdw extension
-            [{"logfile": "/var/log/postgresql.csv"}],
-            [{"exists": True}],  # pglog foreign table
-            list(CSV_LOG_ROWS),
-        ]
-    )
-    result = await service.get_logs(service="postgres", limit=5)
-    assert result == {"logs": CSV_LOG_ROWS, "source": "csv", "service": "postgres"}
-    assert service._client.calls[2][1]["query"] == "SELECT pg_current_logfile() as logfile"
-    query = service._client.calls[4][1]["query"]
-    assert "WHEN error_severity = 'ERROR' THEN 'error'" in query
-    assert "jsonb_build_object(" in query
-    assert "FROM pglog" in query
-    assert "LIMIT 5" in query
-
-
-async def test_get_logs_csv_requires_file_fdw() -> None:
-    service = _sequenced_service([[{"exists": False}], [{"exists": False}]])
-    result = await service.get_logs(service="postgres")
-    assert result["source"] == "none"
-    assert result["message"] == NONE_SOURCE_MESSAGE.format(service="postgres")
-
-
-async def test_get_logs_csv_requires_a_current_logfile() -> None:
-    service = _sequenced_service([[{"exists": False}], [{"exists": True}], [{"logfile": None}]])
-    result = await service.get_logs(service="postgres")
-    assert result["source"] == "none"
-
-
-async def test_get_logs_csv_requires_the_pglog_foreign_table() -> None:
-    service = _sequenced_service(
-        [
-            [{"exists": False}],
-            [{"exists": True}],
-            [{"logfile": "/var/log/postgresql.csv"}],
-            [{"exists": False}],
-        ]
-    )
-    result = await service.get_logs(service="postgres")
-    assert result["source"] == "none"
-
-
-async def test_get_logs_csv_query_error_degrades_to_none() -> None:
-    service = _sequenced_service(
-        [
-            [{"exists": False}],
-            [{"exists": True}],
-            [{"logfile": "/var/log/postgresql.csv"}],
-            [{"exists": True}],
-            SQL_ERROR,
-        ]
-    )
-    result = await service.get_logs(service="postgres")
-    assert result["source"] == "none"
-
-
-async def test_get_logs_non_postgres_services_skip_the_csv_fallback() -> None:
-    service = _sequenced_service([[{"exists": False}]])
-    result = await service.get_logs(service="storage", limit=10)
-    assert result["source"] == "none"
-    assert len(service._client.calls) == 1
 
 
 # ------------------------------------------------------------------ get_advisors
@@ -633,7 +506,6 @@ _TOOL_NAMES = (
     "list_realtime_publications",
     "list_cron_jobs",
     "list_vector_indexes",
-    "get_logs",
     "get_advisors",
     "get_storage_config",
     "update_storage_config",
@@ -661,9 +533,6 @@ async def test_tool_functions_delegate_to_the_service(
 
         async def list_vector_indexes(self) -> list[dict[str, Any]]:
             return [{"stub": "list_vector_indexes"}]
-
-        async def get_logs(self, *, service: str, limit: int) -> dict[str, Any]:
-            return {"stub": "get_logs", "service": service, "limit": limit}
 
         async def get_advisors(self, *, type: str) -> dict[str, Any]:
             return {"stub": "get_advisors", "type": type}
@@ -695,16 +564,6 @@ async def test_tool_functions_delegate_to_the_service(
     assert json.loads(await platform_tools.list_vector_indexes()) == [
         {"stub": "list_vector_indexes"}
     ]
-    assert await platform_tools.get_logs("postgres") == {
-        "stub": "get_logs",
-        "service": "postgres",
-        "limit": 100,
-    }
-    assert await platform_tools.get_logs("auth", 5) == {
-        "stub": "get_logs",
-        "service": "auth",
-        "limit": 5,
-    }
     assert await platform_tools.get_advisors("security") == {
         "stub": "get_advisors",
         "type": "security",

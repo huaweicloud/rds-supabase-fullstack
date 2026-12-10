@@ -7,6 +7,239 @@ semantic versioning.
 
 ### Changed
 
+- Management-plane MCP application-flavor recommendation semantics: the
+  recommended application flavor is now the production tier — the smallest
+  sellable general-type spec with at least 8 GB RAM (e.g. 2U8G) — instead of
+  the 2U4G test baseline; 2U4G-class specs are explicitly not recommended
+  (test verification only, unusable for production), `recommended` is null
+  when no production-tier spec sells in the AZ, and both data paths carry
+  the structured `production` block (spec code with vCPU/RAM sizing, the
+  minimum-tier rule allowing higher tiers from the groups list, the mandatory
+  customer disclosure, honest null reporting):
+  `discover_supabase_create_basic_options` gains `production_hint` + the
+  block alongside its now-qualified note, and the arrangement's
+  `flavor_options.production_hint` string is kept for compatibility. The
+  tier-picking rule lives in one shared `production_tier` helper so both
+  paths derive identical guidance.
+
+- Management-plane MCP intent-field semantics: `storage_component` in
+  `discover_supabase_create_basic_options` no longer emits a static
+  `recommended` (a blanket "disabled" recommendation on an intent-driven
+  field reads as advice when it is only a fallback). It now carries `default`
+  — the fallback value used only when the user's intent is unknown — plus an
+  explicit `decision_rule` stating the scenario criterion: image/video/
+  attachment upload needs → enable and wire the bucket at creation time; no
+  such needs → disable, openable later via `update_supabase_storage`. The
+  arrangement's public-access decision point is reframed from an enable/
+  disable question into a three-way timing choice (buy the EIP during the
+  ~20-30 minute creation wait and bind the moment the application is ready /
+  open public access after creation / internal-network only), stating the
+  binding prerequisite: browser access from the public internet requires a
+  bound EIP, the purchase may precede the application, binding requires a
+  ready application. The `public_access` step module carries the same
+  timing note, and the visual renderers are updated in sync (basics table
+  column renamed to 推荐/默认, the storage row shows the default value, the
+  EIP table gains a timing row).
+
+- Docs: credential-placement guidance in both READMEs — binding information
+  (gateway URL, region/project, application targeting) follows the MCP
+  registration level (project-root config, user-level override semantics),
+  while secret material (keys, AK/SK, delivered key files, the
+  sensitive-request registry) stays in user-level files with strict
+  permissions and must not be inlined in project-level config files that
+  may enter git (gitignore if unavoidable).
+
+- Management-plane MCP reliability fixes from live creation-flow validation:
+  OBS verdicts in the KooCLI wrapper now come from output text first (the
+  embedded obsutil exit code is not authoritative — `mb` reports success with
+  exit 6 and `stat` surfaces API errors with exit 0, both verified live), with
+  an OBS-scoped failure hint; `storage_component_hint` in discovery/creation
+  outputs now mirrors the actual request schema (`type`/`bucket_name`/`ak`/`sk`
+  instead of the non-requestable `bucket`/`ak_sk` shape) with the visual
+  renderer reading both shapes; creation retries reuse dedicated security
+  groups by exact name plus the AUTO_CREATE/USE_FOR tag pair instead of
+  leaking a second tagged orphan next to the one a failed attempt left, and
+  orchestrated rule adds skip rules already present (idempotent retries);
+  `wait_operation_job_complete` bounds widened to 1-600 observations × 1-300
+  second intervals with a 3600-second total cap (creation jobs run 20-25
+  minutes: 10s × 210 ≈ 35 minutes); request-registry and field-validation
+  errors are now root-cause specific (unconfigured vs unsafe registry;
+  allowed field lists); bucket reuse candidates carry region-mismatch
+  annotations. README registration templates pre-provision
+  `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE` and document the
+  macOS system-proxy MITM caveat plus the env-restart requirement.
+
+- Skills renamed for huawei-cloud-* naming: `rds-supabase-mgr-mcp` →
+  `huawei-cloud-rds-supabase-mgr` (management plane) and `rds-supabase-mcp` →
+  `huawei-cloud-rds-supabase` (data plane). Skill directories, frontmatter
+  names, npx install selectors, cross-references from the web-build/frontend
+  skills, the repo README skill tables, validate_skills.py expectations and
+  PM pointers were all updated in sync; historical changelog entries, dated
+  research/plan/validation records, and upstream attribution (HenkDz
+  rds-supabase-mcp repository name in NOTICE/package READMEs) intentionally
+  keep the old name.
+
+- The two renamed skill packages no longer ship INSTALL.md, README.md,
+  README_en.md or references/install.md (skill packaging spec): they remain
+  local-only working copies behind a skills-level .gitignore. Skill docs
+  now point to the pushed authorities instead — the data-plane skill to
+  references/mcp-installation-guide.md, the management-plane skill to the
+  server README (KooCLI section) and docs/USER_GUIDE.md, and web-build's
+  data-plane install pointers were inlined into its workflow-stages.md.
+  The mgr skill-lint reference check now validates the git-tracked set,
+  so gitignored local copies never count.
+
+- More skills renamed to the huawei-cloud-* convention: rds-supabase-usage
+  → huawei-cloud-rds-supabase-usage, and rds-supabase-postgres-best-practices
+  → huawei-cloud-rds-supabase-best-practices (the "postgres" segment dropped
+  to keep the directory name short; the upstream package it derives from is
+  still named skills/supabase-postgres-best-practices in UPSTREAM.md).
+  Renamed in sync: skill directories, frontmatter names, npx install
+  selectors and cp paths, cross-references from web-build (routing table,
+  mandatory-gate rows, workflow stages, showcase, INSTALL/README install
+  lists and three visual assets), frontend and data-plane SKILL pointers,
+  the repo README skill tables, UPSTREAM local paths, validate_skills.py
+  EXPECTED_SKILLS plus the A8 file-limit deviation key, and the
+  webapp-gate.py sibling-skill heuristic. Dated research/plan/validation
+  records and changelog history keep the old names.
+
+- The four huawei-cloud-* supabase skills are now self-contained for
+  standalone publication: the "position in the skill family" paragraphs
+  routing to sibling skills (web-build, usage, best-practices,
+  function-graph) were removed from the data-plane, usage and
+  best-practices SKILL.md files — usage and best-practices keep a one-line
+  standalone scope statement instead. The mgr SKILL.md carried no
+  cross-skill references. Orchestration pointers live solely in the
+  web-build router, which composes the family.
+
+### Security
+
+- Depth and complexity now also hold under the stricter scanner metric
+  (indentation-level depth, which counts data-literal nesting): every
+  function across all four server packages' src and tests stays within 6
+  indentation levels, and the remaining complexity hotspots were removed
+  (the data-plane delegation test was split into five table-driven tests;
+  the rfs diagnose_stack analysis/hints chains became helpers; rds_pg
+  fixture literals and odd continuations were reflowed). The pytest quality
+  gate now enforces the indentation limit and scans tests/ alongside src/.
+
+- Hardened coding standards, enforced by the quality gate: production code
+  must not use assert (explicit raises instead - the shipped smoke script
+  and the data-plane client precheck were converted), os.open must always
+  pass an explicit least-privilege file mode (the request-registry reader
+  now passes 0o600 even for its read-only open), local imports must not
+  shadow module-level imports, and the block-depth limit is fixed at 7
+  alongside the complexity limit of 20.
+
+- Repository-wide public-address scrub: documentation samples, skills, the
+  changelog and the live-validation record no longer contain routable IPv4
+  addresses. Markdown/JSON docs use 127.0.0.1; Python fixtures and docstring
+  examples map each public address into 10.0.0.0/8 deterministically so
+  distinct fixtures stay distinct.
+
+### Fixed
+
+- Aligned `libs/` with the official huaweicloud-mcp repository standard
+  (core 1.0.0 plus the ecs-common library): the local core had accumulated
+  divergent changes — `build_server`'s `version` kwarg, a catch-all
+  `MCP_INTERNAL_ERROR` envelope, `canonical_request` error trimming, and the
+  `MCP_CALL_TIMEOUT` internal code — none part of the official contract.
+  Management-plane and data-plane server startup now calls the official
+  `build_server(service_name)` signature; the guard-envelope regression
+  case for the removed catch-all behavior is dropped with it. The published
+  management-plane and data-plane 0.1.0 artifacts predate this alignment and
+  still pass the removed `version` kwarg — both packages are re-versioned
+  0.1.1 for a republish that runs against the official core.
+
+- Three RPC-channel stragglers now work on the cloud deployment (validated
+  live against a freshly created application): list_storage_buckets and
+  list_storage_objects read the storage.buckets / storage.objects catalogs
+  through the hardened execute_sql RPC channel — the same channel
+  get_storage_config already uses — with mimetype and size extracted from
+  the metadata jsonb (the current schema no longer carries them as
+  columns), bucket/prefix literals escaped, and bucket_id/limit/offset
+  validated; list_realtime_publications selects pg_publication rows
+  through the same channel. The bucket catalog is the Storage API's own
+  bookkeeping (documented on the tool): buckets wired from external OBS
+  storage stay managed by the management-plane MCP. Only
+  generate_typescript_types remains direct-connection-bound.
+- list_rls_policies reported an empty roles array for TO PUBLIC policies:
+  the fallback used COALESCE over an ARRAY() subquery, but an empty
+  polroles array yields an empty (non-NULL) array so the fallback never
+  fired. The roles expression now maps empty polroles to ['public'] via a
+  cardinality check (verified live during the storage-channel rework).
+- Two swallow-style exception handlers keep the root cause traceable now
+  (review feedback): cleanup._batch_item logs the resource context (id, kind,
+  error code and message) to stderr before re-raising RecoveryError unchanged
+  (the recovery envelope and original traceback stay intact), and the
+  _detect_access_cidr probe loop records each endpoint failure (url, exception
+  type, message) to stderr before continuing instead of silently discarding
+  why every public-IP probe failed.
+- get_database_stats was broken on PostgreSQL >= 17 (F-45, found during
+  live E2E against a PG 17.11 instance): the background-writer query still
+  selected the checkpoint columns of pg_stat_bgwriter, which PG 17 moved
+  into the new pg_stat_checkpointer view under new names, so the whole tool
+  failed with 42703. The query now adapts to the server version
+  (server_version_num >= 170000 selects the checkpointer layout) and aliases
+  the new columns back to their historical names so the output contract is
+  stable across PG 14-18; buffers_backend / buffers_backend_fsync, which no
+  longer exist on PG >= 17, are reported only by older servers, and the
+  response carries the server_version_num the layout was chosen for. The
+  skill smoke script now exercises get_database_stats against the live
+  instance - the defect had slipped past mock-only unit tests because they
+  never touch the real catalog.
+
+### Removed
+
+- verify_jwt_secret and HUAWEICLOUD_MCP_RDS_SUPABASE_AUTH_JWT_SECRET: the
+  JWT secret fed a single existence probe (found / not_configured) and no
+  other behavior — no request signing, no user-token verification — so the
+  optional env var, the settings field, the tool and its tests are removed.
+  The registered tool count goes from 36 to 35.
+
+- The execute_sql RPC existence probe and its user-facing deployment
+  reminders: the hardened public.execute_sql function ships ready-made
+  with the RDS Supabase deployment, so the startup probe
+  (check_and_create_rpc_function), the rpc_function_exists guards on both
+  RPC channels, the "deploy the execute_sql RPC function" warnings and the
+  README deployment instructions are removed. A genuinely missing function
+  now surfaces through the ordinary PostgREST error path.
+
+- generate_typescript_types: the only remaining direct-connection-bound
+  tool — the upstream implementation shells out to the Supabase CLI
+  against DATABASE_URL, which the PostgREST/execute_sql channel cannot
+  substitute, so on this deployment the tool could only answer with a
+  structured "cannot generate types" failure. The tool, its service
+  method, schema-validation helpers, tests and documentation rows are
+  removed; the registered tool count goes from 37 to 36 and the optional
+  Supabase CLI prerequisite is dropped.
+
+- get_logs (F-54): on the RDS Supabase deployment the analytics stack writes
+  log events into the platform's internal database, which the
+  PostgREST/execute_sql channel cannot reach, and the CSV fallback needs a
+  preconfigured pglog foreign table - the tool could never return logs on
+  this form and only produced an "access not available" notice. The tool,
+  its service channel (analytics/CSV cascade), tests and documentation are
+  removed; the registered tool count goes from 38 to 37.
+
+### Changed
+
+- Systematic complexity and depth refactoring (review mandate: max cyclomatic
+  complexity 20, max nesting depth 6). 22 functions were decomposed with
+  behavior-preserving extract-method surgery (per-responsibility helpers,
+  dispatch tables, guard clauses) under the existing test suites; the
+  management plane now tops out at complexity 19 and the data plane at 16,
+  with zero functions above depth 6. A new pytest quality gate
+  (test_quality_gate.py in both packages: radon complexity plus an AST block
+  -depth check, parametrized per function) fails the build on any regression
+  beyond either limit.
+
+- Style review fixes: type() identity comparisons replaced with isinstance
+  (39 sites, with explicit bool-exclusion clauses on int guards so JSON
+  booleans stay rejected); mutable default arguments eliminated (the
+  tagged_group fixture and generate_typescript_types, the latter via a
+  None sentinel so the direct-call path no longer receives a shared list).
+
 - Multi-dimension live testing fixes (F-34~F-43): backend error hints no
   longer assume a write context (read tools kept getting "review a new plan
   before a changed write"); KooCLI [USE_ERROR] passthrough keeps the full
@@ -282,7 +515,7 @@ semantic versioning.
   ({rds_supabase_eip} = the EIP bound to the application, i.e. the
   application detail's public_ip; {rds_supabase_port} = the fixed 8443 Kong
   gateway port; http(s) follows the SSL switch) and a separate filled
-  example (http://123.60.101.251:8443). Applied across README.md /
+  example (http://127.0.0.1:8443). Applied across README.md /
   README_zh.md quick start + client config + env tables,
   examples/mcp-client-stdio.json, and the skill's install.md /
   mcp-installation-guide.md.
@@ -305,7 +538,7 @@ semantic versioning.
     GitHub URL (relative README_zh.md links 404 on pypi.org)
   - all SUPABASE_URL examples switched to the RDS Supabase gateway shape
     `<protocol>://<rds-supabase-ip>:8443` with a filled example
-    (`http://123.60.101.251:8443`), protocol-follows-SSL notes and the fixed
+    (`http://127.0.0.1:8443`), protocol-follows-SSL notes and the fixed
     8443 port, across READMEs, examples/mcp-client-stdio.json and the
     skill's install references
   - skill SKILL.md overview rewritten as current-capability statements
@@ -1183,7 +1416,7 @@ semantic versioning.
   validation without triggering live discovery. Verified live in
   cn-east-3: an 11-step newly-instance arrangement with live-basics,
   PG-18 flavor and default-network modules, the detected egress
-  117.88.75.25/32, and an empty paginated candidate inventory.
+  127.0.0.1/32, and an empty paginated candidate inventory.
   Skill v0.9.11; tool count unchanged (38).
 
 ### Changed
@@ -1232,7 +1465,7 @@ semantic versioning.
   from the given instance, leaves its security group untouched and applies
   the same application-group rules. Verified live in cn-east-3: empty
   candidate inventory, MCP_NOT_FOUND for unknown ids, default-recommendation
-  plan with precondition, detected egress 117.88.75.25/32.
+  plan with precondition, detected egress 127.0.0.1/32.
   `discover_supabase_create_basic_options` keeps its guidance-only strategy,
   now pointing at discover_network_for_create. Tool count unchanged (38);
   skill v0.9.9.

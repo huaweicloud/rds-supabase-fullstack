@@ -160,3 +160,29 @@ async def test_prefixed_state_path_env_wins_over_legacy(
     store.issue(digest(SCOPE_A))
     assert fresh.exists()
     assert not legacy.exists()
+
+
+async def test_reconcile_clears_replay_guard(plans: PlanStore) -> None:
+    """Reconcile transitions accepted/submitted/unknown to verified,
+    clearing the anti-replay guard for the same digest."""
+    plans.issue(digest(SCOPE_A))
+    # Simulate accepted state
+    with plans.connect() as db:
+        db.execute("UPDATE plans SET state='accepted' WHERE digest=?", (digest(SCOPE_A),))
+    # Verify claim is blocked
+    second = plans.issue(digest(SCOPE_A))
+    with pytest.raises(McpToolError):
+        plans.claim(second["plan_id"], digest(SCOPE_A))
+    # Reconcile clears it
+    count = plans.reconcile(digest(SCOPE_A))
+    assert count >= 1
+    # Now claim works
+    third = plans.issue(digest(SCOPE_A))
+    plans.claim(third["plan_id"], digest(SCOPE_A))  # no raise
+
+
+async def test_reconcile_noop_on_prepared(plans: PlanStore) -> None:
+    """Reconcile does not touch 'prepared' or 'failed' rows."""
+    plans.issue(digest(SCOPE_A))
+    count = plans.reconcile(digest(SCOPE_A))
+    assert count == 0  # prepared is not in the reconcile set

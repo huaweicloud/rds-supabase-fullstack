@@ -5,6 +5,7 @@
 
 import asyncio
 import re
+import sqlite3
 import time
 
 from huaweicloud_mcp_core.errors import McpToolError
@@ -1024,11 +1025,15 @@ class Operations:
         if result["task_status"] in ("completed", "failed"):
             # Ledger self-healing: observing a job's terminal state resolves the
             # ledger rows bound to it, releasing the equivalent-intent guard.
-            # Maintenance must never break a status read.
+            # The outcome is reported in the envelope — never swallowed, and a
+            # maintenance failure never breaks the status read.
             try:
                 self.plans.resolve_job(job_id, result["task_status"])
-            except Exception:
-                pass
+                result["ledger_resolution"] = "resolved"
+            except McpToolError as error:
+                result["ledger_resolution"] = f"skipped: {error.code}"
+            except sqlite3.Error:
+                result["ledger_resolution"] = "skipped: ledger storage error"
         return result
 
     async def wait_job(self, job_id, max_attempts=3, interval_seconds=2, sleep=asyncio.sleep):

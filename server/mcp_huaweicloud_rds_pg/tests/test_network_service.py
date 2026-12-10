@@ -266,7 +266,7 @@ async def test_create_vpc_two_stage(network) -> None:
 async def test_create_vpc_rejects_public_cidr(network) -> None:
     service, _, _, _ = network
     with pytest.raises(McpToolError) as exc_info:
-        await service.create_vpc(name="bad", cidr="10.8.8.0/24")
+        await service.create_vpc(name="bad", cidr="8.8.8.0/24")
     assert exc_info.value.code == "MCP_INVALID_ARGS"
     with pytest.raises(McpToolError):
         await service.create_vpc(name="bad", cidr="not-a-cidr")

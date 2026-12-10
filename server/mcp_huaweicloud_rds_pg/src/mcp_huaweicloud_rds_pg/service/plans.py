@@ -100,6 +100,8 @@ class PlanStore:
 
         Rejects when an equivalent intent already has an unresolved execution
         (submitted/accepted/unknown) - the anti-replay defense for async RDS jobs.
+        Exit path: use reconcile(digest) to mark the prior execution as verified
+        after confirming its outcome, then re-preview the same intent.
         """
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -134,6 +136,26 @@ class PlanStore:
                 "UPDATE plans SET state=?,job=? WHERE id=? AND state='submitted'",
                 (state, job, plan),
             )
+
+    def reconcile(self, digest: str) -> int:
+        """Mark all resolved executions for a digest as verified.
+
+        This is the exit path for accepted/submitted/unknown rows that
+        block legitimate re-runs of the same intent. After the caller
+        has confirmed the prior execution's outcome (job completed,
+        resource verified), calling reconcile clears the replay guard
+        for that digest so the same operation can be re-previewed and
+        re-submitted.
+
+        Returns the number of rows transitioned to 'verified'.
+        """
+        with self.connect() as db:
+            cursor = db.execute(
+                "UPDATE plans SET state='verified'"
+                " WHERE digest=? AND state IN ('submitted','accepted','unknown')",
+                (digest,),
+            )
+            return cursor.rowcount
 
     def record(self, plan: str) -> dict[str, Any]:
         """Internal only: never expose the binding digest as a tool response."""

@@ -344,14 +344,20 @@ class LogMixin:
         return await guarded_call("set_auditlog_policy", _call)
 
     async def list_auditlogs(
-        self, *, instance_id: str, limit: int
+        self, *, instance_id: str, start_time: str | None, end_time: str | None,
+        limit: int
     ) -> dict[str, Any]:
         def _call() -> dict[str, Any]:
             from huaweicloudsdkrds.v3.model.list_auditlogs_request import (
                 ListAuditlogsRequest,
             )
 
-            request = ListAuditlogsRequest(instance_id=instance_id, limit=str(limit))
+            request = ListAuditlogsRequest(
+                instance_id=instance_id,
+                start_time=start_time,
+                end_time=end_time,
+                limit=str(limit),
+            )
             try:
                 return cast(
                     dict[str, Any], _to_dict(self._client.list_auditlogs(request))
@@ -652,6 +658,13 @@ class CesClient:
                     unit="%",
                     value=float(value),
                 ),
+                # ces.0014 fix: these fields are required by the CES v1
+                # create-alarm API even though the SDK model marks them
+                # optional - alarm_enabled=true enables the rule,
+                # alarm_action_enabled=false means no notification channel
+                # (the caller can add SMN topics later via the console).
+                alarm_enabled=True,
+                alarm_action_enabled=False,
             )
             request = CreateAlarmRequest(body=body)
             try:

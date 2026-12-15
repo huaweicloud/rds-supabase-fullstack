@@ -153,6 +153,14 @@ semantic versioning.
   management-plane and data-plane packages are re-versioned 0.1.2 to ship
   this fix (0.1.1 was published before it).
 
+- The diagnostics CLI no longer treats the optional
+  `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT` and `HUAWEICLOUD_PROJECT_ID`
+  variables as required: `check` reports `cloud_ready: true` when only the
+  credentials are set, and `readonly --allow-cloud-read` accepts the same
+  configuration. Unset values are resolved at runtime (the endpoint is
+  derived from the region, the project is discovered via IAM); malformed
+  values are still rejected.
+
 - Aligned `libs/` with the official huaweicloud-mcp repository standard
   (core 1.0.0 plus the ecs-common library): the local core had accumulated
   divergent changes — `build_server`'s `version` kwarg, a catch-all

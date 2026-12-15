@@ -139,19 +139,18 @@ semantic versioning.
 
 ### Fixed
 
-- Fixed a ledger defect where the equivalent-intent guard treated `accepted`
-  executions as forever-unresolved, permanently blocking any later repeat of
-  the same intent (start/stop cycles, re-tests, config re-applies) with
-  "Equivalent intent has an unresolved execution". The blocking set is now
-  submitted/unknown only — the cloud-side target re-read before mutation
-  remains the in-flight guard. Unknown-outcome and crash-orphan records get
-  two release paths: observing the job's terminal state via
-  show_operation_job_status / wait_operation_job_complete resolves the rows
-  bound to that job, and records older than the unresolved window (24 h past
-  expiry) are swept to `unresolved_timeout` on connection; expired prepared
-  plans are swept to `expired`. Refusal envelopes now name the blocking
-  record (plan id, state, job, age) and the release path. Management-plane
-  and data-plane packages are re-versioned 0.1.2 for the republish carrying
+- Fixed the equivalent-intent guard treating `accepted` records as
+  permanently unresolved, which blocked later repeats of the same request
+  (for example start/stop cycles or re-tests) with "Equivalent intent has an
+  unresolved execution". Only `submitted` and `unknown` records block now;
+  the target re-read before each mutation still prevents concurrent
+  execution. A `submitted` or `unknown` record is cleared when the job it is
+  bound to reaches a final state, as observed through
+  show_operation_job_status or wait_operation_job_complete, or automatically
+  24 hours after the plan expiry (`unresolved_timeout`). Expired preview
+  plans are marked `expired`. The error message now names the blocking
+  record (id, state, job, age) and explains how to clear it. The
+  management-plane and data-plane packages are re-versioned 0.1.2 to ship
   this fix (0.1.1 was published before it).
 
 - Aligned `libs/` with the official huaweicloud-mcp repository standard

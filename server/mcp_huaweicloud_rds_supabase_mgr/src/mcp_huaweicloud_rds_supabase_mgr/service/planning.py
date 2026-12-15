@@ -726,7 +726,7 @@ class PlanningService:
                 "bandwidth": {
                     "share_type": "PER（独享带宽）",
                     "type": "全动态 BGP（publicip.type=5_bgp）",
-                    "size_range_mbps": "bandwidth 5-1000（计费尺寸）/ traffic 5-300（峰值限速）",
+                    "size_range_mbps": "bandwidth 1-1000（计费尺寸）/ traffic 1-300（峰值限速）",
                     "size_decision": "带宽大小由用户决策（无默认推荐）——bandwidth 方式即计费尺寸、traffic 方式为峰值上限；带宽/流量均为收费项，自创建持续计费直至释放；购买前向用户确认计费方式与大小并明确告知收费后填入 create_supabase_eip(billing_method=<bandwidth|traffic>, bandwidth_size_mbps=…)",
                 },
                 "purchase": "优先空闲：create_supabase_eip(prefer_idle=true) 先列未绑定 EIP 供用户选定（直接用于绑定，不新建）；无空闲或 prefer_idle=false 则按需新建（KooCLI EIP CreatePublicip，按需计费固定，自动添加 USAGE_FOR 标签（标记 Supabase 应用公网访问、自动创建））；也可控制台购买",
@@ -905,7 +905,7 @@ class PlanningService:
                     "args": {
                         "prefer_idle": True,
                         "billing_method": "<用户按场景选择：bandwidth 按带宽计费 / traffic 按流量计费>",
-                        "bandwidth_size_mbps": "<用户决策（bandwidth 5-1000 / traffic 5-300 峰值限速）>",
+                        "bandwidth_size_mbps": "<用户决策（bandwidth 1-1000 / traffic 1-300 峰值限速）>",
                     },
                 }
             )

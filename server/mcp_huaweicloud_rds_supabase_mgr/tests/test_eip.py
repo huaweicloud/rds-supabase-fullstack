@@ -274,7 +274,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
         for case in (
             {"billing_method": "x"},
             {"billing_method": "prePaid"},
-            {"bandwidth_size_mbps": 4},
+            {"bandwidth_size_mbps": 0},
             {"bandwidth_size_mbps": 1001},
             {"bandwidth_size_mbps": "300"},
             {"bandwidth_size_mbps": None},
@@ -285,6 +285,14 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(McpToolError) as ctx:
                 await self.service.ensure_publicip(prefer_idle=False, **case)
             self.assertEqual(ctx.exception.code, "MCP_INVALID_ARGS")
+        self.assertEqual(self.koocli.calls, [])
+
+    async def test_one_mbps_bandwidth_accepted(self):
+        preview = await self.service.ensure_publicip(
+            prefer_idle=False, billing_method="traffic", bandwidth_size_mbps=1
+        )
+        self.assertEqual(preview["mode"], "confirmation_required")
+        self.assertTrue(preview["plan_id"])
         self.assertEqual(self.koocli.calls, [])
 
     async def test_broken_plan_refused_and_left_prepared(self):

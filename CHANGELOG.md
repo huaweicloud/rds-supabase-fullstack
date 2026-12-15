@@ -161,6 +161,11 @@ semantic versioning.
   derived from the region, the project is discovered via IAM); malformed
   values are still rejected.
 
+- The EIP purchase tools rejected bandwidth sizes below 5 Mbps, while the
+  cloud accepts 1 Mbps (documented range 1-2000 Mbps, region-dependent).
+  The lower bound is now 1 Mbps for both billing methods; the traffic
+  ceiling remains 300 Mbps and the bandwidth ceiling 1000 Mbps.
+
 - Aligned `libs/` with the official huaweicloud-mcp repository standard
   (core 1.0.0 plus the ecs-common library): the local core had accumulated
   divergent changes — `build_server`'s `version` kwarg, a catch-all

@@ -150,7 +150,9 @@ semantic versioning.
   bound to that job, and records older than the unresolved window (24 h past
   expiry) are swept to `unresolved_timeout` on connection; expired prepared
   plans are swept to `expired`. Refusal envelopes now name the blocking
-  record (plan id, state, job, age) and the release path.
+  record (plan id, state, job, age) and the release path. Management-plane
+  and data-plane packages are re-versioned 0.1.2 for the republish carrying
+  this fix (0.1.1 was published before it).
 
 - Aligned `libs/` with the official huaweicloud-mcp repository standard
   (core 1.0.0 plus the ecs-common library): the local core had accumulated

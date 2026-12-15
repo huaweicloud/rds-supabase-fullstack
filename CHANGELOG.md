@@ -191,6 +191,14 @@ semantic versioning.
   bounded waits below the host request timeout and polling creation jobs
   with `show_supabase_creation_progress` instead of one long call.
 
+- The `bind_supabase_eip` preview visual now shows the application ID, EIP
+  address and EIP ID (it read only the accepted-response shape before).
+
+- `update_supabase_auth_config` preview warnings now match the fields in the
+  request: URL changes mention login redirects and email links, provider
+  changes mention nested configuration, storage notes are no longer shown,
+  and the secrets notice appears only for secret-bearing fields.
+
 - Aligned `libs/` with the official huaweicloud-mcp repository standard
   (core 1.0.0 plus the ecs-common library): the local core had accumulated
   divergent changes — `build_server`'s `version` kwarg, a catch-all

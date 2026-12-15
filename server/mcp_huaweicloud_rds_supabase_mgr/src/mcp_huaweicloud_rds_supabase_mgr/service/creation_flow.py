@@ -350,6 +350,7 @@ class CreationFlowService:
         }
         response = {
             **echoed,
+            "scenario": scenario,
             "security_groups": groups,
             "workflow": self._workflow(result, scenario),
         }

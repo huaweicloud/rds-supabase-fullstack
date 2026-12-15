@@ -166,6 +166,31 @@ semantic versioning.
   The lower bound is now 1 Mbps for both billing methods; the traffic
   ceiling remains 300 Mbps and the bandwidth ceiling 1000 Mbps.
 
+- The EIP creation tag value (`USAGE_FOR`) used Chinese characters and a
+  Chinese comma, which the EIP tagging API does not accept (allowed
+  characters are letters, digits, underscores, periods and hyphens, up to
+  43 characters). The value is now `supabase-app-public-access`, and tag
+  write failures include the underlying error message.
+
+- OBS bucket provisioning no longer reports public-access blocking as
+  applied when the `put-public-access-block` call fails; the note now
+  carries the actual obsutil error line instead of a 100-character prefix.
+
+- The creation arrangement baseline for the managed instance now picks a
+  flavor that is sellable in the selected availability zone and deployment
+  mode. When the same-spec flavor is not sellable, the baseline falls back
+  to the discovery-recommended or smallest sellable flavor and records
+  `fallback_reason` in `flavor_match`.
+
+- Creation responses now include `scenario`, so the submitted summary shows
+  the scenario name instead of `-`. The EIP response visual reads the
+  nested `eip` object, so preview and created summaries show the actual
+  bandwidth, billing method, type and share type.
+
+- Documentation for `wait_operation_job_complete` now recommends short
+  bounded waits below the host request timeout and polling creation jobs
+  with `show_supabase_creation_progress` instead of one long call.
+
 - Aligned `libs/` with the official huaweicloud-mcp repository standard
   (core 1.0.0 plus the ecs-common library): the local core had accumulated
   divergent changes — `build_server`'s `version` kwarg, a catch-all

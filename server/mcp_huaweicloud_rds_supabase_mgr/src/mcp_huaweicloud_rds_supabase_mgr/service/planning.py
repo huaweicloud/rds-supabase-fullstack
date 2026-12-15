@@ -491,7 +491,9 @@ class PlanningService:
             return block.get("recommended")
 
         az_values = (fields.get("availability_zone") or {}).get("values") or []
-        flavor_baseline, flavor_match = self._match_instance_flavor(fields, app_flavor)
+        flavor_baseline, flavor_match = self._match_instance_flavor(
+            fields, app_flavor, mode, az_code
+        )
         volume_type, volume_basis = self._pick_volume_type(fields, app_flavor)
         module_instance = {
             "source_tool": "discover_db_instance_for_create",
@@ -524,7 +526,51 @@ class PlanningService:
             module_instance["baseline"]["enterprise_project_id"] = eps_project
         return module_instance
 
-    def _match_instance_flavor(self, fields, app_flavor):
+    @staticmethod
+    def _spec_sellable(spec, az_code, mode):
+        instance_mode = spec.get("instance_mode")
+        if isinstance(instance_mode, str) and instance_mode:
+            want = "ha" if str(mode or "Single").lower() == "ha" else "single"
+            if instance_mode.lower() != want:
+                return False
+        zones = spec.get("availability_zones")
+        return not (az_code and isinstance(zones, list) and zones and az_code not in zones)
+
+    def _instance_flavor_choice(self, same_group, app_flavor, recommended, az_code, mode):
+        exact = sorted(
+            (spec for spec in same_group if self._same_spec(spec, app_flavor)),
+            key=lambda spec: str(spec.get("spec_code")),
+        )
+        sellable = [spec for spec in same_group if self._spec_sellable(spec, az_code, mode)]
+        exact_sellable = [spec for spec in exact if self._spec_sellable(spec, az_code, mode)]
+        if exact_sellable:
+            return exact_sellable[0].get("spec_code"), "group_type+vcpus+ram", None
+        reason = None
+        if exact:
+            reason = (
+                "same-spec instance flavor is not sellable in the selected"
+                " availability zone and deployment mode"
+            )
+            recommended_spec = next(
+                (spec for spec in sellable if spec.get("spec_code") == recommended), None
+            )
+            if recommended_spec is not None:
+                return recommended_spec.get("spec_code"), "recommended_fallback", reason
+        if sellable:
+            basis = "group_type_fallback" if exact else "group_type"
+            return sorted(sellable, key=self._spec_sort_key)[0].get("spec_code"), basis, reason
+        if exact:
+            return (
+                exact[0].get("spec_code"),
+                "group_type+vcpus+ram",
+                "no same-group flavor is sellable in the selected availability zone and"
+                " deployment mode",
+            )
+        if same_group:
+            return sorted(same_group, key=self._spec_sort_key)[0].get("spec_code"), "group_type", None
+        return None, None, None
+
+    def _match_instance_flavor(self, fields, app_flavor, mode=None, az_code=None):
         block = fields.get("flavor_ref") if isinstance(fields.get("flavor_ref"), dict) else {}
         flavor_baseline = block.get("recommended")
         flavor_match = None
@@ -534,31 +580,22 @@ class PlanningService:
                 for group_type, spec in self._flavor_entries(fields.get("flavor_ref"))
                 if group_type == app_flavor["group_type"]
             ]
-            matched = None
-            match_basis = None
-            if same_group:
-                if app_flavor["vcpus"] is not None and app_flavor["ram"] is not None:
-                    exact = sorted(
-                        (spec for spec in same_group if self._same_spec(spec, app_flavor)),
-                        key=lambda spec: str(spec.get("spec_code")),
-                    )
-                    if exact:
-                        matched = exact[0]
-                        match_basis = "group_type+vcpus+ram"
-                if matched is None:
-                    matched = sorted(same_group, key=self._spec_sort_key)[0]
-                    match_basis = "group_type"
-            if matched is not None:
-                flavor_baseline = matched.get("spec_code")
+            spec_code, match_basis, fallback_reason = self._instance_flavor_choice(
+                same_group, app_flavor, flavor_baseline, az_code, mode
+            )
+            if spec_code is not None:
+                flavor_baseline = spec_code
                 flavor_match = {
                     "app_flavor_ref": app_flavor["spec_code"],
                     "app_group_type": app_flavor["group_type"],
                     "app_group_label": _GROUP_TYPE_LABELS.get(
                         app_flavor["group_type"], app_flavor["group_type"]
                     ),
-                    "matched_spec": matched.get("spec_code"),
+                    "matched_spec": spec_code,
                     "match_basis": match_basis,
                 }
+                if fallback_reason:
+                    flavor_match["fallback_reason"] = fallback_reason
         return flavor_baseline, flavor_match
 
     def _pick_volume_type(self, fields, app_flavor):

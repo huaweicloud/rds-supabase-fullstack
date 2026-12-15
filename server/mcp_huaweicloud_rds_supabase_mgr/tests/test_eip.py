@@ -11,7 +11,7 @@ from huaweicloud_mcp_core.errors import McpToolError
 from mcp_huaweicloud_rds_supabase_mgr.client.koocli import flatten_params
 from mcp_huaweicloud_rds_supabase_mgr.service.eip import EipService
 
-TAG_VALUE = "Supabase应用公网访问，自动创建的"
+TAG_VALUE = "supabase-app-public-access"
 
 
 class FakeKoocli:
@@ -546,6 +546,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "created")
         self.assertEqual(result["eip"]["id"], "e-7")
         self.assertIn("USAGE_FOR 标签写入失败", result["tag_warning"])
+        self.assertIn("tag failed", result["tag_warning"])
         self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "accepted")
 
     def test_view_tolerates_flat_and_nested_shapes(self):

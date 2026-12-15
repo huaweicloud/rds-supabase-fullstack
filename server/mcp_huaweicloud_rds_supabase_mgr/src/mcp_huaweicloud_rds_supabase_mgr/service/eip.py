@@ -10,7 +10,8 @@ from mcp_huaweicloud_rds_supabase_mgr.failures import RecoveryError
 from mcp_huaweicloud_rds_supabase_mgr.service.plans import PlanStore, fingerprint
 
 EIP_PATH = "/v3/{project}/eip/eips"
-USAGE_TAG = "Supabase应用公网访问，自动创建的"
+# Tag value rule (EIP tag API): letters, digits, underscores, periods, hyphens, up to 43 chars.
+USAGE_TAG = "supabase-app-public-access"
 
 
 def _error_label(error):
@@ -390,7 +391,11 @@ class EipService:
                 },
             )
         except BaseException as error:
-            tag_warning = f"USAGE_FOR 标签写入失败（{_error_label(error)}）：EIP 已创建；标签用于来源标识，可稍后经控制台或 hcloud 补写"
+            detail = _error_label(error)
+            message = str(getattr(error, "message", "") or "").strip()
+            if message:
+                detail = f"{detail}: {message[:160]}"
+            tag_warning = f"USAGE_FOR 标签写入失败（{detail}）：EIP 已创建；标签用于来源标识，可稍后经控制台或 hcloud 补写"
         return tag_warning
 
     async def _created_result(

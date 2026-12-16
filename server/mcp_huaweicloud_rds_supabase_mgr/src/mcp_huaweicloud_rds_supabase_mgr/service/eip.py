@@ -280,6 +280,7 @@ class EipService:
                 "status": None,
                 "bandwidth_size_mbps": bandwidth_size_mbps,
                 "billing_method": billing_method,
+                "charge_mode": billing_method,
                 "publicip_type": "5_bgp（全动态 BGP）",
                 "share_type": "PER（独享）",
             },
@@ -401,10 +402,17 @@ class EipService:
     async def _created_result(
         self, view, reconciled, tag_warning, plan_id, billing_method, bandwidth_size_mbps
     ):
+        eip_view = dict(view)
+        if not eip_view.get("billing_method"):
+            eip_view["billing_method"] = billing_method
+        if not eip_view.get("charge_mode"):
+            eip_view["charge_mode"] = billing_method
         result = {
             "mode": "created",
             "status": "created",
-            "eip": view,
+            "eip": eip_view,
+            "billing_method": billing_method,
+            "bandwidth_size_mbps": bandwidth_size_mbps,
             "tag": "USAGE_FOR=" + USAGE_TAG,
             "plan_id": plan_id,
         }
@@ -415,14 +423,14 @@ class EipService:
         if self.ledger is not None:
             warning = self.ledger.record_safe(
                 "eip",
-                view["id"],
-                name=view.get("alias"),
+                eip_view["id"],
+                name=eip_view.get("alias"),
                 auto_created=True,
                 detail={
-                    "address": view.get("public_ip_address"),
+                    "address": eip_view.get("public_ip_address"),
                     "billing_method": billing_method,
                     "bandwidth_size_mbps": bandwidth_size_mbps,
-                    "charge_mode": view.get("charge_mode"),
+                    "charge_mode": eip_view.get("charge_mode"),
                     "provenance": "create_supabase_eip",
                 },
             )

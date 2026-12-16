@@ -139,6 +139,25 @@ semantic versioning.
 
 ### Fixed
 
+- `show_supabase_creation_progress` now returns `scenario` values
+  `newly_instance` / `existed_instance`, matching the `manage_type` values used
+  by the creation, planning and discovery tools (previously
+  `new_instance` / `existing_instance`). Consumers reading the old values must
+  be updated.
+
+- EIP preview and creation results now carry `billing_method` and
+  `charge_mode` consistently: the preview fills `charge_mode` from the chosen
+  billing method, and the created result fills any missing `billing_method` /
+  `charge_mode` from the confirmed request while preserving API-returned
+  values. The response visual no longer shows `-` for these fields.
+
+- `wait_operation_job_complete` now enforces a 30-second single-call wait
+  budget: `max_attempts` and `interval_seconds` are each restricted to 1-30 and
+  `max_attempts * interval_seconds` must not exceed 30; larger budgets are
+  rejected locally before any network call with guidance to call again or use
+  `show_operation_job_status` / `show_supabase_creation_progress`. This avoids
+  host MCP request timeouts on long single waits.
+
 - Creation password handling now matches the skill rule exactly: 8-32
   characters with at least three of uppercase, lowercase, digits and the
   special-character set `~!@#$%^*-_+=?,`; the extra advisory warning for

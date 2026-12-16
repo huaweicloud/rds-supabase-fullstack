@@ -111,6 +111,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
                 "status": None,
                 "bandwidth_size_mbps": 300,
                 "billing_method": "bandwidth",
+                "charge_mode": "bandwidth",
                 "publicip_type": "5_bgp（全动态 BGP）",
                 "share_type": "PER（独享）",
             },
@@ -183,6 +184,10 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
             plan_id=preview["plan_id"],
         )
         self.assertEqual(result["mode"], "created")
+        self.assertEqual(result["billing_method"], "traffic")
+        self.assertEqual(result["bandwidth_size_mbps"], 100)
+        self.assertEqual(result["eip"]["billing_method"], "traffic")
+        self.assertEqual(result["eip"]["charge_mode"], "traffic")
         _service, operation, params = self.koocli.calls[-2]
         self.assertEqual(operation, "CreatePublicip")
         self.assertEqual(params["bandwidth"]["charge_mode"], "traffic")

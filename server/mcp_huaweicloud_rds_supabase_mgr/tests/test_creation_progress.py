@@ -53,7 +53,7 @@ class CreationProgressTests(unittest.IsolatedAsyncioTestCase):
         self.feed(app_row(status="creating"), ("job-app", "Running"))
         result = await self.ops.creation_progress(APP, JOB_APP)
         self.assertEqual(result["phase"], "application_creating")
-        self.assertEqual(result["scenario"], "existing_instance")
+        self.assertEqual(result["scenario"], "existed_instance")
         self.assertEqual(result["application"]["job_status"], "running")
         self.assertIsNone(result.get("instance"))
 
@@ -61,6 +61,7 @@ class CreationProgressTests(unittest.IsolatedAsyncioTestCase):
         self.feed(app_row(), ("job-app", "Completed"))
         result = await self.ops.creation_progress(APP, JOB_APP)
         self.assertEqual(result["phase"], "succeeded")
+        self.assertEqual(result["scenario"], "existed_instance")
         self.assertEqual(result["application"]["application_status"], "normal")
 
     async def test_new_instance_still_creating_application_not_started(self):
@@ -71,7 +72,7 @@ class CreationProgressTests(unittest.IsolatedAsyncioTestCase):
         ]
         result = await self.ops.creation_progress(APP, JOB_APP, JOB_INST, INST)
         self.assertEqual(result["phase"], "instance_creating")
-        self.assertEqual(result["scenario"], "new_instance")
+        self.assertEqual(result["scenario"], "newly_instance")
         self.assertEqual(result["instance"]["job_status"], "running")
         self.assertEqual(result["application"]["job_status"], "not_started")
         # exactly two calls: application list + instance job
@@ -85,6 +86,7 @@ class CreationProgressTests(unittest.IsolatedAsyncioTestCase):
         ]
         result = await self.ops.creation_progress(APP, JOB_APP, JOB_INST, INST)
         self.assertEqual(result["phase"], "application_creating")
+        self.assertEqual(result["scenario"], "newly_instance")
         self.assertEqual(result["instance"]["job_status"], "completed")
         self.assertEqual(result["application"]["job_status"], "running")
 
@@ -95,6 +97,7 @@ class CreationProgressTests(unittest.IsolatedAsyncioTestCase):
         ]
         result = await self.ops.creation_progress(APP, JOB_APP, JOB_INST, INST)
         self.assertEqual(result["phase"], "failed")
+        self.assertEqual(result["scenario"], "newly_instance")
         self.assertTrue(result["failed_stage"], "instance")
         self.assertEqual(self.client.request.await_count, 2)
 
@@ -106,6 +109,7 @@ class CreationProgressTests(unittest.IsolatedAsyncioTestCase):
         ]
         result = await self.ops.creation_progress(APP, JOB_APP, JOB_INST, INST)
         self.assertEqual(result["phase"], "succeeded")
+        self.assertEqual(result["scenario"], "newly_instance")
 
     async def test_instance_failed_then_app_never_started(self):
         # instance failed AND the application never appears: overall failed

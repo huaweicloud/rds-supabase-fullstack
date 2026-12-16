@@ -28,6 +28,8 @@ from mcp_huaweicloud_rds_supabase_mgr.service.network_contracts import ssl_follo
 from mcp_huaweicloud_rds_supabase_mgr.service.plans import PlanStore, fingerprint
 
 ROOT = "/v3/{project}/ai-application"
+# Keep one wait call below the host MCP request timeout; callers repeat as needed.
+WAIT_BUDGET_SECONDS = 30
 # Recovery categories that prove the request was definitively rejected (never
 # accepted): a clean 4xx from the gateway/backend. Everything else (transport,
 # 429/5xx, unparseable responses) leaves the write result genuinely unknown.
@@ -450,7 +452,7 @@ class Operations:
             phase = "succeeded"
         return self._progress_result(
             phase,
-            "new_instance" if new_instance else "existing_instance",
+            "newly_instance" if new_instance else "existed_instance",
             app_row,
             app_job["task_status"],
             instance,
@@ -507,7 +509,7 @@ class Operations:
             return (
                 self._progress_result(
                     phase,
-                    "new_instance",
+                    "newly_instance",
                     app_row,
                     app_job_status,
                     instance,
@@ -528,7 +530,7 @@ class Operations:
         summaries = {
             "succeeded": "Creation completed: the application is ready. Complete post-creation steps (public access, key delivery) if pending.",
             "application_creating": "The application creation task is running."
-            if scenario == "existing_instance"
+            if scenario == "existed_instance"
             else "The managed instance is ready; the application creation task is running.",
             "instance_creating": "The managed instance is still creating; the application has not started yet - wait and query again.",
             "failed": "Creation failed; check the failed stage and the task details before any retry.",
@@ -1043,15 +1045,15 @@ class Operations:
         if (
             not isinstance(max_attempts, int)
             or isinstance(max_attempts, bool)
-            or not 1 <= max_attempts <= 600
+            or not 1 <= max_attempts <= WAIT_BUDGET_SECONDS
             or not isinstance(interval_seconds, int)
             or isinstance(interval_seconds, bool)
-            or not 1 <= interval_seconds <= 300
-            or max_attempts * interval_seconds > 3600
+            or not 1 <= interval_seconds <= WAIT_BUDGET_SECONDS
+            or max_attempts * interval_seconds > WAIT_BUDGET_SECONDS
         ):
             raise McpToolError(
                 "MCP_INVALID_ARGS",
-                "Use 1-600 observations, a 1-300 second interval, and a total wait of at most 3600 seconds",
+                f"Use 1-{WAIT_BUDGET_SECONDS} observations, a 1-{WAIT_BUDGET_SECONDS} second interval, and at most {WAIT_BUDGET_SECONDS} seconds total per call; call again with a fresh bounded wait as needed (for creation jobs use show_supabase_creation_progress)",
             )
         job_id = segment(job_id)
         deadline = time.monotonic() + max_attempts * interval_seconds + 60

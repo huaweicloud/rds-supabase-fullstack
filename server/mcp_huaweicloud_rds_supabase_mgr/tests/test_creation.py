@@ -208,6 +208,16 @@ class CreationTests(unittest.IsolatedAsyncioTestCase):
         body["password"] = "Abc12345"  # three classes, minimal length
         self.file.write_text(json.dumps({"create": body}))
         await self.ops.create_reference("create")
+        body = copy.deepcopy(REAL_NEW_PG)
+        body["password"] = "Abcdefg$"  # skill-allowed special character counts as a class
+        self.file.write_text(json.dumps({"create": body}))
+        await self.ops.create_reference("create")
+        body = copy.deepcopy(REAL_NEW_PG)
+        body["password"] = "Abcdefg&"  # '&' is not in the skill special set; only two classes
+        self.file.write_text(json.dumps({"create": body}))
+        with self.assertRaises(McpToolError) as ctx:
+            await self.ops.create_reference("create")
+        self.assertIn("at least three", message(ctx.exception))
 
     async def test_no_implicit_branch_or_unknown_fields(self):
         for key, value in [("manage_type", "guess"), ("extra", "secret")]:

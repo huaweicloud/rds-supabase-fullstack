@@ -4,7 +4,6 @@
 """Scenario-specific creation orchestration: dedicated security groups provisioned and injected, then one submitted creation."""
 
 import ipaddress
-import re
 
 from huaweicloud_mcp_core.errors import McpToolError
 
@@ -37,27 +36,6 @@ DASHBOARD_CREDENTIAL = {
     "note": "Dashboard 登录失败时先打开该请求文件核对密码原文（注意大小写与易混字符）；"
     "需要更换用 change_supabase_application_password，换新后旧密码立即失效。",
 }
-UNSAFE_PASSWORD_CHARS = re.compile(r"[^A-Za-z0-9_-]")
-
-
-def password_complexity_warnings(body):
-    """Advisory only (the cloud stays authoritative): passwords with symbols beyond
-    [A-Za-z0-9_-] are hard to transcribe and to type into login forms - recommend
-    the compatible recipe instead of failing the request."""
-    warnings = []
-    fields = (
-        ("create.password", body.get("password")),
-        ("managed_instance.password", (body.get("managed_instance") or {}).get("password")),
-    )
-    for label, value in fields:
-        if isinstance(value, str) and UNSAFE_PASSWORD_CHARS.search(value):
-            warnings.append(
-                f"密码 {label} 含字母/数字/中划线/下划线以外的特殊字符：易引发输入法、URL/JSON 转义与人工抄录错误，"
-                "强烈建议改为 12-16 位大小写字母+数字（云侧规则三类即可满足，无需特殊字符）；如确需符号仅用 - 或 _。"
-            )
-    return warnings
-
-
 class CreationFlowService:
     """Scenario-specific application creation executing the arrangement's resource
     preparation end to end: the dedicated security groups are provisioned and wired
@@ -410,8 +388,7 @@ class CreationFlowService:
                     "确认即创建两个专用安全组（启用存储时确保 OBS 桶）并提交应用创建",
                     "托管 PG 实例按需计费（固定，不支持包周期）：计费项=实例规格+存储空间（必选），备份空间免费额度=存储容量 100%、超出部分按需计费，公网带宽/跨区域备份为可选计费项；按秒计费、整点小时结算，自实例创建成功时间点起计费至删除；计费规则 https://support.huaweicloud.com/price-rds-pg/rds_00_0005.html",
                 ]
-                + ((obs_plan or {}).get("warnings") or [])
-                + password_complexity_warnings(body),
+                + ((obs_plan or {}).get("warnings") or []),
                 "dashboard_credential": DASHBOARD_CREDENTIAL,
                 **self.plans.issue(digest),
             }
@@ -480,8 +457,7 @@ class CreationFlowService:
                     "确认即创建一个专用安全组（启用存储时确保 OBS 桶）并提交应用创建（计费开始）",
                     "应用创建无订单支付环节（公测期应用免费）；挂载的实例在本环境外部，其计费模式不受本流程影响",
                 ]
-                + ((obs_plan or {}).get("warnings") or [])
-                + password_complexity_warnings(body),
+                + ((obs_plan or {}).get("warnings") or []),
                 "dashboard_credential": DASHBOARD_CREDENTIAL,
                 **self.plans.issue(digest),
             }

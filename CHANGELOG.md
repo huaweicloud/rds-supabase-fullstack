@@ -139,6 +139,13 @@ semantic versioning.
 
 ### Fixed
 
+- Creation password handling now matches the skill rule exactly: 8-32
+  characters with at least three of uppercase, lowercase, digits and the
+  special-character set `~!@#$%^*-_+=?,`; the extra advisory warning for
+  characters outside `[A-Za-z0-9_-]` was removed from creation previews and
+  acceptance responses (it contradicted the allowed special-character set and
+  was not part of the skill contract). Cloud-side policy remains authoritative.
+
 - Fixed the equivalent-intent guard treating `accepted` records as
   permanently unresolved, which blocked later repeats of the same request
   (for example start/stop cycles or re-tests) with "Equivalent intent has an

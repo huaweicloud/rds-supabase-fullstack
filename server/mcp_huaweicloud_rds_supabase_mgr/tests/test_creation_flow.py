@@ -882,9 +882,9 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class PasswordComplexityTests(unittest.IsolatedAsyncioTestCase):
-    """Advisory password warnings and the dashboard credential note ride on both
-    creation previews and the accepted response; the cloud rules stay authoritative."""
+class DashboardCredentialNoteTests(unittest.IsolatedAsyncioTestCase):
+    """The dashboard credential note rides on creation previews and accepted
+    responses; password handling matches the skill rule with no extra symbol warning."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -913,7 +913,7 @@ class PasswordComplexityTests(unittest.IsolatedAsyncioTestCase):
         )
         self.requests = Path(self.tmp.name) / "requests.json"
         self.requests.write_text(
-            json.dumps({"new": NEW_BODY, "risky": dict(NEW_BODY, password="FixTure$ecret1")}),
+            json.dumps({"new": NEW_BODY, "special": dict(NEW_BODY, password="FixTure$ecret1")}),
             encoding="utf-8",
         )
         os.chmod(self.requests, 0o600)
@@ -921,15 +921,15 @@ class PasswordComplexityTests(unittest.IsolatedAsyncioTestCase):
     def push_subnets(self):
         self.koocli.push({"subnets": [{"id": SUBNET_ID, "cidr": "192.168.0.0/24"}]})
 
-    async def test_safe_password_no_warning_but_credential_note_present(self):
+    async def test_preview_carries_credential_note_without_password_warnings(self):
         self.push_subnets()
         result = await self.flow.with_new_instance("new")
-        self.assertFalse(any("特殊字符" in w for w in result["warnings"]))
+        self.assertFalse(any("特殊字符" in w or "12-16 位" in w for w in result["warnings"]))
         self.assertEqual(result["dashboard_credential"]["login_user"], "supabase")
         self.assertIn("create.password", result["dashboard_credential"]["password_source"])
 
-    async def test_unsafe_password_surfaces_transcription_warning(self):
+    async def test_skill_allowed_special_characters_get_no_extra_warning(self):
         self.push_subnets()
-        result = await self.flow.with_new_instance("risky")
-        self.assertTrue(any("create.password" in w and "特殊字符" in w for w in result["warnings"]))
-        self.assertTrue(any("12-16 位" in w for w in result["warnings"]))
+        result = await self.flow.with_new_instance("special")
+        self.assertFalse(any("特殊字符" in w or "12-16 位" in w for w in result["warnings"]))
+        self.assertNotIn("FixTure$ecret1", str(result))
